@@ -48,6 +48,8 @@ export const LIMITS = {
 // https://github.com/python/cpython/blob/main/Lib/re/_parser.py (MAXREPEAT)
 const PYTHON_MAXREPEAT = 4294967295;
 
+// Returned in place of a code point when \1 to \99 turns out to be a group reference.
+const BACKREFERENCE = -1;
 const ASCII_LETTER = /^[A-Za-z]$/;
 const DIGIT = /^[0-9]$/;
 const OCTAL = /^[0-7]$/;
@@ -87,6 +89,8 @@ class Parser {
     this.openedGroups = 0;
     this.openGroups = new Set();
     this.groupNames = new Map();
+    // JavaScript lets \2 or \k<name> refer to a group defined later in the pattern.
+    if (!this.isPython) this.jsGroups = countJavaScriptGroups(this.chars);
   }
 
   // ---- reading helpers -------------------------------------------------
@@ -122,6 +126,9 @@ class Parser {
       // Only an unmatched ")" can stop the top level early.
       throw this.error(this.isPython ? 'unbalanced parenthesis' : "Unmatched ')'");
     }
+    // Reported only now, so that a real syntax error later in the pattern still
+    // counts as "won't load", which is what the engine would say.
+    if (this.deferred) throw new Unsupported(this.deferred);
     return { ast, used: this.used };
   }
 
@@ -208,7 +215,8 @@ class Parser {
     } else if (this.peek() === '+') {
       // Possessive repeats (Python 3.11+) never give characters back, which can
       // change whether a match exists. JavaScript doesn't have them at all.
-      throw new Unsupported('possessive repeats such as a++');
+      this.i++;
+      this.defer('possessive repeats such as a++');
     }
     items[items.length - 1] = this.makeRepeat(item, min, max, lazy);
   }
@@ -246,6 +254,7 @@ class Parser {
   parsePythonGroup(start) {
     let capture = true;
     let lookahead = null;
+    let deferred = null;
     if (this.peek() === '?') {
       this.i++;
       if (this.eof()) throw this.error('unexpected end of pattern');
@@ -259,7 +268,7 @@ class Parser {
           this.i++;
           const name = this.readUntil(')', 'missing ), unterminated name');
           if (!this.groupNames.has(name)) throw this.error(`unknown group name '${name}'`);
-          throw new Unsupported('backreferences');
+          return this.defer('backreferences');
         } else {
           if (this.eof()) throw this.error('unexpected end of pattern');
           throw this.error(`unknown extension ?P${this.next()}`);
@@ -280,11 +289,13 @@ class Parser {
         if (this.eof()) throw this.error('unexpected end of pattern');
         const d = this.next();
         if (d !== '=' && d !== '!') throw this.error(`unknown extension ?<${d}`);
-        throw new Unsupported('lookbehind');
+        capture = false;
+        deferred = 'lookbehind';
       } else if (c === '(') {
         throw new Unsupported('conditional groups');
       } else if (c === '>') {
-        throw new Unsupported('atomic groups');
+        capture = false;
+        deferred = 'atomic groups';
       } else if ('aiLmsux-'.includes(c)) {
         throw new Unsupported('inline flags');
       } else {
@@ -300,6 +311,7 @@ class Parser {
     if (this.peek() !== ')') throw this.error('missing ), unterminated subpattern', start);
     this.i++;
     if (capture) this.openGroups.delete(number);
+    if (deferred) return this.defer(deferred, deferred === 'lookbehind');
     if (lookahead) return this.lookahead(lookahead === '!', item, start);
     return { type: 'group', item, capture };
   }
@@ -352,6 +364,7 @@ class Parser {
         return this.classEscape(c, start);
     }
     const code = this.pythonCharacterEscape(c, start, false);
+    if (code === BACKREFERENCE) return this.defer('backreferences');
     return this.literal(code, start, this.i);
   }
 
@@ -412,7 +425,7 @@ class Parser {
     const group = Number(digits);
     if (group <= this.openedGroups) {
       if (this.openGroups.has(group)) throw this.error('cannot refer to an open group', start);
-      throw new Unsupported('backreferences');
+      return BACKREFERENCE;
     }
     throw this.error(`invalid group reference ${group}`, start);
   }
@@ -477,8 +490,8 @@ class Parser {
       items.push(atom);
       return;
     }
-    // In u mode, assertions such as ^, $, \b and lookaheads can't be repeated.
-    if (atom.type === 'assert' || atom.type === 'look') throw this.error('Nothing to repeat', start);
+    // In u mode, assertions such as ^, $, \b and lookarounds can't be repeated.
+    if (atom.type === 'assert' || atom.assertion) throw this.error('Nothing to repeat', start);
     items.push(this.makeRepeat(atom, repeat.min, repeat.max, repeat.lazy));
   }
 
@@ -543,6 +556,7 @@ class Parser {
   parseJavaScriptGroup(start) {
     let capture = true;
     let lookahead = null;
+    let deferred = null;
     if (this.peek() === '?') {
       this.i++;
       const c = this.next();
@@ -551,13 +565,19 @@ class Parser {
         lookahead = c;
         capture = false;
       } else if (c === '<') {
-        if (this.peek() === '=' || this.peek() === '!') throw new Unsupported('lookbehind');
-        const name = this.readUntil('>', 'Invalid capture group name');
-        if (!isJavaScriptGroupName(name)) {
-          throw this.error('Invalid capture group name');
+        if (this.peek() === '=' || this.peek() === '!') {
+          this.i++;
+          capture = false;
+          deferred = 'lookbehind';
+        } else {
+          const name = this.readUntil('>', 'Invalid capture group name');
+          if (!isJavaScriptGroupName(name)) throw this.error('Invalid capture group name');
         }
       } else if (c !== undefined && /[ims-]/.test(c)) {
-        throw new Unsupported('inline flags');
+        this.i--;
+        this.readJavaScriptFlagGroup();
+        capture = false;
+        deferred = 'inline flags';
       } else {
         throw this.error('Invalid group');
       }
@@ -565,8 +585,32 @@ class Parser {
     const item = this.inGroup(() => this.parseAlternation());
     if (this.peek() !== ')') throw this.error('Unterminated group', start);
     this.i++;
+    if (deferred) return this.defer(deferred, deferred === 'lookbehind');
     if (lookahead) return this.lookahead(lookahead === '!', item, start);
     return { type: 'group', item, capture };
+  }
+
+  // (?i:...), (?-m:...) and (?s-i:...) switch flags for part of a pattern (ES2025).
+  // JavaScript has no (?i) form that switches a flag for the rest of the pattern.
+  readJavaScriptFlagGroup() {
+    const start = this.i - 2;
+    const seen = new Set();
+    let removing = false;
+    const count = [0, 0];
+    while (!this.eof() && /[ims-]/.test(this.peek())) {
+      const c = this.next();
+      if (c === '-') {
+        if (removing) throw this.error('Invalid flag group', start);
+        removing = true;
+        continue;
+      }
+      if (seen.has(c)) throw this.error('Repeated flag in flag group', start);
+      seen.add(c);
+      count[removing ? 1 : 0]++;
+    }
+    if (this.peek() !== ':') throw this.error('Invalid group', start);
+    if (removing && count[0] + count[1] === 0) throw this.error('Invalid flag group', start);
+    this.i++;
   }
 
   parseJavaScriptEscape(start) {
@@ -583,10 +627,22 @@ class Parser {
       case 'w':
       case 'W':
         return this.classEscape(c, start);
-      case 'k':
-        throw new Unsupported('backreferences');
+      case 'k': {
+        // In u mode, \k must name a group that exists somewhere in the pattern.
+        if (this.peek() !== '<') throw this.error('Invalid named reference', start);
+        this.i++;
+        const name = this.readUntil('>', 'Invalid named reference');
+        if (!this.jsGroups.names.has(name)) throw this.error('Invalid named capture referenced', start);
+        return this.defer('backreferences');
+      }
     }
-    if (/[1-9]/.test(c)) throw new Unsupported('backreferences');
+    if (/[1-9]/.test(c)) {
+      // \N must refer to a group that exists somewhere in the pattern, even later.
+      let digits = c;
+      while (!this.eof() && DIGIT.test(this.peek())) digits += this.next();
+      if (Number(digits) > this.jsGroups.count) throw this.error('Invalid escape', start);
+      return this.defer('backreferences');
+    }
     return this.literal(this.javaScriptCharacterEscape(c, start, false), start, this.i);
   }
 
@@ -692,6 +748,13 @@ class Parser {
 
   // ---- pieces shared by both languages --------------------------------
 
+  // A feature this tool can't reason about. Reading carries on to the end, so that
+  // syntax errors are still found; parsePattern then reports the first such feature.
+  defer(feature, assertion = false) {
+    if (!this.deferred) this.deferred = feature;
+    return { type: 'unsupported', feature, assertion };
+  }
+
   inGroup(read) {
     this.depth++;
     if (this.depth > LIMITS.nesting) throw new LimitReached(`groups are nested more than ${LIMITS.nesting} deep`);
@@ -765,8 +828,30 @@ class Parser {
     if (negate && item.type === 'set' && everyScalar(item.set)) {
       return { type: 'assert', kind: 'end', fromLookahead: true, start: this.offset(start), end: this.offset() };
     }
-    throw new Unsupported('lookahead');
+    return this.defer('lookahead', true);
   }
+}
+
+// Counts capturing groups and collects group names, skipping escapes and classes.
+function countJavaScriptGroups(chars) {
+  const names = new Set();
+  let count = 0;
+  let inClass = false;
+  for (let k = 0; k < chars.length; k++) {
+    const c = chars[k];
+    if (c === '\\') k++;
+    else if (inClass) inClass = c !== ']';
+    else if (c === '[') inClass = true;
+    else if (c === '(') {
+      if (chars[k + 1] !== '?') count++;
+      else if (chars[k + 2] === '<' && chars[k + 3] !== '=' && chars[k + 3] !== '!') {
+        count++;
+        const end = chars.indexOf('>', k + 3);
+        if (end > 0) names.add(chars.slice(k + 3, end).join(''));
+      }
+    }
+  }
+  return { count, names };
 }
 
 // Group names follow JavaScript identifier rules: ID_Start, then ID_Continue,

@@ -1,0 +1,307 @@
+// Turns a parsed pattern into a machine that follows every possible match at once.
+//
+// The machine never backtracks. After each character it holds the set of places in
+// the pattern a match could have reached, so it can answer "does the pattern match
+// anywhere in this string?" for any string, one character at a time. Comparing two
+// such machines step by step is what lets compare.js reason about every string.
+//
+// Each active place carries a note about what may still follow it:
+//
+//   ANYTHING           the usual case
+//   ONE_FINAL_NEWLINE  set by Python's $, which also matches just before a final "\n"
+//   NOTHING            the string must end here
+//
+// Anchors that look ahead ($, \Z, \b, \B) are decided when the next character, or
+// the end of the string, is known. That is why every step takes the next character.
+
+import { CharSet, partition, exampleOf, compareFriendliness } from './charset.js';
+import { LimitReached } from './parse.js';
+
+export const NOTHING = 0;
+export const ONE_FINAL_NEWLINE = 1;
+export const ANYTHING = 2;
+
+// What came before the current position. \b and \B need to know whether it was
+// a word character, and ^ needs to know whether it was the start of the string.
+const START = 0;
+const WORD = 1;
+const OTHER = 2;
+
+/** Stands for "the end of the string" wherever a character group is expected. */
+export const END = -1;
+
+const CHAR = 0;
+const SPLIT = 1;
+const ASSERT = 2;
+const ACCEPT = 3;
+
+const MAX_NODES = 60000;
+const NEWLINE = 0x0a;
+
+/**
+ * The characters a comparison needs to tell apart, split into groups. All
+ * characters in one group behave identically in every machine built on it.
+ */
+export class Alphabet {
+  /** @param {CharSet[]} sets every set used by the machines that will share this alphabet */
+  constructor(sets) {
+    const groups = partition([...sets, CharSet.of(NEWLINE)]);
+    const examples = groups.map(exampleOf);
+    const order = groups.map((_, k) => k).sort((p, q) => compareFriendliness(examples[p], examples[q]));
+    this.groups = order.map((k) => groups[k]);
+    this.examples = order.map((k) => examples[k]);
+    this.newline = this.groupOf(NEWLINE);
+    // Flat lookup table: start of each range and its group, sorted by start.
+    const starts = [];
+    this.groups.forEach((group, k) => {
+      for (const [first] of group.ranges()) starts.push([first, k]);
+    });
+    starts.sort((x, y) => x[0] - y[0]);
+    this.rangeStarts = starts.map((s) => s[0]);
+    this.rangeGroups = starts.map((s) => s[1]);
+  }
+
+  get size() {
+    return this.groups.length;
+  }
+
+  /** The group holding a code point, or -1 for lone surrogates. */
+  groupOf(codePoint) {
+    if (this.rangeStarts === undefined) return this.groups.findIndex((g) => g.has(codePoint));
+    let lo = 0;
+    let hi = this.rangeStarts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (this.rangeStarts[mid] <= codePoint) lo = mid;
+      else hi = mid - 1;
+    }
+    const k = this.rangeGroups[lo];
+    return this.groups[k].has(codePoint) ? k : -1;
+  }
+
+  /** For each group, 1 if the set contains it. */
+  maskOf(set) {
+    return Uint8Array.from(this.examples, (c) => (set.has(c) ? 1 : 0));
+  }
+}
+
+/** Every character set a parsed pattern relies on, for building an Alphabet. */
+export function setsOf(ast, dialect) {
+  const sets = [];
+  let boundary = false;
+  walk(ast, (node) => {
+    if (node.type === 'set') sets.push(node.set);
+    if (node.type === 'assert' && (node.kind === 'boundary' || node.kind === 'nonBoundary')) boundary = true;
+  });
+  if (boundary) sets.push(dialect.wordChars);
+  return sets;
+}
+
+function walk(node, visit) {
+  visit(node);
+  if (node.items) for (const item of node.items) walk(item, visit);
+  if (node.item) walk(node.item, visit);
+}
+
+export class Machine {
+  /**
+   * @param {object} ast from parse.js
+   * @param {object} dialect from dialects.js
+   * @param {Alphabet} alphabet
+   */
+  constructor(ast, dialect, alphabet) {
+    this.alphabet = alphabet;
+    this.dialect = dialect;
+    this.nodes = [];
+    this.hasBoundary = false;
+    this.wordMask = alphabet.maskOf(dialect.wordChars);
+    this.newline = alphabet.newline;
+    this.accept = this.add({ kind: ACCEPT });
+    this.start = this.compile(ast, this.accept);
+    this.cache = new Map();
+  }
+
+  add(node) {
+    if (this.nodes.length >= MAX_NODES) throw new LimitReached('the pattern expands to too many parts');
+    this.nodes.push(node);
+    return this.nodes.length - 1;
+  }
+
+  // Build back to front: compile(node, next) returns the entry point of `node`,
+  // which continues to `next` when it has matched.
+  compile(node, next) {
+    switch (node.type) {
+      case 'empty':
+        return next;
+      case 'set':
+        return this.add({ kind: CHAR, mask: this.alphabet.maskOf(node.set), next });
+      case 'seq': {
+        let entry = next;
+        for (let k = node.items.length - 1; k >= 0; k--) entry = this.compile(node.items[k], entry);
+        return entry;
+      }
+      case 'alt':
+        return this.add({ kind: SPLIT, out: node.items.map((item) => this.compile(item, next)) });
+      case 'group':
+        return this.compile(node.item, next);
+      case 'assert':
+        if (node.kind === 'boundary' || node.kind === 'nonBoundary') this.hasBoundary = true;
+        return this.add({ kind: ASSERT, test: node.kind, emptyFails: Boolean(node.emptyFails), next });
+      case 'repeat':
+        return this.compileRepeat(node, next);
+      default:
+        throw new Error(`cannot compile ${node.type}`);
+    }
+  }
+
+  compileRepeat({ item, min, max }, next) {
+    let entry;
+    if (max === Infinity) {
+      // A loop: try the item again, or move on.
+      const loop = this.add({ kind: SPLIT, out: [] });
+      this.nodes[loop].out = [this.compile(item, loop), next];
+      entry = loop;
+    } else {
+      // Optional copies: each one may stop and jump straight to `next`.
+      entry = next;
+      for (let k = 0; k < max - min; k++) {
+        const body = this.compile(item, entry);
+        entry = this.add({ kind: SPLIT, out: [body, next] });
+      }
+    }
+    for (let k = 0; k < min; k++) entry = this.compile(item, entry);
+    return entry;
+  }
+
+  initial() {
+    return { matched: false, prev: START, places: new Map() };
+  }
+
+  /**
+   * Everywhere the machine can get to without reading a character, given what
+   * came before and what comes next (a group, or END).
+   */
+  closure(state, next) {
+    const best = new Map();
+    const stack = [];
+    const push = (id, note) => {
+      const known = best.get(id);
+      if (known !== undefined && known >= note) return;
+      best.set(id, note);
+      stack.push(id);
+    };
+    const atEnd = next === END;
+    for (const [id, note] of state.places) {
+      // Drop places whose note forbids what comes next.
+      if (note === ANYTHING || atEnd || (note === ONE_FINAL_NEWLINE && next === this.newline)) push(id, note);
+    }
+    // re.search and .test() try a new match at every position.
+    push(this.start, ANYTHING);
+
+    while (stack.length) {
+      const id = stack.pop();
+      const note = best.get(id);
+      const node = this.nodes[id];
+      if (node.kind === SPLIT) {
+        for (const out of node.out) push(out, note);
+      } else if (node.kind === ASSERT && this.passes(node, state.prev, next)) {
+        // Python's $ before a final newline lets the match continue, but only
+        // if that newline turns out to be the last character.
+        const after = node.test === 'endOrFinalNewline' && !atEnd ? Math.min(note, ONE_FINAL_NEWLINE) : note;
+        push(node.next, after);
+      }
+    }
+    return best;
+  }
+
+  passes(node, prev, next) {
+    switch (node.test) {
+      case 'start':
+        return prev === START;
+      case 'end':
+        return next === END;
+      case 'endOrFinalNewline':
+        return next === END || next === this.newline;
+      case 'boundary':
+        return (prev === WORD) !== this.isWord(next);
+      case 'nonBoundary':
+        // Python 3.12 and 3.13: \B fails when the whole string is empty.
+        if (node.emptyFails && prev === START && next === END) return false;
+        return (prev === WORD) === this.isWord(next);
+      default:
+        throw new Error(`unknown assertion ${node.test}`);
+    }
+  }
+
+  isWord(group) {
+    return group !== END && this.wordMask[group] === 1;
+  }
+
+  /** The state after reading one character from `group`. */
+  step(state, group) {
+    if (state.matched) return state;
+    const reach = this.closure(state, group);
+    const acceptNote = reach.get(this.accept);
+    // A finished match with nothing to restrict it: the search has succeeded,
+    // whatever the rest of the string is.
+    if (acceptNote === ANYTHING) return MATCHED;
+    const places = new Map();
+    const add = (id, note) => {
+      const known = places.get(id);
+      if (known === undefined || note > known) places.set(id, note);
+    };
+    for (const [id, note] of reach) {
+      const node = this.nodes[id];
+      if (node.kind !== CHAR || !node.mask[group]) continue;
+      if (note === ANYTHING) add(node.next, ANYTHING);
+      else if (note === ONE_FINAL_NEWLINE && group === this.newline) add(node.next, NOTHING);
+    }
+    // A match that ended just before a final newline: it counts only if the
+    // string ends right after that newline.
+    if (acceptNote === ONE_FINAL_NEWLINE && group === this.newline) add(this.accept, NOTHING);
+    const prev = this.hasBoundary && this.wordMask[group] ? WORD : OTHER;
+    return { matched: false, prev, places };
+  }
+
+  /** Does the string read so far contain a match? */
+  acceptsAtEnd(state) {
+    return state.matched || this.closure(state, END).has(this.accept);
+  }
+
+  key(state) {
+    if (state.matched) return 'M';
+    const parts = [];
+    for (const [id, note] of state.places) parts.push(id * 3 + note);
+    parts.sort((p, q) => p - q);
+    return `${state.prev}|${parts.join(',')}`;
+  }
+
+  /** Run the machine on a real string. Used by the tests and the live checks. */
+  matches(text) {
+    let state = this.initial();
+    for (const c of text) {
+      const group = this.alphabet.groupOf(c.codePointAt(0));
+      if (group < 0) throw new Error('strings with lone surrogates are outside the scope of this tool');
+      state = this.cachedStep(state, group);
+    }
+    return this.acceptsAtEnd(state);
+  }
+
+  cachedStep(state, group) {
+    const key = this.key(state);
+    let row = this.cache.get(key);
+    if (!row) {
+      row = new Map();
+      if (this.cache.size > 20000) this.cache.clear();
+      this.cache.set(key, row);
+    }
+    let after = row.get(group);
+    if (!after) {
+      after = this.step(state, group);
+      row.set(group, after);
+    }
+    return after;
+  }
+}
+
+const MATCHED = Object.freeze({ matched: true, prev: OTHER, places: new Map() });

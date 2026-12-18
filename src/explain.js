@@ -1,0 +1,62 @@
+// Finds which rule makes Python and JavaScript disagree.
+//
+// For a witness string, switch one Python rule at a time to JavaScript's and ask
+// whether Python's answer on that string flips to JavaScript's. A rule that flips
+// it is a cause. If no single rule does, try pairs. Then keep the cause switched
+// and compare again over every string: if a difference remains, it has another
+// cause, found the same way. On a SemVer pattern this finds $ first, then \d.
+
+import { parse } from './parse.js';
+import { python, javascript, RULES } from './dialects.js';
+import { Alphabet, Machine, setsOf } from './machine.js';
+
+/**
+ * @param {Function} compareReadings from analyze.js, passed in to avoid an import cycle
+ * @returns {Array<{rules: string[], witness: string, matchedBy: string}>} causes in the
+ *   order found. An entry with rules [] means no single rule or pair explains it.
+ */
+export function explainDifferences(pattern, version, firstWitness, limits, compareReadings) {
+  const js = javascript();
+  const jsAst = parse(pattern, js).ast;
+  const jsMatches = (text) => runOn(jsAst, js, text);
+  const causes = [];
+  const switched = [];
+  let witness = firstWitness;
+
+  while (witness !== null && causes.length < Object.keys(RULES).length) {
+    const target = jsMatches(witness);
+    const used = parse(pattern, python(version)).used;
+    const candidates = Object.keys(RULES).filter((rule) => used.has(rule) && !switched.includes(rule));
+    const found = findCause(pattern, version, switched, witness, target, candidates);
+    causes.push({ rules: found, witness, matchedBy: target ? 'javascript' : 'python' });
+    if (found.length === 0) break;
+    switched.push(...found);
+
+    const pyDialect = python(version, { asJavaScript: switched });
+    const next = compareReadings(parse(pattern, pyDialect).ast, pyDialect, jsAst, js, limits);
+    witness = next.verdict === 'different' ? next.witness : null;
+  }
+  return causes;
+}
+
+function findCause(pattern, version, switched, witness, target, candidates) {
+  const flips = (rules) => pythonMatches(pattern, version, [...switched, ...rules], witness) === target;
+  for (const rule of candidates) {
+    if (flips([rule])) return [rule];
+  }
+  for (let a = 0; a < candidates.length; a++) {
+    for (let b = a + 1; b < candidates.length; b++) {
+      if (flips([candidates[a], candidates[b]])) return [candidates[a], candidates[b]];
+    }
+  }
+  return [];
+}
+
+function pythonMatches(pattern, version, switched, text) {
+  const dialect = python(version, { asJavaScript: switched });
+  return runOn(parse(pattern, dialect).ast, dialect, text);
+}
+
+function runOn(ast, dialect, text) {
+  return new Machine(ast, dialect, new Alphabet(setsOf(ast, dialect))).matches(text);
+}
