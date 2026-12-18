@@ -1,0 +1,60 @@
+"""Runs real Python regexes for false-friends, one request per line.
+
+Started once and kept open, so thousands of checks don't each pay for starting
+Python. The parent (src/engines.js) sends one JSON object per line and reads one
+JSON line back. Output is ASCII-only JSON, so no console encoding can corrupt it.
+
+Requests:
+  {"op": "check", "pattern": "...", "strings": ["...", ...]}
+      -> {"loads": true, "results": [true, false, ...]}
+      -> {"loads": false, "error": "..."}
+  {"op": "names", "text": "..."}  -> {"names": ["ARABIC-INDIC DIGIT ZERO", ...]}
+
+The first line written is {"version": "3.13.1", "unicode": "15.1.0"}.
+"""
+
+import json
+import re
+import sys
+import unicodedata
+import warnings
+
+
+def check(pattern, strings):
+    # A pattern such as "[[a]" loads with a FutureWarning. It still loads, so
+    # warnings must not turn into errors or noise on stderr.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        try:
+            compiled = re.compile(pattern)
+        except (re.error, OverflowError, ValueError, RecursionError) as error:
+            return {"loads": False, "error": str(error)}
+    return {"loads": True, "results": [compiled.search(s) is not None for s in strings]}
+
+
+def names(text):
+    return {"names": [unicodedata.name(c, "") for c in text]}
+
+
+def main():
+    out = sys.stdout
+    version = "%d.%d.%d" % sys.version_info[:3]
+    out.write(json.dumps({"version": version, "unicode": unicodedata.unidata_version}) + "\n")
+    out.flush()
+    for line in sys.stdin:
+        if not line.strip():
+            continue
+        try:
+            request = json.loads(line)
+            if request.get("op") == "names":
+                reply = names(request["text"])
+            else:
+                reply = check(request["pattern"], request.get("strings", []))
+        except Exception as error:  # report, never die: the parent decides what to do
+            reply = {"failure": "%s: %s" % (type(error).__name__, error)}
+        out.write(json.dumps(reply) + "\n")
+        out.flush()
+
+
+if __name__ == "__main__":
+    main()

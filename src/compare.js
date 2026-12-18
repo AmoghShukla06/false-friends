@@ -15,11 +15,12 @@ export const DEFAULT_SEARCH_LIMITS = {
 /**
  * @param {import('./machine.js').Machine} a
  * @param {import('./machine.js').Machine} b built on the same Alphabet as `a`
+ * @param {'a' | 'b'} [only] stop only at a string accepted by this machine and not the other
  * @returns {{verdict: 'same', states: number}
  *   | {verdict: 'different', groups: number[], acceptedBy: 'a' | 'b', states: number}
  *   | {verdict: 'undecided', checkedLength: number, reason: string, states: number}}
  */
-export function compareMachines(a, b, limits = DEFAULT_SEARCH_LIMITS) {
+export function compareMachines(a, b, limits = DEFAULT_SEARCH_LIMITS, only = undefined) {
   if (a.alphabet !== b.alphabet) throw new Error('both machines must share one alphabet');
   const groupCount = a.alphabet.size;
   const started = Date.now();
@@ -34,7 +35,7 @@ export function compareMachines(a, b, limits = DEFAULT_SEARCH_LIMITS) {
     }
     const acceptsA = a.acceptsAtEnd(entry.sa);
     const acceptsB = b.acceptsAtEnd(entry.sb);
-    if (acceptsA !== acceptsB) {
+    if (acceptsA !== acceptsB && (only === undefined || (only === 'a') === acceptsA)) {
       return { verdict: 'different', groups: pathTo(entry), acceptedBy: acceptsA ? 'a' : 'b', states: seen.size };
     }
     // Both have found a match that no later character can undo.
@@ -117,4 +118,57 @@ function equalNodes(a, b) {
     default:
       return false;
   }
+}
+
+/**
+ * Strings built from the pattern, for checking a SAME verdict in the real engines.
+ * First the shortest string that reaches each distinct pair of machine states,
+ * then random strings of up to 12 characters drawn from random members of each
+ * character group, which also tests that a group's characters really behave alike.
+ * The random part uses a fixed seed, so the same pattern always gets the same strings.
+ */
+export function sampleStrings(a, b, count = 500, seed = 1) {
+  const alphabet = a.alphabet;
+  const groupCount = alphabet.size;
+  const out = [];
+  const queue = [{ sa: a.initial(), sb: b.initial(), path: [] }];
+  const seen = new Set([key(a, b, queue[0].sa, queue[0].sb)]);
+  for (let head = 0; head < queue.length && out.length < count / 2; head++) {
+    const { sa, sb, path } = queue[head];
+    out.push(String.fromCodePoint(...path.map((g) => alphabet.examples[g])));
+    if (queue.length >= count) continue;
+    for (let group = 0; group < groupCount; group++) {
+      const na = a.step(sa, group);
+      const nb = b.step(sb, group);
+      const k = key(a, b, na, nb);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      queue.push({ sa: na, sb: nb, path: [...path, group] });
+    }
+  }
+  const random = seededRandom(seed);
+  const pick = (n) => Math.floor(random() * n);
+  while (out.length < count) {
+    const length = 1 + pick(12);
+    let text = '';
+    for (let k = 0; k < length; k++) {
+      const ranges = alphabet.groups[pick(groupCount)].ranges();
+      const [first, last] = ranges[pick(ranges.length)];
+      text += String.fromCodePoint(first + pick(last - first + 1));
+    }
+    out.push(text);
+  }
+  return out;
+}
+
+// Mulberry32: a tiny generator with a fixed seed, so tests and samples repeat exactly.
+function seededRandom(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }

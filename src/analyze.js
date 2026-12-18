@@ -13,8 +13,9 @@
 import { parse, PatternError, Unsupported, LimitReached } from './parse.js';
 import { python, javascript, availablePythonVersions } from './dialects.js';
 import { Alphabet, Machine, setsOf } from './machine.js';
-import { compareMachines, sameReading, DEFAULT_SEARCH_LIMITS } from './compare.js';
+import { compareMachines, sameReading, sampleStrings, DEFAULT_SEARCH_LIMITS } from './compare.js';
 import { explainDifferences } from './explain.js';
+import { hintsFor } from './hints.js';
 
 export const VERDICTS = ['same', 'different', 'wont-load', 'not-supported', 'undecided'];
 
@@ -27,7 +28,7 @@ export const VERDICTS = ['same', 'different', 'wont-load', 'not-supported', 'und
 export function analyze(pattern, options = {}) {
   const version = options.python ?? availablePythonVersions()[0];
   const limits = { ...DEFAULT_SEARCH_LIMITS, ...options.limits };
-  const base = { pattern, python: version };
+  const base = { pattern, python: version, notes: hintsFor(pattern) };
 
   if (typeof pattern !== 'string') {
     return { ...base, verdict: 'wont-load', input: 'the pattern must be a string' };
@@ -67,6 +68,9 @@ export function analyze(pattern, options = {}) {
       javascriptError: js.status === 'error' ? js.message : undefined,
     };
   }
+  // From here on, both load. Python's "loads" is known only if our reader got to the end.
+  base.pythonLoads = py.status === 'ok' ? true : null;
+  base.javascriptLoads = true;
   for (const side of [py, js]) {
     if (side.status === 'unsupported') return { ...base, verdict: 'not-supported', feature: side.feature };
   }
@@ -75,12 +79,18 @@ export function analyze(pattern, options = {}) {
   }
 
   if (sameReading(py.ast, js.ast)) {
-    return { ...base, verdict: 'same', proof: 'identical-reading' };
+    return { ...base, verdict: 'same', proof: 'identical-reading', samples: samplesFor(py.ast, pyDialect, js.ast, jsDialect) };
   }
 
   const outcome = compareReadings(py.ast, pyDialect, js.ast, jsDialect, limits);
   if (outcome.verdict === 'same') {
-    return { ...base, verdict: 'same', proof: 'every-string', states: outcome.states };
+    return {
+      ...base,
+      verdict: 'same',
+      proof: 'every-string',
+      states: outcome.states,
+      samples: samplesFor(py.ast, pyDialect, js.ast, jsDialect),
+    };
   }
   if (outcome.verdict === 'undecided') {
     return { ...base, verdict: 'undecided', reason: outcome.reason, checkedLength: outcome.checkedLength };
@@ -92,8 +102,20 @@ export function analyze(pattern, options = {}) {
     matchedBy: outcome.matchedBy,
     states: outcome.states,
   };
+  // The shortest string the other way round, if there is one: for \bcaf\u00e9\b,
+  // "caf\u00e9" matches only in Python but "caf\u00e90" matches only in JavaScript.
+  const otherSide = outcome.matchedBy === 'python' ? 'b' : 'a';
+  const other = compareReadings(py.ast, pyDialect, js.ast, jsDialect, limits, otherSide);
+  if (other.verdict === 'different') result.otherWay = { witness: other.witness, matchedBy: other.matchedBy };
+
   if (options.explain !== false) {
-    result.causes = explainDifferences(pattern, version, outcome.witness, limits, compareReadings);
+    const causes = explainDifferences(pattern, version, outcome.witness, limits, compareReadings);
+    // Later causes were found with earlier rules switched. Record what the real,
+    // unswitched languages do on each cause's string, so it can be checked live.
+    const alphabet = new Alphabet([...setsOf(py.ast, pyDialect), ...setsOf(js.ast, jsDialect)]);
+    const pm = new Machine(py.ast, pyDialect, alphabet);
+    const jm = new Machine(js.ast, jsDialect, alphabet);
+    result.causes = causes.map((cause) => ({ ...cause, python: pm.matches(cause.witness), javascript: jm.matches(cause.witness) }));
   }
   return result;
 }
@@ -102,7 +124,7 @@ export function analyze(pattern, options = {}) {
  * Compare two readings over every string. Shared with explain.js, which uses it
  * on readings with some Python rules switched to JavaScript's.
  */
-export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits) {
+export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits, only = undefined) {
   let alphabet;
   let pm;
   let jm;
@@ -114,7 +136,7 @@ export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits) {
     if (error instanceof LimitReached) return { verdict: 'undecided', reason: error.message, checkedLength: -1 };
     throw error;
   }
-  const outcome = compareMachines(pm, jm, limits);
+  const outcome = compareMachines(pm, jm, limits, only);
   if (outcome.verdict !== 'different') return outcome;
   const witness = String.fromCodePoint(...outcome.groups.map((g) => alphabet.examples[g]));
   // The walk worked on groups of characters. Check the actual string on both
@@ -123,6 +145,17 @@ export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits) {
   const jsMatches = jm.matches(witness);
   if (pyMatches === jsMatches) throw new Error(`internal error: witness ${JSON.stringify(witness)} does not split the machines`);
   return { verdict: 'different', witness, matchedBy: pyMatches ? 'python' : 'javascript', states: outcome.states };
+}
+
+// Strings for the real engines to confirm a SAME verdict (see engines.js).
+function samplesFor(pyAst, pyDialect, jsAst, jsDialect) {
+  try {
+    const alphabet = new Alphabet([...setsOf(pyAst, pyDialect), ...setsOf(jsAst, jsDialect)]);
+    return sampleStrings(new Machine(pyAst, pyDialect, alphabet), new Machine(jsAst, jsDialect, alphabet));
+  } catch (error) {
+    if (error instanceof LimitReached) return [];
+    throw error;
+  }
 }
 
 function read(pattern, dialect) {

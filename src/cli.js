@@ -1,0 +1,300 @@
+#!/usr/bin/env node
+// Command line: compare one regex in Python and JavaScript.
+//
+//   node src/cli.js '^\d+$'
+//   node src/cli.js --file pattern.txt
+//   echo '^\d+$' | node src/cli.js -
+//
+// Exit codes, so scripts and CI can use the answer:
+//   0 SAME   1 DIFFERENT, or only one language loads it   2 NOT SUPPORTED or UNDECIDED
+//   3 neither loads it, or the input itself is unusable    4 internal error
+
+import { parseArgs } from 'node:util';
+import { readFileSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+import { analyze } from './analyze.js';
+import { availablePythonVersions, RULES } from './dialects.js';
+import { JavaScriptEngine, PythonEngine, findPythons } from './engines.js';
+import { checkLive } from './live.js';
+import { showString, asciiJson, codePoints } from './format.js';
+
+const USAGE = `false-friends: does this regex mean the same in Python and JavaScript?
+
+Usage
+  node src/cli.js [options] <pattern>
+  node src/cli.js [options] --file <path>     read the pattern from a file
+  node src/cli.js [options] -                 read the pattern from standard input
+  node src/cli.js                             ask for a pattern
+
+Options
+  --python <version>   Python version to compare: ${availablePythonVersions().join(', ')}
+                       (default: the installed Python, if one of these)
+  --json               print the result as JSON
+  --no-live            skip the check in the real engines
+  --help               show this help
+
+Python means re.search(pattern, text). JavaScript means new RegExp(pattern, "u").test(text).
+In PowerShell or bash, put the pattern in single quotes: '^\\d+$'.
+If the pattern starts with "-", put -- before it: node src/cli.js -- '-a'
+
+Exit codes: 0 SAME, 1 DIFFERENT (or only one language loads it), 2 NOT SUPPORTED or
+UNDECIDED, 3 neither language loads it (or the input is unusable), 4 internal error.`;
+
+// Refused for good: no public pattern measured for the plan uses them, and they
+// would need a different kind of machine. Everything else refused is planned.
+const NEVER_SUPPORTED = new Set(['backreferences', 'lookbehind']);
+
+const EXIT = { same: 0, different: 1, 'not-supported': 2, undecided: 2, error: 4 };
+
+class InputError extends Error {}
+
+async function main(argv) {
+  let options;
+  try {
+    options = parseArgs({
+      args: argv,
+      allowPositionals: true,
+      options: {
+        python: { type: 'string' },
+        json: { type: 'boolean', default: false },
+        'no-live': { type: 'boolean', default: false },
+        file: { type: 'string' },
+        help: { type: 'boolean', short: 'h', default: false },
+      },
+    }).values;
+    options.positionals = parseArgs({ args: argv, allowPositionals: true, strict: false }).positionals;
+  } catch (error) {
+    throw new InputError(`${error.message}\nIf your pattern starts with "-", put -- before it. Run with --help for usage.`);
+  }
+  if (options.help) {
+    process.stdout.write(USAGE + '\n');
+    return 0;
+  }
+
+  const { pattern, notes } = await readPattern(options);
+  const version = await choosePython(options.python);
+  let result = analyze(pattern, { python: version.version });
+  result.notes = [...notes, ...result.notes];
+
+  let python = null;
+  let javascript = null;
+  if (!options['no-live']) {
+    javascript = new JavaScriptEngine();
+    python = version.install ? new PythonEngine(version.install) : null;
+    try {
+      if (python) await python.ready();
+    } catch {
+      python = null;
+    }
+    result = await checkLive(result, { javascript, python });
+    if (!python) result.live.notes.push(`Python ${version.version} is not installed here, so Python was not checked live.`);
+  }
+
+  if (options.json) {
+    process.stdout.write(asciiJson(forJson(result), 2) + '\n');
+  } else {
+    const names = python && result.verdict === 'different' ? await safeNames(python, result) : null;
+    process.stdout.write(render(result, names) + '\n');
+  }
+  python?.stop();
+  javascript?.stop();
+  return exitCode(result);
+}
+
+async function readPattern(options) {
+  const notes = [];
+  const positionals = options.positionals;
+  if (options.file !== undefined) {
+    if (positionals.length) throw new InputError('Give a pattern or --file, not both.');
+    let bytes;
+    try {
+      bytes = readFileSync(options.file);
+    } catch (error) {
+      throw new InputError(`Cannot read ${options.file}: ${error.code === 'ENOENT' ? 'no such file' : error.message}`);
+    }
+    return stripFinalNewline(decode(bytes, options.file), notes);
+  }
+  if (positionals.length > 1) {
+    throw new InputError(`Expected one pattern but got ${positionals.length}. Put the whole pattern in single quotes.`);
+  }
+  if (positionals.length === 1 && positionals[0] !== '-') return { pattern: positionals[0], notes };
+  if (positionals[0] === '-' || !process.stdin.isTTY) {
+    const chunks = [];
+    for await (const chunk of process.stdin) chunks.push(chunk);
+    return stripFinalNewline(decode(Buffer.concat(chunks), 'standard input'), notes);
+  }
+  const rl = createInterface({ input: process.stdin, output: process.stderr });
+  const answer = await new Promise((resolve) => rl.question('Pattern to compare: ', resolve));
+  rl.close();
+  return { pattern: answer, notes };
+}
+
+// Text editors and `echo` add one newline at the end of a file or pipe. It is
+// almost never meant as part of the pattern, so drop exactly one and say so.
+function stripFinalNewline(text, notes) {
+  const match = /\r?\n$/.exec(text);
+  if (!match) return { pattern: text, notes };
+  notes.push('One newline at the end of the input was removed. To match a newline, write \\n in the pattern.');
+  return { pattern: text.slice(0, -match[0].length), notes };
+}
+
+function decode(bytes, source) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    throw new InputError(`${source} is not valid UTF-8 text.`);
+  }
+}
+
+async function choosePython(requested) {
+  const known = availablePythonVersions();
+  if (requested !== undefined) {
+    if (!known.includes(requested)) {
+      throw new InputError(`Python ${requested} is not supported. Choose one of: ${known.join(', ')}.`);
+    }
+    const [install] = findPythons(requested);
+    return { version: requested, install };
+  }
+  const install = findPythons().find((found) => known.includes(found.minor));
+  return { version: install ? install.minor : known[0], install };
+}
+
+async function safeNames(python, result) {
+  try {
+    const texts = [result.witness, ...(result.causes ?? []).slice(1).map((c) => c.witness)];
+    if (result.otherWay) texts.push(result.otherWay.witness);
+    return await Promise.all(texts.map((t) => python.names(t)));
+  } catch {
+    return null;
+  }
+}
+
+// ---- text output -------------------------------------------------------------
+
+function render(result, names) {
+  const lines = [];
+  const row = (label, text) => lines.push(`${label.padEnd(15)}${text}`);
+  const py = `Python ${result.python}`;
+  row('pattern', typeof result.pattern === 'string' ? showString(result.pattern) : '(none)');
+
+  switch (result.verdict) {
+    case 'same':
+      row('SAME', `${py} and JavaScript agree on every string`);
+      row('proof', result.proof === 'identical-reading' ? 'both languages read the pattern identically' : `every reachable pair of states checked (${result.states.toLocaleString('en')})`);
+      break;
+    case 'different': {
+      const [winner, loser] = result.matchedBy === 'python' ? [py, 'JavaScript'] : ['JavaScript', py];
+      row('DIFFERENT', `${winner} matches, ${loser} does not`);
+      row('shortest', describe(result.witness, names?.[0]));
+      const [first, ...rest] = result.causes ?? [];
+      if (first) row('why', reason(first));
+      rest.forEach((cause, k) => {
+        // names[0] is the shortest string; names[k + 1] is this cause's string.
+        const real = cause.python !== cause.javascript;
+        const who = cause.python ? py : 'JavaScript';
+        row('also', `${describe(cause.witness, names?.[k + 1])}  (${real ? `${who} only` : 'with the rules above switched'})`);
+        row('', reason(cause));
+      });
+      if (result.otherWay) {
+        const who = result.otherWay.matchedBy === 'python' ? py : 'JavaScript';
+        row('other way', `${describe(result.otherWay.witness, names?.[Math.max((result.causes ?? []).length, 1)])}  (${who} only)`);
+      }
+      break;
+    }
+    case 'wont-load': {
+      if (result.input) {
+        row("WON'T LOAD", result.input);
+        break;
+      }
+      const loads = (flag) => (flag === null || flag === undefined ? 'not known' : flag ? 'loads it' : 'rejects it');
+      row("WON'T LOAD", `${py} ${loads(result.pythonLoads)}, JavaScript ${loads(result.javascriptLoads)}`);
+      if (result.pythonError) row('Python', result.pythonError);
+      if (result.javascriptError) row('JavaScript', result.javascriptError);
+      break;
+    }
+    case 'not-supported':
+      row('NOT SUPPORTED', NEVER_SUPPORTED.has(result.feature)
+        ? `${capitalise(result.feature)}: false-friends does not compare this feature, so it gives no verdict`
+        : `${capitalise(result.feature)}: not supported yet, so no verdict is given`);
+      break;
+    case 'undecided':
+      row('UNDECIDED', `stopped: ${result.reason}`);
+      if (result.checkedLength >= 0) row('checked', `every string up to length ${result.checkedLength} gets the same answer`);
+      break;
+    case 'error':
+      row('ERROR', result.error);
+      break;
+  }
+
+  if (result.live) {
+    const live = result.live;
+    if (result.verdict === 'different' && live.javascriptResults) {
+      const pyText = live.pythonResults ? (live.pythonResults[0] ? 'match' : 'no match') : 'not run';
+      row('run live', `JavaScript: ${live.javascriptResults[0] ? 'match' : 'no match'}    Python: ${pyText}`);
+    }
+    if (result.verdict === 'same' && live.checked) {
+      row('run live', live.samplesAgree ? `${live.checked} strings built from the pattern: both engines agree` : `${live.checked} strings checked in JavaScript only`);
+    }
+    for (const note of live.notes) row('note', note);
+    row('engines', [live.python, live.javascript].filter(Boolean).join(', '));
+  }
+  for (const note of result.notes ?? []) row('note', note);
+  return lines.join('\n');
+}
+
+// The string, then the names of any characters that are hard to recognise.
+// \n, \r and \t are left out: their escapes already say what they are.
+function describe(text, names) {
+  const shown = showString(text);
+  if (text === '') return `${shown}  (the empty string)`;
+  const labels = codePoints(text).map((code, k) => (names?.[k] ? `${code} ${names[k]}` : code));
+  const unusual = Array.from(text)
+    .map((c, k) => {
+      const code = c.codePointAt(0);
+      const plain = (code >= 0x20 && code <= 0x7e) || code === 0x0a || code === 0x0d || code === 0x09;
+      return plain ? null : labels[k];
+    })
+    .filter(Boolean);
+  return unusual.length ? `${shown}  ${[...new Set(unusual)].join(', ')}` : shown;
+}
+
+function reason(cause) {
+  if (!cause.rules.length) return 'Several rules together cause this; no single rule or pair explains it.';
+  return cause.rules.map((rule) => RULES[rule].why).join(' ');
+}
+
+function capitalise(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function forJson(result) {
+  const out = { ...result };
+  if (out.samples) {
+    out.samplesChecked = out.live?.checked ?? 0;
+    delete out.samples;
+  }
+  return out;
+}
+
+function exitCode(result) {
+  if (result.verdict === 'wont-load') {
+    if (result.pythonLoads || result.javascriptLoads) return 1;
+    return result.pythonLoads === false ? 3 : 2; // null: Python's answer is not known
+  }
+  return EXIT[result.verdict] ?? 4;
+}
+
+main(process.argv.slice(2)).then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (error) => {
+    if (error instanceof InputError) {
+      process.stderr.write(`false-friends: ${error.message}\n`);
+      process.exitCode = 3;
+    } else {
+      process.stderr.write(`false-friends: internal error: ${error.stack ?? error}\nPlease report this with the pattern you used.\n`);
+      process.exitCode = 4;
+    }
+  },
+);
