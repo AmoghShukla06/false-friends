@@ -115,8 +115,8 @@ export class PyodideEngine {
     );
   }
 
-  check(pattern, strings) {
-    return this.request({ op: 'check', pattern, strings });
+  check(pattern, strings, options = {}) {
+    return this.request({ op: 'check', pattern, strings, options });
   }
 
   async names(text) {

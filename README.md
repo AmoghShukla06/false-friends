@@ -34,7 +34,7 @@ run live       500 strings built from the pattern: both engines agree
 engines        Python 3.14.11, JavaScript (Node 24.15.0)
 ```
 
-> Status: **stage 4 of 9** (the core, the web page, portable versions, and a second matching method with lookaheads), plus all four Python versions from stage 6. Everything below describes what works now. Later stages add flags, JavaScript without the `u` flag, and whole JSON Schema files.
+> Stage 5 supports flags, both search directions, nested lookaheads and all four Python profiles from stage 6. The next stages add JavaScript without Unicode mode and JSON Schema scanning.
 
 ## Run it
 
@@ -47,6 +47,7 @@ npm start                        # the web page, at http://localhost:8080
 node src/cli.js '^\d+$'          # one pattern (single quotes in PowerShell and bash)
 node src/cli.js --file p.txt     # a pattern from a file
 node src/cli.js                  # asks for a pattern
+node src/cli.js -i --mode fullmatch '^[a-z]+$' # compare options
 node src/cli.js --json '^\w+$'   # machine-readable result
 npm test                         # the whole test suite, one command
 ```
@@ -57,11 +58,21 @@ npm test                         # the whole test suite, one command
 
 Exit codes, for scripts and CI: `0` SAME, `1` DIFFERENT (or only one language loads it), `2` NOT SUPPORTED or UNDECIDED, `3` neither language loads it or the input is unusable, `4` internal error.
 
+## Comparison options
+
+The browser controls and CLI switches select matching semantics before parsing. Use `-i` or `--ignore-case` for case-insensitive matching, `-m` or `--multiline` for line anchors, and `-s` or `--dotall` for dot-all. `--ascii` applies Python's ASCII flag. `--mode match` and `--mode fullmatch` constrain Python's operation while JavaScript continues to use RegExp.test. Flags can be combined and are included in the shareable browser URL and JSON response.
+
+The case tables in src/tables are generated from each CPython's own case mapping and checked using native re. JavaScript casing candidates come from the running engine and are confirmed through Unicode RegExp. Negated classes are complemented after case expansion. The native checks include all scalar values for selected classes in Unicode and ASCII ignore-case mode.
+
+The portable rewrite proofs use the selected options. Copies include the relevant JavaScript flags and Python call when options differ from the default. JSON copies contain the pattern string alone, so external schema configurations must provide any necessary matching semantics separately.
+
+The JavaScript matcher probes whether its engine recognizes zero-width matches between the UTF-16 halves of an astral character. Both matching directions account for that behavior on scalar inputs.
+
 ## What it compares
 
 | | Python | JavaScript |
 |---|---|---|
-| Call | `re.search(pattern, text)`, no flags | `new RegExp(pattern, "u").test(text)` |
+| Call | `re.search`, `re.match` or `re.fullmatch` | `new RegExp(pattern, flags).test(text)` (Unicode mode plus selected flags) |
 | Version | 3.12, 3.13, 3.14 and 3.15, each with its own character table | the running Node |
 
 - **The question:** does the pattern match anywhere in the string? Captured groups, match positions and speed are **not** compared.
@@ -112,6 +123,7 @@ Each method is small where the other is huge. For `(?:a|b)*a(?:a|b){20}$`, left 
 |---|---|---|
 | 1. Answer key | [`test/answer-key.test.js`](test/answer-key.test.js) | 58 rows (56 patterns) with answers found in the real engines, never by this tool: verdict, string length and direction, for each Python version, confirmed live |
 | 2. Every character | [`test/every-character.test.js`](test/every-character.test.js) | `\d \w \s`, the dot and the `\b` word set match each real engine on all 1,112,064 characters, and each version's table matches answers recorded from that version |
+| Stage 5 options | [test/options.test.js](test/options.test.js) | Real-engine checks for flag combinations, match modes and every Unicode scalar for selected case-insensitive classes across Python 3.12 through 3.15 and Node |
 | 3. Small world | [`test/small-world.test.js`](test/small-world.test.js) | 2,652 generated patterns on all 585 strings of length 0 to 3 over 8 tricky characters give each engine's real answer; no SAME where the engines split |
 | 4. Long strings | [`test/long-strings.test.js`](test/long-strings.test.js) | 4,642 strings of up to 40 characters, built by walking each of 103 patterns and changing a character or two, with a fixed seed: both methods give each real engine's answer, and every SAME is backed by both engines agreeing on all of its strings. The patterns are the answer key, the lookaheads, and 50 real patterns from 11 [SchemaStore](https://github.com/SchemaStore/schemastore) JSON schemas, each with a source link pinned to one commit ([`test/support/real-patterns.js`](test/support/real-patterns.js)) |
 | 5. Hostile input | [`test/hostile-input.test.js`](test/hostile-input.test.js) | Empty, malformed, huge and ambiguous input: a clear message and a documented exit code, never a crash |
@@ -143,7 +155,7 @@ The recordings also show what changed between versions, which is exactly what th
 
 **Not covered yet,** each answered NOT SUPPORTED or UNDECIDED rather than guessed:
 
-- Flags: ignore-case, multi-line, dot-matches-all, `re.ASCII`, `re.match` and `re.fullmatch` (stage 5). Inline flags such as `(?i)`.
+- Inline flag groups such as `(?i)`. Use the shared controls or CLI switches for whole-pattern flags.
 - JavaScript without the `u` flag (stage 7). Python versions other than 3.12 to 3.15. A Python version is checked live only where it is installed (and 3.14 on the page); elsewhere through answers recorded from it.
 - Possessive repeats `a++` and atomic groups `(?>...)` in Python, `\N{...}` names, `\p{...}` properties, conditional groups.
 - **Never supported:** backreferences and lookbehind. They need a different kind of machine, and they are rare in the patterns people share between the two languages.
@@ -163,4 +175,4 @@ The recordings also show what changed between versions, which is exactly what th
 
 ## How AI tools were used
 
-I used Claude Code for the initial implementation and tests. OpenAI Codex implemented the reverse matcher, lookahead support, integration and additional tests. Claude Code then reviewed that work, made the follow-up searches fast again, and rebuilt test 4 around real patterns. Planning and exploratory checks preceded kickoff. The submitted implementation was developed during the competition. Every expected answer in the tests comes from real Python and real JavaScript, never from the tool or from an AI.
+I used Claude Code for the initial implementation and tests. OpenAI Codex implemented the reverse matcher, lookahead support, option semantics, native verification and additional tests. Claude Code then reviewed that work, made the follow-up searches fast again, and rebuilt test 4 around real patterns. Planning and exploratory checks preceded kickoff. The submitted implementation was developed during the competition. Every expected answer in the tests comes from real Python and real JavaScript, never from the tool or from an AI.

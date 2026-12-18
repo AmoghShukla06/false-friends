@@ -8,6 +8,8 @@
 // parse.js next to the code that reads them. This file holds the meaning of the
 // pieces that both languages accept but understand differently.
 
+import { caseGroups, expandCase } from './case.js';
+import { normalizeOptions } from './options.js';
 import { CharSet } from './charset.js';
 import { PYTHON_TABLES } from './tables/index.js';
 
@@ -44,9 +46,27 @@ const JS_LINE_TERMINATORS = CharSet.of(0x0a, 0x0d, 0x2028, 0x2029);
  * Each test in test/break-it.test.js turns one rule off and expects a named failure.
  */
 export const RULES = {
+  case: {
+    label: 'ignore case',
+    why: 'The engines use different Unicode case equivalents (for example dotted and dotless I).',
+    docs: 'https://docs.python.org/3/library/re.html#re.I',
+    option: 'ignoreCase',
+  },
+  lineStart: {
+    label: 'multiline ^',
+    why: 'With multiline enabled, JavaScript starts a line after LF, CR, U+2028 or U+2029. Python uses LF.',
+    docs: 'https://docs.python.org/3/library/re.html#re.M',
+    option: 'multiline',
+  },
+  matchMode: {
+    label: 'Python match operation',
+    why: 'Python match starts at the beginning and fullmatch consumes the entire input. JavaScript test searches anywhere.',
+    docs: 'https://docs.python.org/3/library/re.html#re.match',
+    option: 'mode',
+  },
   dollar: {
     label: '$',
-    why: "Python's $ also matches just before a newline at the very end. JavaScript's $ matches only at the end.",
+    why: "Python and JavaScript use different end anchors. Without multiline, Python also accepts before a final LF. With multiline, JavaScript recognizes CR, LF, U+2028 and U+2029 while Python recognizes LF.",
     docs: 'https://docs.python.org/3/library/re.html#regular-expression-syntax',
   },
   digit: {
@@ -100,16 +120,21 @@ export function compareVersions(a, b) {
   return a1 - b1 || a2 - b2;
 }
 
-export function javascript() {
+export function javascript(options = {}) {
+  const config = normalizeOptions(options);
+  const groups = config.ignoreCase ? caseGroups() : null;
+  const word = expandCase(JS_WORD, groups);
   return {
+    config, groups,
+    start: config.multiline ? 'startLineJS' : 'start',
     lang: 'javascript',
     name: 'JavaScript',
     digit: JS_DIGIT,
-    word: JS_WORD,
+    word,
     space: JS_SPACE,
-    dot: JS_LINE_TERMINATORS.complement(),
-    wordChars: JS_WORD,
-    dollar: 'end',
+    dot: config.dotAll ? CharSet.all() : JS_LINE_TERMINATORS.complement(),
+    wordChars: word,
+    dollar: config.multiline ? 'endLineJS' : 'end',
     emptyNonBoundaryFails: false,
     lowerZ: false,
     switched: [],
@@ -120,33 +145,40 @@ export function javascript() {
  * @param {string} version such as '3.13'
  * @param {{asJavaScript?: string[]}} options rules from RULES to replace with JavaScript's
  */
-export function python(version, { asJavaScript = [] } = {}) {
+export function python(version, options = {}) {
+  const { asJavaScript = [] } = options;
+  const config = normalizeOptions(options);
   const table = PYTHON_TABLES[version];
   const rules = PYTHON_VERSIONS[version];
   if (!table || !rules) {
     throw new Error(`No character table for Python ${version}. Available: ${availablePythonVersions().join(', ')}`);
   }
-  const word = CharSet.fromBounds(table.word);
+  const word = config.ascii ? JS_WORD : CharSet.fromBounds(table.word);
   const dialect = {
+    config, groups: config.ignoreCase ? caseGroups(version, config.ascii) : null,
+    start: config.multiline ? 'startLinePy' : 'start',
     lang: 'python',
     name: `Python ${version}`,
     version,
-    digit: CharSet.fromBounds(table.digit),
+    digit: config.ascii ? JS_DIGIT : CharSet.fromBounds(table.digit),
     word,
-    space: CharSet.fromBounds(table.space),
+    space: config.ascii ? CharSet.of(9, 10, 11, 12, 13, 32) : CharSet.fromBounds(table.space),
     // Without re.DOTALL, `.` matches anything except \n.
-    dot: CharSet.of(NEWLINE).complement(),
+    dot: config.dotAll ? CharSet.all() : CharSet.of(NEWLINE).complement(),
     // \b and \B use the same test as \w: str.isalnum() or "_".
     wordChars: word,
     // Without re.MULTILINE, $ matches at the end or just before a final \n.
-    dollar: 'endOrFinalNewline',
+    dollar: config.multiline ? 'endLinePy' : 'endOrFinalNewline',
     emptyNonBoundaryFails: rules.emptyNonBoundaryFails,
     lowerZ: rules.lowerZ,
     switched: [...asJavaScript],
   };
-  const js = javascript();
+  const js = javascript(config);
   for (const rule of asJavaScript) {
-    if (rule === 'dollar') dialect.dollar = js.dollar;
+    if (rule === 'case') dialect.groups = js.groups;
+    else if (rule === 'lineStart') dialect.start = js.start;
+    else if (rule === 'matchMode') dialect.config = { ...config, mode: 'search' };
+    else if (rule === 'dollar') dialect.dollar = js.dollar;
     else if (rule === 'digit') dialect.digit = js.digit;
     else if (rule === 'word') dialect.word = js.word;
     else if (rule === 'space') dialect.space = js.space;

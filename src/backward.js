@@ -1,7 +1,8 @@
 // Right-to-left search. Each vertex asks whether the rest of a pattern can
 // match HERE. A lookahead has its own graph and shares the same input cursor.
 // Its answer is final before its parent runs, even for negative lookaheads.
-import { Machine } from './machine.js';
+import { hasInteriorMatch } from './interior.js';
+import { Machine, lineType } from './machine.js';
 import { LimitReached } from './parse.js';
 
 export function hasLook(node) {
@@ -17,7 +18,10 @@ export class Backward {
   constructor(ast, dialect, alphabet) {
     this.alphabet = alphabet;
     this.reverse = true;
+    this.interior = hasInteriorMatch(ast, dialect);
     this.word = alphabet.maskOf(dialect.wordChars);
+    this.lines = Uint8Array.from(alphabet.examples, lineType);
+    this.multiline = dialect.config?.multiline;
     this.graphs = [];
     this.size = 0;
     // Which groups each character set accepts, worked out once per set.
@@ -93,12 +97,12 @@ export class Backward {
   }
 
   initial() {
-    return { matched: false, seeds: [], empty: true, finalLF: false, word: false };
+    return { matched: false, seeds: [], empty: true, finalLF: false, line: 0, word: false };
   }
 
   key(s) {
     if (s.matched) return 'M';
-    return [Number(s.empty), Number(s.finalLF), Number(s.word), ...s.seeds.map((v) => v.id)].join(',');
+    return [Number(s.empty), Number(s.finalLF), Number(s.word), s.line, ...s.seeds.map((v) => v.id)].join(',');
   }
 
   // 'left' is the character about to be prepended, or -1 at the true
@@ -115,6 +119,10 @@ export class Backward {
       if (test.type === 'look') return (test.graph.start.yes === stamp) !== test.negate;
       switch (test.kind) {
         case 'start': return first;
+        case 'startLinePy': return first || this.lines[left] === 4;
+        case 'startLineJS': return first || Boolean(this.lines[left]);
+        case 'endLinePy': return s.empty || s.line === 4;
+        case 'endLineJS': return s.empty || Boolean(s.line);
         case 'end': return s.empty;
         case 'endOrFinalNewline': return s.empty || s.finalLF;
         case 'boundary': return boundary;
@@ -149,6 +157,7 @@ export class Backward {
     // A match found inside the suffix stays found whatever is put before it,
     // so every such state is the same state.
     if (s.matched) return s;
+    if (this.interior && this.alphabet.examples[group] >= 0x10000) return MATCHED;
     const result = this.resolve(s, group);
     if (result.found) return MATCHED;
     const seeds = result.seeds.sort((a, b) => a.id - b.id);
@@ -158,7 +167,7 @@ export class Backward {
       byGraph.get(v.graph).push(v);
     }
     return { matched: false, seeds, byGraph, empty: false,
-      finalLF: s.empty && group === this.alphabet.newline, word: Boolean(this.word[group]) };
+      finalLF: s.empty && group === this.alphabet.newline, line: this.multiline ? this.lines[group] : 0, word: Boolean(this.word[group]) };
   }
 
   acceptsAtEnd(s) {
@@ -173,4 +182,4 @@ export class Backward {
   }
 }
 
-const MATCHED = Object.freeze({ matched: true, seeds: [], empty: false, finalLF: false, word: false });
+const MATCHED = Object.freeze({ matched: true, seeds: [], empty: false, finalLF: false, line: 0, word: false });

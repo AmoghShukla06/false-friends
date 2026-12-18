@@ -2,6 +2,7 @@
 // confirm it. Every piece of user text is put on the page with textContent, never
 // as HTML, so a pattern can't inject markup.
 
+import { jsFlags, nonDefault } from '../src/options.js';
 import { RULES, availablePythonVersions } from '../src/dialects.js';
 import { checkLive } from '../src/live.js';
 import { showString, escapeChar, copyFormats, provedText } from '../src/format.js';
@@ -13,6 +14,21 @@ const $ = (selector) => document.querySelector(selector);
 const input = $('#pattern');
 const versionSelect = $('#python');
 const answer = $('#answer');
+const optionInputs = { ignoreCase: $('#ignore-case'), multiline: $('#multiline'), dotAll: $('#dotall'), ascii: $('#ascii') };
+const modeInput = $('#match-mode');
+function getOptions() {
+  return { ...Object.fromEntries(Object.entries(optionInputs).map(([name, el]) => [name, el.checked])), mode: modeInput.value };
+}
+function setOptions(options) {
+  for (const [name, el] of Object.entries(optionInputs)) el.checked = options[name] === true;
+  modeInput.value = ['search', 'match', 'fullmatch'].includes(options.mode) ? options.mode : 'search';
+}
+function showOptions() {
+  const options = getOptions();
+  const flags = ['ignoreCase', 'multiline', 'dotAll', 'ascii'].filter(name => options[name]).map(name => ({ ignoreCase: 're.I', multiline: 're.M', dotAll: 're.S', ascii: 're.ASCII' })[name]);
+  $('#python-call').textContent = 're.' + options.mode + '(pattern, text' + (flags.length ? ', ' + flags.join(' | ') : '') + ')';
+  $('#js-call').textContent = 'new RegExp(pattern, "' + jsFlags(options) + '").test(text)';
+}
 const engineStatus = $('#engines');
 
 const javascript = new BrowserJavaScriptEngine();
@@ -40,7 +56,7 @@ for (const example of EXAMPLES) {
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = example.label;
-  button.addEventListener('click', () => setPattern(example.pattern));
+  button.addEventListener('click', () => setPattern(example.pattern, example.options));
   const item = document.createElement('li');
   item.append(button);
   examples.append(item);
@@ -52,6 +68,7 @@ $('#see-semver').addEventListener('click', (event) => {
 
 input.addEventListener('input', () => changed());
 versionSelect.addEventListener('change', () => changed({ now: true }));
+for (const el of [...Object.values(optionInputs), modeInput]) el.addEventListener('change', () => changed({ now: true }));
 window.addEventListener('hashchange', () => readAddress());
 autoGrow();
 readAddress();
@@ -64,19 +81,23 @@ function readAddress() {
   const version = params.get('python');
   if (version && availablePythonVersions().includes(version)) versionSelect.value = version;
   else versionSelect.value = availablePythonVersions().includes('3.14') ? '3.14' : availablePythonVersions()[0];
-  if (input.value !== pattern || !answer.dataset.pattern) {
-    input.value = pattern;
-    autoGrow();
-    changed({ now: true, keepAddress: true });
-  }
+  setOptions({ ...Object.fromEntries(Object.keys(optionInputs).map(name => [name, params.get(name) === '1'])), mode: params.get('mode') });
+  input.value = pattern;
+  autoGrow();
+  changed({ now: true, keepAddress: true });
 }
 
 function writeAddress() {
   const params = new URLSearchParams({ p: input.value, python: versionSelect.value });
+  for (const [name, value] of Object.entries(getOptions())) {
+    if (value === true) params.set(name, '1');
+    else if (name === 'mode' && value !== 'search') params.set(name, value);
+  }
   history.replaceState(null, '', `#${params}`);
 }
 
-function setPattern(pattern) {
+function setPattern(pattern, options = {}) {
+  setOptions(options);
   input.value = pattern;
   autoGrow();
   changed({ now: true });
@@ -91,6 +112,7 @@ function autoGrow() {
 // ---- calculate -------------------------------------------------------------
 
 function changed({ now = false, keepAddress = false } = {}) {
+  showOptions();
   token++;
   const mine = token;
   autoGrow();
@@ -123,7 +145,7 @@ function analyse(pattern, version) {
       busyAnalysis = null;
       reject(new Error(event.message || 'the calculation worker failed to start'));
     };
-    worker.postMessage({ pattern, python: version });
+    worker.postMessage({ pattern, python: version, options: getOptions() });
   });
 }
 
@@ -407,7 +429,7 @@ function fixSection(result, names) {
   }
 
   const copies = el('dl', 'copies');
-  const formats = copyFormats(fix.pattern);
+  const formats = copyFormats(fix.pattern, result.options);
   for (const [key, label] of [['json', 'JSON'], ['javascript', 'JavaScript'], ['python', 'Python']]) {
     const value = el('dd', null);
     const code = el('code', null, formats[key]);
@@ -418,6 +440,7 @@ function fixSection(result, names) {
     copies.append(el('dt', null, label), value);
   }
   section.append(copies);
+  if (nonDefault(result.options)) section.append(el('p', 'note', 'The JSON copy contains only the regex text. Use the selected options wherever you run it.'));
 
   const live = result.live?.fix;
   if (live) {

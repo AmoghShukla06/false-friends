@@ -169,8 +169,8 @@ export class PythonEngine {
   }
 
   /** @returns {Promise<{loads: true, results: boolean[]} | {loads: false, error: string}>} */
-  check(pattern, strings) {
-    return this.request({ op: 'check', pattern, strings });
+  check(pattern, strings, options = {}) {
+    return this.request({ op: 'check', pattern, strings, options });
   }
 
   /** Python's own reading of the pattern: its width and group count (for tests). */

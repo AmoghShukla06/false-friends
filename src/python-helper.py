@@ -29,16 +29,19 @@ import unicodedata
 import warnings
 
 
-def check(pattern, strings):
+def check(pattern, strings, options=None):
+    options = options or {}
+    flags = sum(flag for key, flag in (("ignoreCase", re.I), ("multiline", re.M), ("dotAll", re.S), ("ascii", re.A)) if options.get(key))
     # A pattern such as "[[a]" loads with a FutureWarning. It still loads, so
     # warnings must not turn into errors or noise on stderr.
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         try:
-            compiled = re.compile(pattern)
+            compiled = re.compile(pattern, flags)
         except (re.error, OverflowError, ValueError, RecursionError) as error:
             return {"loads": False, "error": str(error)}
-    return {"loads": True, "results": [compiled.search(s) is not None for s in strings]}
+    match = getattr(compiled, options.get("mode", "search"))
+    return {"loads": True, "results": [match(s) is not None for s in strings]}
 
 
 def shape(pattern):
@@ -121,7 +124,7 @@ def handle(line):
         elif request.get("op") == "literal":
             reply = literal(request["text"])
         else:
-            reply = check(request["pattern"], request.get("strings", []))
+            reply = check(request["pattern"], request.get("strings", []), request.get("options"))
     except Exception as error:  # report, never die: the caller decides what to do
         reply = {"failure": "%s: %s" % (type(error).__name__, error)}
     return json.dumps(reply)

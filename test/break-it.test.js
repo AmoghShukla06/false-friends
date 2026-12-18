@@ -34,7 +34,8 @@ function caughtBy(version, broken) {
   return caught;
 }
 
-for (const [rule, { label }] of Object.entries(RULES)) {
+for (const [rule, { label, option }] of Object.entries(RULES)) {
+  if (option) continue; // Flag-dependent rules have dedicated tests in options.test.js.
   test(`switching off Python's rule for ${label} is caught by the answer key`, (t) => {
     let switchable = 0;
     const caught = [];

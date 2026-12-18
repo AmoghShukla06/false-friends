@@ -13,6 +13,7 @@
 //      old one: the rewrite kept JavaScript's meaning.
 // Proof 1 alone is not enough. ^0(?![\s\S]) is portable, but it is no fix for ^\d$.
 
+import { anchorMode } from './options.js';
 import { parse } from './parse.js';
 import { python, javascript } from './dialects.js';
 import { SCALARS, MAX_CODE_POINT } from './charset.js';
@@ -95,8 +96,8 @@ function visit(node, see) {
  * @param {string} pattern one that JavaScript loads
  * @param {string[]} rules from FIXABLE
  */
-export function rewrite(pattern, rules) {
-  const { ast } = parse(pattern, javascript());
+export function rewrite(pattern, rules, config = {}) {
+  const { ast } = parse(pattern, javascript(config));
   const changes = [];
   const replace = (node, after, rule) => {
     changes.push({ start: node.start, end: node.end, before: pattern.slice(node.start, node.end), after, rules: rule });
@@ -129,14 +130,14 @@ export function rewrite(pattern, rules) {
  *   passed in to avoid an import cycle
  * @returns {{ok: boolean, reason?: string, agree: object, javascriptUnchanged: object, samples: string[]}}
  */
-export function checkFix(original, candidate, version, limits, { analyze, compareReadings }) {
+export function checkFix(original, candidate, version, limits, { analyze, compareReadings, config = {} }) {
   // Proof 1: the two languages agree on the candidate.
-  const result = analyze(candidate, { python: version, limits, explain: false, fix: false });
+  const result = analyze(candidate, { ...config, python: version, limits, explain: false, fix: false });
   const agree = { verdict: result.verdict, proof: result.proof, states: result.states };
   if (result.verdict === 'different') Object.assign(agree, { witness: result.witness, matchedBy: result.matchedBy });
 
   // Proof 2: JavaScript reads the candidate exactly as it read the original.
-  const js = javascript();
+  const js = javascript(config);
   let unchanged;
   try {
     const outcome = compareReadings(parse(original, js).ast, js, parse(candidate, js).ast, js, limits);
@@ -181,7 +182,7 @@ export function findFix(result, limits, tools) {
   const causes = result.causes ?? [];
   const causeRules = causes.flatMap((cause) => cause.rules);
   const unfixable = causeRules.filter((rule) => !FIXABLE.includes(rule));
-  if (unfixable.length) return { noFix: NO_REPLACEMENT[unfixable[0]] };
+  if (unfixable.length) return { noFix: NO_REPLACEMENT[unfixable[0]] ?? 'The difference depends on the selected flags or match operation. No equivalent rewrite was proved.' };
 
   // The smallest change first: only the parts the found causes point to. If the
   // explanation was incomplete, every part a rule could affect.
@@ -190,7 +191,7 @@ export function findFix(result, limits, tools) {
   let reason = 'Nothing in this pattern can be rewritten to remove the difference.';
   const tried = new Set();
   for (const rules of attempts) {
-    const { pattern: candidate, changes } = rewrite(pattern, rules);
+    const { pattern: candidate, changes } = rewrite(pattern, rules, tools.config);
     if (changes.length === 0 || tried.has(candidate)) continue;
     tried.add(candidate);
     const proofs = checkFix(pattern, candidate, version, limits, tools);
@@ -204,7 +205,7 @@ export function findFix(result, limits, tools) {
         changes,
         proofs: { agree: proofs.agree, javascriptUnchanged: proofs.javascriptUnchanged },
         samples: proofs.samples,
-        ...pythonChange(pattern, candidate, version, limits, tools.compareReadings),
+        ...pythonChange(pattern, candidate, version, limits, tools.compareReadings, tools.config),
       },
     };
   }
@@ -216,10 +217,10 @@ export function findFix(result, limits, tools) {
  * and won't with the new one, and the other way round. null: there is none.
  * undefined: the search did not finish.
  */
-function pythonChange(original, candidate, version, limits, compareReadings) {
-  const py = python(version);
-  const before = parse(original, py).ast;
-  const after = parse(candidate, py).ast;
+function pythonChange(original, candidate, version, limits, compareReadings, config = {}) {
+  const py = python(version, config);
+  const before = anchorMode(parse(original, py).ast, py.config.mode);
+  const after = anchorMode(parse(candidate, py).ast, py.config.mode);
   const find = (only) => {
     const outcome = compareReadings(before, py, after, py, extraLimits(limits), only);
     if (outcome.verdict === 'different') return outcome.witness;

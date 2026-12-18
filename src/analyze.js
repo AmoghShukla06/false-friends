@@ -9,6 +9,8 @@
 // JavaScript compilation checks syntax. Native matching runs separately in
 // isolated workers, so a slow backtracking pattern cannot block the core.
 
+import { normalizeOptions, jsFlags, anchorMode } from './options.js';
+import { hasInteriorMatch } from './interior.js';
 import { Backward, hasLook, matcher } from './backward.js';
 import { parse, PatternError, Unsupported, LimitReached } from './parse.js';
 import { python, javascript, availablePythonVersions } from './dialects.js';
@@ -42,7 +44,13 @@ export function analyze(pattern, options = {}) {
 function calculate(pattern, options) {
   const version = options.python ?? availablePythonVersions()[0];
   const limits = { ...DEFAULT_SEARCH_LIMITS, ...options.limits };
-  const base = { pattern, python: version, notes: hintsFor(pattern) };
+  let config;
+  try {
+    config = normalizeOptions(options);
+  } catch (error) {
+    return { pattern, python: version, verdict: 'wont-load', input: error.message, notes: [] };
+  }
+  const base = { pattern, python: version, options: config, notes: hintsFor(pattern) };
 
   if (typeof pattern !== 'string') {
     return { ...base, verdict: 'wont-load', input: 'the pattern must be a string' };
@@ -51,15 +59,15 @@ function calculate(pattern, options) {
     return { ...base, verdict: 'not-supported', feature: 'lone surrogate characters in the pattern' };
   }
 
-  const pyDialect = python(version);
-  const jsDialect = javascript();
+  const pyDialect = python(version, config);
+  const jsDialect = javascript(config);
   const py = read(pattern, pyDialect);
   const js = read(pattern, jsDialect);
 
   // JavaScript's answer to "does it load?" comes from the real engine, always.
   // If the engine loads a pattern our reader rejects, our model of JavaScript is
   // wrong for it, so the tool refuses to guess.
-  const jsEngineError = (options.javaScriptLoads ?? realJavaScriptLoads)(pattern);
+  const jsEngineError = (options.javaScriptLoads ?? realJavaScriptLoads)(pattern, jsFlags(config));
   if (jsEngineError !== null) {
     Object.assign(js, { status: 'error', message: jsEngineError });
   } else if (js.status === 'error') {
@@ -92,6 +100,7 @@ function calculate(pattern, options) {
     if (side.status === 'limit') return { ...base, verdict: 'undecided', reason: side.message };
   }
 
+  py.ast = anchorMode(py.ast, config.mode);
   const samples = () => (options.verdictOnly ? [] : samplesFor(py.ast, pyDialect, js.ast, jsDialect));
   const outcome = compareReadings(py.ast, pyDialect, js.ast, jsDialect, limits, undefined, options.method ?? 'both');
   if (outcome.verdict === 'error') return { ...base, ...outcome };
@@ -122,7 +131,7 @@ function calculate(pattern, options) {
   // Every follow-up search uses the method that settled the answer.
   const method = outcome.methods.includes('forward') ? 'forward' : 'backward';
   const follow = (pa, pd, ja, jd, lim, only) => compareReadings(pa, pd, ja, jd, lim, only, method);
-  const tools = { analyze: (p, o) => analyze(p, { ...o, method }), compareReadings: follow };
+  const tools = { analyze: (p, o) => analyze(p, { ...config, ...o, method }), compareReadings: follow, config };
   // The shortest string the other way round, if there is one: for \bcaf\u00e9\b,
   // "caf\u00e9" matches only in Python but "caf\u00e90" matches only in JavaScript.
   const otherSide = outcome.matchedBy === 'python' ? 'b' : 'a';
@@ -131,7 +140,7 @@ function calculate(pattern, options) {
   if (other.verdict === 'different') result.otherWay = { witness: other.witness, matchedBy: other.matchedBy };
 
   if (options.explain !== false) {
-    const causes = explainDifferences(pattern, version, outcome.witness, limits, follow);
+    const causes = explainDifferences(pattern, version, outcome.witness, limits, follow, config);
     // Later causes were found with earlier rules switched. Record what the real,
     // unswitched languages do on each cause's string, so it can be checked live.
     const alphabet = new Alphabet([...setsOf(py.ast, pyDialect), ...setsOf(js.ast, jsDialect)]);
@@ -158,7 +167,7 @@ export const CROSS_CHECK_STATES = 4096;
  *   only the method that settled the answer. Lookaheads always go right to left.
  */
 export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits, only = undefined, how = 'both') {
-  const identical = sameReading(pyAst, jsAst);
+  const identical = sameReading(pyAst, jsAst) && hasInteriorMatch(pyAst, pyDialect) === hasInteriorMatch(jsAst, jsDialect);
   // Identical readings behave identically. For the answer shown, the walks run
   // anyway, as a check on that shortcut.
   if (identical && how !== 'both') return { verdict: 'same', proof: 'identical-reading', methods: [] };
@@ -240,9 +249,9 @@ function describeError(side) {
   return side.position === undefined ? side.message : `${side.message} at position ${side.position}`;
 }
 
-function realJavaScriptLoads(pattern) {
+function realJavaScriptLoads(pattern, flags) {
   try {
-    new RegExp(pattern, 'u');
+    new RegExp(pattern, flags);
     return null;
   } catch (error) {
     return error.message;

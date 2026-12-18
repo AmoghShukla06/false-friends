@@ -4,6 +4,7 @@
 // disagree with it, the result becomes an error with no verdict at all, because a
 // wrong SAME is the worst thing this tool could say.
 
+import { jsFlags } from './options.js';
 import { EngineTimeout } from './engine-timeout.js';
 import { showString } from './format.js';
 
@@ -25,8 +26,8 @@ export async function checkLive(result, { javascript, python }) {
 
   const strings = stringsToCheck(result);
   const [py, js] = await Promise.all([
-    python ? attempt(() => python.check(result.pattern, strings)) : null,
-    attempt(() => javascript.check(result.pattern, strings)),
+    python ? attempt(() => python.check(result.pattern, strings, result.options)) : null,
+    attempt(() => javascript.check(result.pattern, strings, jsFlags(result.options))),
   ]);
 
   for (const [name, reply] of [['Python', py], ['JavaScript', js]]) {
@@ -102,9 +103,9 @@ async function checkFix(result, live, { javascript, python }) {
   if (typeof fix.pythonStarts === 'string') changes.push({ text: fix.pythonStarts, python: true });
   strings.push(...changes.map((c) => c.text));
   const [py, js, jsBefore] = await Promise.all([
-    python ? attempt(() => python.check(fix.pattern, strings)) : null,
-    attempt(() => javascript.check(fix.pattern, strings)),
-    attempt(() => javascript.check(result.pattern, strings)),
+    python ? attempt(() => python.check(fix.pattern, strings, result.options)) : null,
+    attempt(() => javascript.check(fix.pattern, strings, jsFlags(result.options))),
+    attempt(() => javascript.check(result.pattern, strings, jsFlags(result.options))),
   ]);
   if ([py, js, jsBefore].some((reply) => reply?.timedOut)) {
     live.notes.push('A real engine took longer than the time limit on the portable version, so it was not fully checked live.');

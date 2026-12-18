@@ -1,3 +1,4 @@
+import { jsFlags, nonDefault } from './options.js';
 // Shows strings and results as plain ASCII text.
 //
 // A witness is often an invisible or look-alike character, such as U+FEFF or
@@ -62,11 +63,14 @@ export function pythonString(text) {
 }
 
 /** Ready to paste: as a JSON string, as JavaScript, and as a Python string. */
-export function copyFormats(pattern) {
+export function copyFormats(pattern, options = {}) {
+  const flags = ['ignoreCase', 'multiline', 'dotAll', 'ascii'].filter(k => options[k])
+    .map(k => ({ignoreCase:'re.I', multiline:'re.M', dotAll:'re.S', ascii:'re.ASCII'})[k]);
+  const mode = options.mode ?? 'search';
   return {
     json: asciiJson(pattern),
-    javascript: `new RegExp(${asciiJson(pattern)}, "u")`,
-    python: pythonString(pattern),
+    javascript: `new RegExp(${asciiJson(pattern)}, "${jsFlags(options)}")`,
+    python: nonDefault(options) ? `re.${mode}(${pythonString(pattern)}, text${flags.length ? ", " + flags.join(" | ") : ""})` : pythonString(pattern),
   };
 }
 

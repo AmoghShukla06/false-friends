@@ -10,6 +10,7 @@ import { checkLive } from '../src/live.js';
 import { showString } from '../src/format.js';
 import { EngineTimeout } from '../src/engine-timeout.js';
 import { BrowserJavaScriptEngine, PyodideEngine } from '../web/engines.js';
+import { rows as optionRows } from './support/option-cases.js';
 import { DIFFERENT, SAME, WONT_LOAD, NOT_SUPPORTED } from './answer-key.js';
 
 const VERSION = '3.14';
@@ -106,6 +107,18 @@ for (const row of NOT_SUPPORTED) {
   await check(`NOT SUPPORTED ${showString(row.pattern)}`, async () => {
     const result = await run(row.pattern);
     assert(result.verdict === 'not-supported' && result.feature === row.feature, `${result.verdict} ${result.feature}`);
+  });
+}
+
+for (const row of optionRows) {
+  await check('Options ' + showString(row.pattern) + ' ' + JSON.stringify(row.options), async () => {
+    const result = await checkLive(analyze(row.pattern, { ...row.options, python: VERSION }), engines);
+    assert(result.verdict === (row.same ? 'same' : 'different'), result.error || result.verdict);
+    if (row.same) assert(result.live.samplesAgree, 'samples not confirmed by both engines');
+    else {
+      assert(result.matchedBy === row.only && length(result.witness) === length(row.witness), 'wrong witness');
+      assert(result.live.strings.every(s => s.python !== undefined && s.javascript !== undefined), 'missing live results');
+    }
   });
 }
 

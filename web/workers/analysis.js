@@ -3,9 +3,9 @@
 // a new one whenever the pattern changes before an answer arrives.
 import { analyze } from '../../src/analyze.js';
 
-self.onmessage = ({ data: { id, pattern, python } }) => {
+self.onmessage = ({ data: { id, pattern, python, options } }) => {
   try {
-    self.postMessage({ id, result: analyze(pattern, { python }) });
+    self.postMessage({ id, result: analyze(pattern, { ...options, python }) });
   } catch (error) {
     self.postMessage({ id, error: String(error?.stack ?? error) });
   }

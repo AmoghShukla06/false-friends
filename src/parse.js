@@ -13,6 +13,7 @@
 //   Unsupported   the engine loads it, but this tool can't reason about the feature
 //   LimitReached  the pattern is larger than this tool is willing to analyse
 
+import { expandCase } from './case.js';
 import { CharSet } from './charset.js';
 
 export class PatternError extends Error {
@@ -240,7 +241,7 @@ class Parser {
         this.used.add('dot');
         return this.ruleSet(this.dialect.dot, 'dot', start);
       case '^':
-        return { type: 'assert', kind: 'start', start: this.offset(start), end: this.offset() };
+        return { type: 'assert', kind: this.dialect.start, start: this.offset(start), end: this.offset() };
       case '$':
         return this.dollar(start);
       case '(':
@@ -451,15 +452,15 @@ class Parser {
         const thatStart = this.i;
         const that = this.next();
         if (that === ']') {
-          set = set.union(first.set ?? CharSet.of(first.code)).union(CharSet.of(0x2d));
+          set = set.union(first.set ?? this.fold(CharSet.of(first.code))).union(CharSet.of(0x2d));
           break;
         }
         const second = that === '\\' ? this.pythonClassEscape(thatStart, rules) : { code: that.codePointAt(0), text: that };
         if (first.set || second.set) throw this.error(`bad character range ${first.text}-${second.text}`, itemStart);
         if (second.code < first.code) throw this.error(`bad character range ${first.text}-${second.text}`, itemStart);
-        set = set.union(CharSet.range(first.code, second.code));
+        set = set.union(this.fold(CharSet.range(first.code, second.code)));
       } else {
-        set = set.union(first.set ?? CharSet.of(first.code));
+        set = set.union(first.set ?? this.fold(CharSet.of(first.code)));
       }
     }
     return this.classNode(set, negate, rules, start);
@@ -540,7 +541,7 @@ class Parser {
         this.used.add('dot');
         return this.ruleSet(this.dialect.dot, 'dot', start);
       case '^':
-        return { type: 'assert', kind: 'start', start: this.offset(start), end: this.offset() };
+        return { type: 'assert', kind: this.dialect.start, start: this.offset(start), end: this.offset() };
       case '$':
         return this.dollar(start);
       case '[':
@@ -725,9 +726,9 @@ class Parser {
         const second = this.javaScriptClassAtom(rules);
         if (first.set || second.set) throw this.error('Invalid character class', start);
         if (second.code < first.code) throw this.error('Range out of order in character class', start);
-        set = set.union(CharSet.range(first.code, second.code));
+        set = set.union(this.fold(CharSet.range(first.code, second.code)));
       } else {
-        set = set.union(first.set ?? CharSet.of(first.code));
+        set = set.union(first.set ?? this.fold(CharSet.of(first.code)));
       }
     }
     return this.classNode(set, negate, rules, start);
@@ -800,8 +801,12 @@ class Parser {
     }
   }
 
+  fold(set) {
+    return expandCase(set, this.dialect.groups);
+  }
+
   literal(codePoint, start, end) {
-    return { type: 'set', set: CharSet.of(codePoint), start: this.offset(start), end: this.offset(end) };
+    return { type: 'set', set: this.fold(CharSet.of(codePoint)), start: this.offset(start), end: this.offset(end) };
   }
 
   ruleSet(set, rule, start) {
@@ -834,7 +839,7 @@ class Parser {
   }
 
   dollar(start) {
-    if (this.dialect.dollar === 'endOrFinalNewline') this.used.add('dollar');
+    if (this.dialect.lang === 'python') this.used.add('dollar');
     return { type: 'assert', kind: this.dialect.dollar, rule: 'dollar', start: this.offset(start), end: this.offset() };
   }
 

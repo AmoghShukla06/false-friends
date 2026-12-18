@@ -15,6 +15,7 @@
 // the end of the string, is known. That is why every step takes the next character.
 
 import { CharSet, partition, exampleOf, compareFriendliness } from './charset.js';
+import { hasInteriorMatch } from './interior.js';
 import { LimitReached } from './parse.js';
 
 export const NOTHING = 0;
@@ -26,6 +27,13 @@ export const ANYTHING = 2;
 const START = 0;
 const WORD = 1;
 const OTHER = 2;
+const LF = 4;
+const OTHER_LINE = 8;
+
+export function lineType(code) {
+  if (code === 10) return LF;
+  return code === 13 || code === 0x2028 || code === 0x2029 ? OTHER_LINE : 0;
+}
 
 /** Stands for "the end of the string" wherever a character group is expected. */
 export const END = -1;
@@ -94,6 +102,8 @@ export function setsOf(ast, dialect) {
     if (node.type === 'assert' && (node.kind === 'boundary' || node.kind === 'nonBoundary')) boundary = true;
   });
   if (boundary) sets.push(dialect.wordChars);
+  if (hasInteriorMatch(ast, dialect)) sets.push(CharSet.range(0x10000, 0x10ffff));
+  if (dialect.config?.multiline) sets.push(CharSet.of(10), CharSet.of(13, 0x2028, 0x2029));
   return sets;
 }
 
@@ -112,10 +122,12 @@ export class Machine {
   constructor(ast, dialect, alphabet) {
     this.alphabet = alphabet;
     this.dialect = dialect;
+    this.interior = hasInteriorMatch(ast, dialect);
     this.nodes = [];
     this.expanded = 0;
     this.hasBoundary = false;
     this.wordMask = alphabet.maskOf(dialect.wordChars);
+    this.lines = Uint8Array.from(alphabet.examples, lineType);
     this.newline = alphabet.newline;
     this.accept = this.add({ kind: ACCEPT });
     this.start = this.compile(ast, this.accept);
@@ -221,16 +233,20 @@ export class Machine {
     switch (node.test) {
       case 'start':
         return prev === START;
+      case 'startLinePy': return prev === START || Boolean(prev & LF);
+      case 'startLineJS': return prev === START || Boolean(prev & (LF | OTHER_LINE));
+      case 'endLinePy': return next === END || this.lines[next] === LF;
+      case 'endLineJS': return next === END || Boolean(this.lines[next]);
       case 'end':
         return next === END;
       case 'endOrFinalNewline':
         return next === END || next === this.newline;
       case 'boundary':
-        return (prev === WORD) !== this.isWord(next);
+        return Boolean(prev & WORD) !== this.isWord(next);
       case 'nonBoundary':
         // Python 3.12 and 3.13: \B fails when the whole string is empty.
         if (node.emptyFails && prev === START && next === END) return false;
-        return (prev === WORD) === this.isWord(next);
+        return Boolean(prev & WORD) === this.isWord(next);
       default:
         throw new Error(`unknown assertion ${node.test}`);
     }
@@ -243,6 +259,7 @@ export class Machine {
   /** The state after reading one character from `group`. */
   step(state, group) {
     if (state.matched) return state;
+    if (this.interior && this.alphabet.examples[group] >= 0x10000) return MATCHED;
     const reach = this.closure(state, group);
     const acceptNote = reach.get(this.accept);
     // A finished match with nothing to restrict it: the search has succeeded,
@@ -262,7 +279,7 @@ export class Machine {
     // A match that ended just before a final newline: it counts only if the
     // string ends right after that newline.
     if (acceptNote === ONE_FINAL_NEWLINE && group === this.newline) add(this.accept, NOTHING);
-    const prev = this.hasBoundary && this.wordMask[group] ? WORD : OTHER;
+    const prev = (this.hasBoundary && this.wordMask[group] ? WORD : OTHER) | (this.dialect.config?.multiline ? this.lines[group] : 0);
     return { matched: false, prev, places };
   }
 

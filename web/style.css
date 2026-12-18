@@ -253,3 +253,7 @@ button.copy:hover { border-color: var(--ink); }
 
 a.docs { font-size: 0.92rem; white-space: nowrap; }
 .offscreen { position: fixed; left: -9999px; top: 0; opacity: 0; }
+
+.options { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 1rem; margin-top: 0.8rem; }
+.options label { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.9rem; }
+.options input { accent-color: var(--ink); }

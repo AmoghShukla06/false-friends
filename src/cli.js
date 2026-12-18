@@ -12,6 +12,7 @@
 import { parseArgs } from 'node:util';
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
+import { nonDefault, jsFlags } from './options.js';
 import { analyze } from './analyze.js';
 import { availablePythonVersions, RULES } from './dialects.js';
 import { JavaScriptEngine, PythonEngine, findPythons } from './engines.js';
@@ -29,6 +30,11 @@ Usage
 Options
   --python <version>   Python version to compare: ${availablePythonVersions().join(', ')}
                        (default: the installed Python, if one of these)
+  --ignore-case, -i    Python re.I and JavaScript i
+  --multiline, -m      Python re.M and JavaScript m
+  --dotall, -s         Python re.S and JavaScript s
+  --ascii              Python re.ASCII
+  --mode <operation>   Python search (default), match or fullmatch
   --json               print the result as JSON
   --no-live            skip the check in the real engines
   --help               show this help
@@ -56,6 +62,11 @@ async function main(argv) {
       allowPositionals: true,
       options: {
         python: { type: 'string' },
+        'ignore-case': { type: 'boolean', short: 'i' },
+        multiline: { type: 'boolean', short: 'm' },
+        dotall: { type: 'boolean', short: 's' },
+        ascii: { type: 'boolean' },
+        mode: { type: 'string', default: 'search' },
         json: { type: 'boolean', default: false },
         'no-live': { type: 'boolean', default: false },
         file: { type: 'string' },
@@ -73,8 +84,10 @@ async function main(argv) {
 
   const { pattern, notes } = await readPattern(options);
   const version = await choosePython(options.python);
-  let result = analyze(pattern, { python: version.version });
-  result.notes = [...notes, ...result.notes];
+  if (!['search', 'match', 'fullmatch'].includes(options.mode)) throw new InputError('Use --mode search, match or fullmatch.');
+  let result = analyze(pattern, { python: version.version, ignoreCase: options['ignore-case'],
+    multiline: options.multiline, dotAll: options.dotall, ascii: options.ascii, mode: options.mode });
+  result.notes = [...notes, ...(result.notes ?? [])];
 
   let python = null;
   let javascript = null;
@@ -181,6 +194,10 @@ function render(result, names) {
   const py = `Python ${result.python}`;
   row('pattern', typeof result.pattern === 'string' ? shorten(result.pattern) : '(none)');
 
+  if (nonDefault(result.options)) {
+    const o = result.options;
+    row('options', 'Python re.' + o.mode + (o.ascii ? ' (ASCII)' : '') + ', JavaScript /' + jsFlags(o));
+  }
   switch (result.verdict) {
     case 'same':
       row('SAME', `${py} and JavaScript agree on every string`);
@@ -313,7 +330,7 @@ function forJson(result) {
   }
   if (out.fix) {
     const { samples, ...fix } = out.fix;
-    out.fix = { ...fix, copy: copyFormats(fix.pattern) };
+    out.fix = { ...fix, copy: copyFormats(fix.pattern, result.options) };
   }
   return out;
 }

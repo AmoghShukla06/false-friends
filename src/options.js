@@ -1,0 +1,21 @@
+// Options shared by the parser, both real engines and the public entry points.
+export function normalizeOptions(options = {}) {
+  const { ignoreCase = false, multiline = false, dotAll = false, ascii = false, mode = 'search' } = options;
+  if (!['search', 'match', 'fullmatch'].includes(mode)) throw new RangeError('Python mode must be search, match or fullmatch');
+  return { ignoreCase: Boolean(ignoreCase), multiline: Boolean(multiline), dotAll: Boolean(dotAll), ascii: Boolean(ascii), mode };
+}
+
+export function jsFlags(options = {}) {
+  return 'u' + (options.ignoreCase ? 'i' : '') + (options.multiline ? 'm' : '') + (options.dotAll ? 's' : '');
+}
+
+export function nonDefault(options = {}) {
+  return options.ignoreCase || options.multiline || options.dotAll || options.ascii || (options.mode && options.mode !== 'search');
+}
+
+export function anchorMode(ast, mode) {
+  if (mode === 'search') return ast;
+  const items = [{ type: 'assert', kind: 'start' }, ast];
+  if (mode === 'fullmatch') items.push({ type: 'assert', kind: 'end' });
+  return { type: 'seq', items };
+}
