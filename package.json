@@ -1,0 +1,17 @@
+{
+  "name": "false-friends",
+  "version": "0.1.0",
+  "description": "Does your regex mean the same in Python and JavaScript? Proved for every string, or the shortest string that splits them.",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "false-friends": "src/cli.js"
+  },
+  "scripts": {
+    "test": "node --test",
+    "start": "node serve.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
