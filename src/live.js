@@ -4,7 +4,7 @@
 // disagree with it, the result becomes an error with no verdict at all, because a
 // wrong SAME is the worst thing this tool could say.
 
-import { EngineTimeout } from './engines.js';
+import { EngineTimeout } from './engine-timeout.js';
 import { showString } from './format.js';
 
 /**
@@ -68,6 +68,14 @@ export async function checkLive(result, { javascript, python }) {
     if (wantPy === undefined && pyReply?.loads && jsReply?.loads && pyReply.results[k] !== jsReply.results[k]) {
       return disagreement(out, `On ${showString(text)}, ${python.name} gives ${word(pyReply.results[k])} and ${javascript.name} gives ${word(jsReply.results[k])}, but the calculation says SAME.`);
     }
+  }
+  // Each string shown to the user, with what each engine said live (undefined: not run).
+  if (result.verdict === 'different') {
+    live.strings = expected.map((e, k) => ({
+      text: e.text,
+      python: pyReply?.loads ? pyReply.results[k] : undefined,
+      javascript: jsReply?.loads ? jsReply.results[k] : undefined,
+    }));
   }
   if (pyReply?.loads) live.pythonResults = pyReply.results.slice(0, expected.filter((e) => e.python !== undefined).length);
   if (jsReply?.loads) live.javascriptResults = jsReply.results.slice(0, expected.filter((e) => e.javascript !== undefined).length);

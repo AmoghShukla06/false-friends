@@ -1,0 +1,212 @@
+/* False Friends: laid out like an entry in a bilingual dictionary. The pattern is
+   the headword; Python and JavaScript are the two languages; the strings that
+   split them are drawn as code-chart cells, the one loud thing on the page. */
+
+:root {
+  --paper: #f3f5f7;
+  --ink: #1d2433;
+  --muted: #5a6475;
+  --rule: #c9ced6;
+  --python: #1f5fa8;
+  --javascript: #7a5f00;
+  --alert: #b3261e;
+  --cell: #ffffff;
+  --serif: Charter, 'Bitstream Charter', 'Sitka Text', Cambria, 'Noto Serif', Georgia, serif;
+  --mono: 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace;
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--paper); color: var(--ink); }
+
+body {
+  margin: 0 auto;
+  max-width: 46rem;
+  padding: 3rem 1.25rem 5rem;
+  font: 1.0625rem/1.6 var(--serif);
+  /* Code points and counts must read as numbers: no old-style figures. */
+  font-variant-numeric: lining-nums;
+}
+
+code, textarea, .cells { font-family: var(--mono); }
+
+:focus-visible { outline: 3px solid var(--python); outline-offset: 2px; }
+
+/* ---- masthead ---- */
+
+.masthead h1 {
+  margin: 0;
+  font-size: 2.6rem;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.tagline { margin: 0.5rem 0 2.25rem; max-width: 34em; color: var(--muted); font-size: 1.15rem; }
+
+/* ---- the question ---- */
+
+.ask label { display: block; font-weight: 700; margin-bottom: 0.35rem; }
+
+textarea {
+  display: block;
+  width: 100%;
+  min-height: 3.2rem;
+  resize: none;
+  overflow: hidden;
+  padding: 0.7rem 0.85rem;
+  font-size: 1.35rem;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--cell);
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  word-break: break-all;
+}
+
+.compares { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.95rem; }
+.compares code { font-size: 0.9em; color: var(--ink); }
+
+select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--cell);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0.1rem 0.3rem;
+}
+
+/* ---- the entry ---- */
+
+.answer { min-height: 12rem; margin-top: 2.25rem; }
+
+.entry { border-top: 2px solid var(--ink); padding-top: 1.1rem; }
+
+.headword { margin: 0; font-size: 1.5rem; font-weight: 400; overflow-wrap: anywhere; }
+.headword code { background: none; }
+
+.verdict {
+  margin: 0.4rem 0 0;
+  font-size: 2.4rem;
+  line-height: 1.15;
+  font-weight: 700;
+}
+.verdict-error .verdict { color: var(--alert); }
+
+.summary { margin: 0.35rem 0 1.2rem; font-size: 1.15rem; max-width: 38em; }
+.proof, .note { margin: 0.5rem 0; max-width: 40em; }
+.note { color: var(--muted); padding-left: 0.9rem; border-left: 3px solid var(--rule); }
+.working { color: var(--muted); font-style: italic; }
+
+/* The two languages, side by side. */
+.strings { width: 100%; border-collapse: collapse; margin: 0.5rem 0 1rem; }
+.strings th { text-align: left; font-weight: 700; padding: 0 0.75rem 0.4rem 0; border-bottom: 1px solid var(--rule); }
+.strings td { padding: 0.8rem 0.75rem 0.3rem 0; vertical-align: top; }
+.strings tr.why td { padding-top: 0; padding-bottom: 1rem; border-bottom: 1px solid var(--rule); color: var(--ink); max-width: 40em; }
+th.lang.python { color: var(--python); }
+th.lang.javascript { color: var(--javascript); }
+
+.row-label { display: block; color: var(--muted); font-size: 0.9rem; margin-bottom: 0.35rem; }
+.char-names { display: block; margin-top: 0.35rem; font-size: 0.85rem; color: var(--muted); }
+
+.answer-cell, td.answer { white-space: nowrap; }
+td.answer .word { display: block; font-weight: 700; }
+td.answer .how { display: block; color: var(--muted); font-size: 0.85rem; }
+td.answer.no-match .word { font-weight: 400; color: var(--muted); }
+tr td.answer.matches:nth-child(2) .word { color: var(--python); }
+tr td.answer.matches:nth-child(3) .word { color: var(--javascript); }
+
+.errors { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0 0 1rem; }
+.errors dt { font-weight: 700; }
+.errors dt.python { color: var(--python); }
+.errors dt.javascript { color: var(--javascript); }
+.errors dd { margin: 0; font-family: var(--mono); font-size: 0.9rem; overflow-wrap: anywhere; }
+
+.live-line { color: var(--muted); font-size: 0.95rem; margin-top: 1rem; }
+
+button.more {
+  margin-left: 0.6rem;
+  font: 0.9rem var(--serif);
+  color: var(--python);
+  background: none;
+  border: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---- code-chart cells ---- */
+
+.cells { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+
+.cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 2.9rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: var(--cell);
+}
+
+.cell .glyph {
+  padding: 0.35rem 0.4rem 0.15rem;
+  font-size: 1.7rem;
+  line-height: 1.1;
+  min-height: 2.2rem;
+}
+
+.cell .code {
+  width: 100%;
+  padding: 0.1rem 0.3rem 0.15rem;
+  border-top: 1px solid var(--rule);
+  font-size: 0.72rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* Invisible characters: a dashed cell with a short name, like Unicode's charts. */
+.cell.invisible { border-style: dashed; }
+.cell.invisible .glyph { font-size: 0.95rem; font-weight: 700; padding-top: 0.75rem; letter-spacing: 0.02em; }
+.cell.unusual { border-width: 2.5px; }
+.cell.empty { border-style: dashed; min-width: 6rem; }
+.cell.empty .glyph { font-size: 0.95rem; padding-top: 0.75rem; color: var(--muted); font-family: var(--serif); }
+.cell.empty .glyph::after { content: 'nothing'; }
+
+/* ---- below the entry ---- */
+
+.semver { margin: 2rem 0 0; }
+a { color: var(--python); }
+
+.small-heading { font-size: 1.05rem; margin: 2.2rem 0 0.6rem; }
+
+.examples { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.examples button {
+  font: 0.95rem var(--serif);
+  color: var(--ink);
+  background: var(--cell);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0.35rem 0.7rem;
+  cursor: pointer;
+}
+.examples button:hover { border-color: var(--ink); }
+
+.engines { margin-top: 2rem; color: var(--muted); font-size: 0.95rem; }
+.engines[data-state='failed'], .engines[data-state='restarting'] { color: var(--alert); }
+
+.about dl { margin: 0; }
+.about dt { font-weight: 700; margin-top: 0.6rem; }
+.about dd { margin: 0; max-width: 40em; }
+.about p { max-width: 40em; }
+
+@media (max-width: 34rem) {
+  body { padding-top: 1.75rem; }
+  .masthead h1 { font-size: 2.1rem; }
+  .verdict { font-size: 2rem; }
+  textarea { font-size: 1.1rem; }
+  .strings th:first-child { width: 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

@@ -10,18 +10,12 @@ import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 
-export const ENGINE_TIME_LIMIT_MS = 1500;
+import { EngineTimeout, ENGINE_TIME_LIMIT_MS } from './engine-timeout.js';
+
+export { EngineTimeout, ENGINE_TIME_LIMIT_MS };
 
 const HELPER = fileURLToPath(new URL('./python-helper.py', import.meta.url));
 const WORKER = new URL('./js-worker.js', import.meta.url);
-
-/** Raised when an engine takes longer than the time limit on one request. */
-export class EngineTimeout extends Error {
-  constructor(engine) {
-    super(`${engine} took longer than ${ENGINE_TIME_LIMIT_MS / 1000} seconds`);
-    this.name = 'EngineTimeout';
-  }
-}
 
 export class JavaScriptEngine {
   constructor() {

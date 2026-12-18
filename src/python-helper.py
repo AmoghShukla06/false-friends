@@ -60,26 +60,35 @@ def names(text):
     return {"names": [unicodedata.name(c, "") for c in text]}
 
 
+def hello():
+    version = "%d.%d.%d" % sys.version_info[:3]
+    return json.dumps({"version": version, "unicode": unicodedata.unidata_version})
+
+
+def handle(line):
+    """One JSON request in, one ASCII JSON reply out. Also called by the web page's
+    Pyodide worker (web/python-worker.js), so both use exactly this code."""
+    try:
+        request = json.loads(line)
+        if request.get("op") == "names":
+            reply = names(request["text"])
+        elif request.get("op") == "shape":
+            reply = shape(request["pattern"])
+        else:
+            reply = check(request["pattern"], request.get("strings", []))
+    except Exception as error:  # report, never die: the caller decides what to do
+        reply = {"failure": "%s: %s" % (type(error).__name__, error)}
+    return json.dumps(reply)
+
+
 def main():
     out = sys.stdout
-    version = "%d.%d.%d" % sys.version_info[:3]
-    out.write(json.dumps({"version": version, "unicode": unicodedata.unidata_version}) + "\n")
+    out.write(hello() + "\n")
     out.flush()
     for line in sys.stdin:
-        if not line.strip():
-            continue
-        try:
-            request = json.loads(line)
-            if request.get("op") == "names":
-                reply = names(request["text"])
-            elif request.get("op") == "shape":
-                reply = shape(request["pattern"])
-            else:
-                reply = check(request["pattern"], request.get("strings", []))
-        except Exception as error:  # report, never die: the parent decides what to do
-            reply = {"failure": "%s: %s" % (type(error).__name__, error)}
-        out.write(json.dumps(reply) + "\n")
-        out.flush()
+        if line.strip():
+            out.write(handle(line) + "\n")
+            out.flush()
 
 
 if __name__ == "__main__":

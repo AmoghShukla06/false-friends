@@ -1,0 +1,147 @@
+// The answer key, run live in the browser: real JavaScript in this browser and
+// real CPython 3.14 in Pyodide, exactly as the page runs them. Open
+// http://localhost:8080/test/browser.html after `npm start`.
+//
+// It also freezes each engine on purpose, to prove the time limit stops it and
+// that the page keeps answering afterwards.
+
+import { analyze } from '../src/analyze.js';
+import { checkLive } from '../src/live.js';
+import { showString } from '../src/format.js';
+import { EngineTimeout } from '../src/engine-timeout.js';
+import { BrowserJavaScriptEngine, PyodideEngine } from '../web/engines.js';
+import { DIFFERENT, SAME, WONT_LOAD, NOT_SUPPORTED, LATER } from './answer-key.js';
+
+const VERSION = '3.14';
+const results = [];
+const list = document.getElementById('results');
+const status = document.getElementById('status');
+
+function report(name, ok, detail = '') {
+  results.push({ name, ok, detail });
+  const item = document.createElement('li');
+  item.className = ok ? 'pass' : 'fail';
+  item.textContent = `${ok ? 'pass' : 'FAIL'}  ${name}${detail ? `: ${detail}` : ''}`;
+  list.append(item);
+}
+
+async function check(name, run) {
+  try {
+    await run();
+    report(name, true);
+  } catch (error) {
+    report(name, false, error.message);
+  }
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+const length = (s) => Array.from(s).length;
+
+status.textContent = 'Loading Python...';
+const javascript = new BrowserJavaScriptEngine();
+const python = await new PyodideEngine().ready();
+status.textContent = `Running with ${python.name} and ${javascript.name}...`;
+const engines = { javascript, python };
+
+async function run(pattern) {
+  const result = await checkLive(analyze(pattern, { python: VERSION }), engines);
+  assert(result.verdict !== 'error', result.error);
+  return result;
+}
+
+function shown(result) {
+  const list = [{ text: result.witness, only: result.matchedBy }];
+  for (const cause of (result.causes ?? []).slice(1)) {
+    if (cause.python !== cause.javascript) list.push({ text: cause.witness, only: cause.python ? 'python' : 'javascript' });
+  }
+  if (result.otherWay) list.push({ text: result.otherWay.witness, only: result.otherWay.matchedBy });
+  return list;
+}
+
+for (const row of DIFFERENT) {
+  if (row.versions && !row.versions.includes(VERSION)) continue;
+  await check(`DIFFERENT ${row.name ?? showString(row.pattern)}`, async () => {
+    const strings = row.strings.map((s) => s.text);
+    const py = await python.check(row.pattern, strings);
+    const js = await javascript.check(row.pattern, strings);
+    row.strings.forEach((s, k) => {
+      assert(py.results[k] === (s.only === 'python'), `real Python on ${showString(s.text)}`);
+      assert(js.results[k] === (s.only === 'javascript'), `real JavaScript on ${showString(s.text)}`);
+    });
+    const result = await run(row.pattern);
+    assert(result.verdict === 'different', `verdict ${result.verdict}`);
+    assert(length(result.witness) === Math.min(...strings.map(length)), `shortest ${showString(result.witness)}`);
+    for (const want of row.strings) {
+      assert(shown(result).some((s) => s.only === want.only && length(s.text) === length(want.text)), `no ${want.only}-only string like ${showString(want.text)}`);
+    }
+    assert(result.live.python && result.live.strings.every((s) => s.python !== undefined && s.javascript !== undefined), 'not confirmed live in both');
+  });
+}
+
+for (const pattern of SAME) {
+  await check(`SAME ${showString(pattern)}`, async () => {
+    const result = await run(pattern);
+    assert(result.verdict === 'same', `verdict ${result.verdict}`);
+    assert(result.live.samplesAgree && result.live.checked >= 500, 'samples not confirmed in both engines');
+  });
+}
+
+for (const row of WONT_LOAD) {
+  await check(`WON'T LOAD ${showString(row.pattern)}`, async () => {
+    const result = await run(row.pattern);
+    assert(result.verdict === 'wont-load', `verdict ${result.verdict}`);
+    assert(result.javascriptLoads === row.javascript, 'JavaScript load status');
+    assert(result.pythonLoads === row.python, `Python load status ${result.pythonLoads}`);
+  });
+}
+
+for (const row of NOT_SUPPORTED) {
+  await check(`NOT SUPPORTED ${showString(row.pattern)}`, async () => {
+    const result = await run(row.pattern);
+    assert(result.verdict === 'not-supported' && result.feature === row.feature, `${result.verdict} ${result.feature}`);
+  });
+}
+
+for (const row of LATER) {
+  await check(`later stage, ${row.now} for now: ${showString(row.pattern)}`, async () => {
+    const result = await run(row.pattern);
+    assert(result.verdict === row.now, `verdict ${result.verdict}`);
+  });
+}
+
+// A pattern that backtracks for ages on this string, in both engines.
+const FREEZER = String.raw`(a+)+$`;
+const LONG = 'a'.repeat(40) + 'b';
+
+await check('a frozen JavaScript regex is stopped after 1.5 seconds, and the next check works', async () => {
+  let stopped = false;
+  try {
+    await javascript.check(FREEZER, [LONG]);
+  } catch (error) {
+    stopped = error instanceof EngineTimeout;
+  }
+  assert(stopped, 'not stopped');
+  const after = await javascript.check('a', ['a']);
+  assert(after.results[0] === true, 'no answer after restart');
+});
+
+await check('a frozen Python regex is stopped after 1.5 seconds, and the spare Python takes over', async () => {
+  let stopped = false;
+  try {
+    await python.check(FREEZER, [LONG]);
+  } catch (error) {
+    stopped = error instanceof EngineTimeout;
+  }
+  assert(stopped, 'not stopped');
+  const started = performance.now();
+  const after = await python.check('a', ['a']);
+  assert(after.results[0] === true, 'no answer after restart');
+  report(`  (the spare answered ${Math.round(performance.now() - started)} ms after the freeze was stopped)`, true);
+});
+
+const failed = results.filter((r) => !r.ok).length;
+status.textContent = `${results.length - failed} passed, ${failed} failed, with ${python.name} and ${javascript.name}.`;
+document.body.dataset.done = JSON.stringify({ passed: results.length - failed, failed });

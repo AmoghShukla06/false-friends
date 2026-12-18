@@ -27,7 +27,7 @@ run live       500 strings built from the pattern: both engines agree
 engines        Python 3.13.17, JavaScript (Node 24.15.0)
 ```
 
-> Status: **stage 1 of 9** (the core). Everything below describes what works now. Later stages add a web page, suggested fixes, lookaheads, flags, more Python versions and JavaScript without the `u` flag.
+> Status: **stage 2 of 9** (the core and the web page). Everything below describes what works now. Later stages add suggested fixes, lookaheads, flags, more Python versions and JavaScript without the `u` flag.
 
 ## Run it
 
@@ -36,6 +36,7 @@ Needs **Node 22 or newer**. Nothing to install: no dependencies.
 ```text
 git clone <this repository>
 cd false-friends
+npm start                        # the web page, at http://localhost:8080
 node src/cli.js '^\d+$'          # one pattern (single quotes in PowerShell and bash)
 node src/cli.js --file p.txt     # a pattern from a file
 node src/cli.js                  # asks for a pattern
@@ -43,7 +44,9 @@ node src/cli.js --json '^\w+$'   # machine-readable result
 npm test                         # the whole test suite, one command
 ```
 
-**Python is optional.** With Python 3.13 or 3.14 installed, the tool compares against that version and checks every answer live in real Python. Without it, it compares against 3.14, the calculated answer still appears, and the output says Python was not checked live. Choose a version with `--python 3.13`.
+**The web page** answers at once, then confirms every answer in two real engines running inside the page: this browser's own JavaScript, and **real CPython 3.14.2** compiled to WebAssembly ([Pyodide](https://pyodide.org/) 314.0.8, about 6 MB, loaded once from the jsDelivr CDN). Strings are drawn as code-chart cells, so an invisible or look-alike character can't hide. The address keeps the pattern, so any answer can be shared as a link. If PowerShell blocks `npm`, run `node serve.js` instead.
+
+**Python is optional on the command line.** With Python 3.13 or 3.14 installed, the tool compares against that version and checks every answer live in real Python. Without it, it compares against 3.14, the calculated answer still appears, and the output says Python was not checked live. Choose a version with `--python 3.13`.
 
 Exit codes, for scripts and CI: `0` SAME, `1` DIFFERENT (or only one language loads it), `2` NOT SUPPORTED or UNDECIDED, `3` neither language loads it or the input is unusable, `4` internal error.
 
@@ -78,7 +81,7 @@ If a calculated answer ever disagrees with a real engine, the tool prints **ERRO
 3. **Build two machines.** Each reading becomes a machine that follows every possible match at once, without backtracking ([`src/machine.js`](src/machine.js)). Characters that behave the same everywhere in both machines are grouped, so a million characters become a handful of groups.
 4. **Walk them side by side** ([`src/compare.js`](src/compare.js)), shortest strings first. Each pair of machine states stands for every string that leads to it. When no new pairs appear, every string has been covered: that is the proof of SAME. The first pair where one machine accepts and the other doesn't gives the shortest string that splits them.
 5. **Explain** ([`src/explain.js`](src/explain.js)). Switch one Python rule at a time to JavaScript's and test the witness string only. The rule that flips the answer is the cause. Keep it switched and compare again to find the next cause. On SemVer this finds `$` first (`"0.0.0\n"`), then `\d` (`"0.0.1\u0660"`).
-6. **Check in the real engines** ([`src/engines.js`](src/engines.js), [`src/live.js`](src/live.js)). JavaScript runs in a worker thread and Python in one long-running process, each with a 1.5-second limit, so a pattern that freezes an engine can't freeze the tool.
+6. **Check in the real engines** ([`src/live.js`](src/live.js)). On the command line ([`src/engines.js`](src/engines.js)), JavaScript runs in a worker thread and Python in one long-running process. On the page ([`web/engines.js`](web/engines.js)), JavaScript runs in a web worker and Python in a Pyodide worker, with a **spare Python worker** ready. Each request has a 1.5-second limit: a pattern that freezes an engine gets that engine stopped and replaced, and the tool keeps answering. Both sides send the same requests to the same Python code, [`src/python-helper.py`](src/python-helper.py).
 
 Python's `$` needed the most care. It matches at the end **or just before a final newline**, so the machine notes, for each active position, whether the rest of the string may still be anything, may only be one final `"\n"`, or must be nothing. Along one path the stricter note wins; where two paths meet, the looser one does. That is why `(?:a$|a)b` is correctly SAME.
 
@@ -94,6 +97,7 @@ Python's `$` needed the most care. It matches at the end **or just before a fina
 | 5. Hostile input | [`test/hostile-input.test.js`](test/hostile-input.test.js) | Empty, malformed, huge and ambiguous input: a clear message and a documented exit code, never a crash |
 | 7. Reading | [`test/reading.test.js`](test/reading.test.js) | 3,366 patterns load (or fail) exactly as in Python and V8; shape (shortest and longest match, number of groups) equals Python's own parser `re._parser`; behaviour equals both engines on the small-world strings |
 | 11. Plain source | [`test/plain-source.test.js`](test/plain-source.test.js) | No file contains a non-ASCII or invisible character |
+| Answer key in the browser | [`test/browser.html`](test/browser.html) | Open it after `npm start`: every answer-key row for Python 3.14, run live in Pyodide and the browser (55 checks), plus a frozen JavaScript regex and a frozen Python regex, each stopped after 1.5 seconds with the next check still answered |
 
 Expected answers come from the real engines or from reasoning, never from False Friends itself. **Which Python:** if Python 3.13 or 3.14 is installed, the tests use it live. If not, they use answers recorded from real Python by [`test/record.js`](test/record.js) and print `Python not found: using recorded answers from 3.13`. CI runs both ways.
 

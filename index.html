@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>False Friends: does this regex mean the same in Python and JavaScript?</title>
+<meta name="description" content="Type a regex. False Friends proves that Python and JavaScript accept exactly the same strings, or shows the shortest string that splits them, and why.">
+<link rel="stylesheet" href="web/style.css">
+<script type="module" src="web/app.js"></script>
+</head>
+<body>
+<header class="masthead">
+  <h1>False Friends</h1>
+  <p class="tagline">A regex can look the same in Python and JavaScript and still mean something else. Type one to find out.</p>
+</header>
+
+<main>
+  <form class="ask" onsubmit="return false">
+    <label for="pattern">Regular expression</label>
+    <textarea id="pattern" rows="1" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="compares"></textarea>
+    <p id="compares" class="compares">
+      Compared as
+      <select id="python" aria-label="Python version"></select>
+      <code>re.search(pattern, text)</code> against JavaScript&rsquo;s <code>new RegExp(pattern, "u").test(text)</code>, for every possible string.
+    </p>
+  </form>
+
+  <section id="answer" class="answer" aria-live="polite"></section>
+
+  <p class="semver">The official SemVer regex has the same problem. <a href="#" id="see-semver">See it.</a></p>
+
+  <nav aria-label="Examples">
+    <h2 class="small-heading">Try an example</h2>
+    <ul id="examples" class="examples"></ul>
+  </nav>
+
+  <p id="engines" class="engines"></p>
+
+  <section class="about">
+    <h2 class="small-heading">How to read an answer</h2>
+    <dl>
+      <dt>Same</dt>
+      <dd>Proved for every string, not sampled. Also checked on 500 strings built from the pattern, in both real engines.</dd>
+      <dt>Different</dt>
+      <dd>The shortest string that one language matches and the other doesn&rsquo;t, with the rule that causes it. &ldquo;Confirmed live&rdquo; means real Python and real JavaScript ran it in this page.</dd>
+      <dt>Won&rsquo;t load</dt>
+      <dd>One or both languages reject the pattern, with each engine&rsquo;s own error.</dd>
+      <dt>Not supported</dt>
+      <dd>The pattern uses a feature False Friends can&rsquo;t compare yet, such as a lookahead. It names the feature instead of guessing.</dd>
+      <dt>Undecided</dt>
+      <dd>The pattern is too large to finish quickly. The answer says how far it got.</dd>
+    </dl>
+    <p>Only &ldquo;does it match anywhere in the string?&rdquo; is compared, not captured groups, positions or speed. Strings with broken half-characters (lone surrogates) are left out. The same checks run from the command line: <code>node src/cli.js '^\d+$'</code>.</p>
+  </section>
+</main>
+</body>
+</html>

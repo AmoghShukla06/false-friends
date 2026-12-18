@@ -1,0 +1,16 @@
+// Ready-made examples for the page. Each one shows something different.
+const raw = String.raw;
+
+// The official SemVer pattern, numbered-groups version, from semver.org.
+export const SEMVER = raw`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$`;
+
+export const FIRST = raw`^\d+$`;
+
+export const EXAMPLES = [
+  { label: 'Digits only?', pattern: FIRST },
+  { label: 'SemVer: two causes', pattern: SEMVER },
+  // The pattern CSAF 2.0 uses for document tracking IDs.
+  { label: 'CSAF document ID: splits both ways', pattern: raw`^[\S](.*[\S])?$` },
+  { label: 'A word boundary after a letter', pattern: raw`\bcaf` + String.fromCodePoint(0xe9) + raw`\b` },
+  { label: 'Proved the same', pattern: raw`^[0-9]+(?![\s\S])` },
+];
