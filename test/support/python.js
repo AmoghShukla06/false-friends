@@ -13,8 +13,11 @@ const known = availablePythonVersions();
 // how CI checks that the recorded answers alone are enough.
 const install = process.env.FALSE_FRIENDS_RECORDED === '1' ? undefined : findPythons().find((found) => known.includes(found.minor));
 
+// Without live Python, test the newest version that has recorded answers.
+const recordedVersions = known.filter((v) => existsSync(new URL(`../recorded/small-world-${v}.json`, import.meta.url)));
+
 /** The Python version the tests analyse, such as '3.13'. */
-export const VERSION = install ? install.minor : known[0];
+export const VERSION = install ? install.minor : recordedVersions[0];
 
 export const LIVE = Boolean(install);
 

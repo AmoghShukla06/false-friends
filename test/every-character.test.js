@@ -4,9 +4,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { CharSet, SCALARS } from '../src/charset.js';
-import { python as pythonDialect, javascript as javascriptDialect } from '../src/dialects.js';
+import { python as pythonDialect, javascript as javascriptDialect, availablePythonVersions } from '../src/dialects.js';
 import { findPythons } from '../src/engines.js';
 import { VERSION, NOTICE, LIVE, recorded } from './support/python.js';
 
@@ -69,6 +70,22 @@ test(`Python ${VERSION}: \\d \\w \\s, the dot and the \\b word set match re on e
   }
   assertSameSet(dialect.wordChars, CharSet.fromBounds(real.boundary), 'Python \\b word set');
 });
+
+// Each table must also match what its own Python recorded, including versions not
+// installed here (3.14's answers were recorded in Pyodide by tools/make-tables.html).
+for (const version of availablePythonVersions()) {
+  test(`Python ${version}: the table matches every character recorded from Python ${version}`, () => {
+    const file = new URL(`./recorded/every-character-${version}.json`, import.meta.url);
+    assert.ok(existsSync(file), `no recorded answers for Python ${version}`);
+    const real = JSON.parse(readFileSync(file, 'utf8'));
+    assert.equal(real.python.split('.').slice(0, 2).join('.'), version);
+    const dialect = pythonDialect(version);
+    for (const name of ['digit', 'word', 'space', 'dot']) {
+      assertSameSet(dialect[name], CharSet.fromBounds(real[name]), `Python ${version} ${name}`);
+    }
+    assertSameSet(dialect.wordChars, CharSet.fromBounds(real.boundary), `Python ${version} \\b word set`);
+  });
+}
 
 test('Switching a Python rule to JavaScript gives exactly the JavaScript set', () => {
   const js = javascriptDialect();

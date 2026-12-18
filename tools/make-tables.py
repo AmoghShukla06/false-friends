@@ -5,6 +5,9 @@ so False Friends keeps one table per version. Each table is produced by asking
 that version's own `re` module about every Unicode character.
 
     py -3.13 tools/make-tables.py            writes src/tables/python-3.13.js
+    py -3.13 tools/make-tables.py --stdout   prints that file instead of writing it
+                                             (used by tools/make-tables.html, which
+                                             runs this script in Pyodide's Python)
     py -3.13 tools/make-tables.py --json     prints the table and two extra
                                              sets (".", and the word set of \\b),
                                              for test/every-character.test.js
@@ -89,6 +92,9 @@ def main():
     if "--json" in sys.argv:
         table.update({name: bounds_where(test) for name, test in CHECKS.items()})
         print(json.dumps(table))
+        return
+    if "--stdout" in sys.argv:
+        sys.stdout.write(as_module(table))
         return
     version = "%d.%d" % sys.version_info[:2]
     target = pathlib.Path(__file__).resolve().parent.parent / "src" / "tables" / ("python-%s.js" % version)

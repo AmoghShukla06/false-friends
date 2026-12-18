@@ -1,0 +1,41 @@
+<!doctype html>
+<!--
+  Makes the character table for the Python inside Pyodide (Python 3.14 in the
+  browser), by running tools/make-tables.py there, unchanged.
+  Run `npm start`, open http://localhost:8080/tools/make-tables.html, wait about a
+  minute, then save the text shown as src/tables/python-<version>.js.
+  With ?json at the end of the address it shows the --json output instead, which
+  is saved as test/recorded/every-character-<version>.json for test 2.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Make a character table in Pyodide</title>
+<style>body { font: 14px system-ui, sans-serif; margin: 2rem; } textarea { width: 100%; height: 60vh; font: 12px monospace; }</style>
+</head>
+<body>
+<h1>Character table from Pyodide</h1>
+<p id="status">Loading Python...</p>
+<textarea id="out" readonly></textarea>
+<script type="module">
+  import { loadPyodide } from 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs';
+  const status = document.getElementById('status');
+  const mode = location.search.includes('json') ? '--json' : '--stdout';
+  const pyodide = await loadPyodide();
+  const version = pyodide.runPython('import sys; "%d.%d.%d" % sys.version_info[:3]');
+  status.textContent = `Python ${version} loaded. Asking re about every character...`;
+  const script = await (await fetch('make-tables.py')).text();
+  let output = '';
+  pyodide.setStdout({ batched: (line) => { output += line + '\n'; } });
+  pyodide.globals.set('script_text', script);
+  await pyodide.runPythonAsync(`
+import sys
+sys.argv = ["make-tables.py", "${mode}"]
+exec(compile(script_text, "make-tables.py", "exec"), {"__name__": "__main__"})
+`);
+  document.getElementById('out').value = output;
+  status.textContent = `Done: table for Python ${version}. Save it as src/tables/python-${version.split('.').slice(0, 2).join('.')}.js`;
+  document.body.dataset.done = version;
+</script>
+</body>
+</html>

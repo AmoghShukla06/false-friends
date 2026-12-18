@@ -43,7 +43,7 @@ node src/cli.js --json '^\w+$'   # machine-readable result
 npm test                         # the whole test suite, one command
 ```
 
-**Python is optional.** With Python 3.13 installed, every answer is also checked live in real Python. Without it, the calculated answer still appears, and the output says Python was not checked live.
+**Python is optional.** With Python 3.13 or 3.14 installed, the tool compares against that version and checks every answer live in real Python. Without it, it compares against 3.14, the calculated answer still appears, and the output says Python was not checked live. Choose a version with `--python 3.13`.
 
 Exit codes, for scripts and CI: `0` SAME, `1` DIFFERENT (or only one language loads it), `2` NOT SUPPORTED or UNDECIDED, `3` neither language loads it or the input is unusable, `4` internal error.
 
@@ -52,7 +52,7 @@ Exit codes, for scripts and CI: `0` SAME, `1` DIFFERENT (or only one language lo
 | | Python | JavaScript |
 |---|---|---|
 | Call | `re.search(pattern, text)`, no flags | `new RegExp(pattern, "u").test(text)` |
-| Version | 3.13 (3.12, 3.14 and 3.15 in stage 6) | the running Node |
+| Version | 3.13 and 3.14 (3.12 and 3.15 in stage 6) | the running Node |
 
 - **The question:** does the pattern match anywhere in the string? Captured groups, match positions and speed are **not** compared.
 - **The strings:** every Unicode string of any length, except strings containing lone surrogates.
@@ -73,7 +73,7 @@ If a calculated answer ever disagrees with a real engine, the tool prints **ERRO
 
 ## How it works
 
-1. **Read the pattern twice.** One parser reads it with Python's rules and again with JavaScript's. The rules that differ sit side by side in [`src/dialects.js`](src/dialects.js), each with a link to its documentation. Python's `\d`, `\w` and `\s` are not typed in by hand: [`tools/make-tables.py`](tools/make-tables.py) asks Python's own `re` about every Unicode character.
+1. **Read the pattern twice.** One parser reads it with Python's rules and again with JavaScript's. The rules that differ sit side by side in [`src/dialects.js`](src/dialects.js), each with a link to its documentation. Python's `\d`, `\w` and `\s` are not typed in by hand: [`tools/make-tables.py`](tools/make-tables.py) asks Python's own `re` about every Unicode character, once per version. The 3.14 table was made by running that same script inside Pyodide's Python 3.14.2 ([`tools/make-tables.html`](tools/make-tables.html)), the Python the page will run.
 2. **Shortcut.** If both readings are identical piece by piece, the answer is SAME.
 3. **Build two machines.** Each reading becomes a machine that follows every possible match at once, without backtracking ([`src/machine.js`](src/machine.js)). Characters that behave the same everywhere in both machines are grouped, so a million characters become a handful of groups.
 4. **Walk them side by side** ([`src/compare.js`](src/compare.js)), shortest strings first. Each pair of machine states stands for every string that leads to it. When no new pairs appear, every string has been covered: that is the proof of SAME. The first pair where one machine accepts and the other doesn't gives the shortest string that splits them.
@@ -88,14 +88,14 @@ Python's `$` needed the most care. It matches at the end **or just before a fina
 
 | Test | File | What it proves |
 |---|---|---|
-| 1. Answer key | [`test/answer-key.test.js`](test/answer-key.test.js) | 53 patterns with answers found in the real engines, never by this tool: verdict, string length and direction, all confirmed live |
-| 2. Every character | [`test/every-character.test.js`](test/every-character.test.js) | `\d \w \s`, the dot and the `\b` word set match each real engine on all 1,112,064 characters |
+| 1. Answer key | [`test/answer-key.test.js`](test/answer-key.test.js) | 53 patterns with answers found in the real engines, never by this tool: verdict, string length and direction, for each Python version, confirmed live |
+| 2. Every character | [`test/every-character.test.js`](test/every-character.test.js) | `\d \w \s`, the dot and the `\b` word set match each real engine on all 1,112,064 characters, and each version's table matches answers recorded from that version |
 | 3. Small world | [`test/small-world.test.js`](test/small-world.test.js) | 2,652 generated patterns on all 585 strings of length 0 to 3 over 8 tricky characters give each engine's real answer; no SAME where the engines split |
 | 5. Hostile input | [`test/hostile-input.test.js`](test/hostile-input.test.js) | Empty, malformed, huge and ambiguous input: a clear message and a documented exit code, never a crash |
 | 7. Reading | [`test/reading.test.js`](test/reading.test.js) | 3,366 patterns load (or fail) exactly as in Python and V8; shape (shortest and longest match, number of groups) equals Python's own parser `re._parser`; behaviour equals both engines on the small-world strings |
 | 11. Plain source | [`test/plain-source.test.js`](test/plain-source.test.js) | No file contains a non-ASCII or invisible character |
 
-Expected answers come from the real engines or from reasoning, never from False Friends itself. **Which Python:** if Python 3.13 is installed, the tests use it live. If not, they use answers recorded from real Python by [`test/record.js`](test/record.js) and print `Python not found: using recorded answers from 3.13`. CI runs both ways.
+Expected answers come from the real engines or from reasoning, never from False Friends itself. **Which Python:** if Python 3.13 or 3.14 is installed, the tests use it live. If not, they use answers recorded from real Python by [`test/record.js`](test/record.js) and print `Python not found: using recorded answers from 3.13`. CI runs both ways.
 
 ## Edge cases
 
@@ -112,7 +112,7 @@ Expected answers come from the real engines or from reasoning, never from False 
 
 - Lookaheads such as `(?=a)` (stage 4). `(?![\s\S])`, meaning "end of string", is supported.
 - Flags: ignore-case, multi-line, dot-matches-all, `re.ASCII`, `re.match` and `re.fullmatch` (stage 5). Inline flags such as `(?i)`.
-- Python 3.12, 3.14 and 3.15 (stage 6), and JavaScript without the `u` flag (stage 7).
+- Python 3.12 and 3.15 (stage 6), and JavaScript without the `u` flag (stage 7). Python 3.14 is checked live only where it is installed or on the page (stage 2); elsewhere through its recorded table.
 - Possessive repeats `a++` and atomic groups `(?>...)` in Python, `\N{...}` names, `\p{...}` properties, conditional groups.
 - **Never supported:** backreferences and lookbehind. They need a different kind of machine, and they are rare in the patterns people share between the two languages.
 - **Limits:** patterns over 4,096 characters, repeats over 1,000, nesting over 64, more than 25,000 machine states or 2 seconds. `(?:a|b)*a(?:a|b){20}$` needs over 2 million states this way and is UNDECIDED until the second method in stage 4.
