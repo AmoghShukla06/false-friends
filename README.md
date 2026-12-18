@@ -34,7 +34,7 @@ run live       500 strings built from the pattern: both engines agree
 engines        Python 3.14.11, JavaScript (Node 24.15.0)
 ```
 
-> Stage 5 supports flags, both search directions, nested lookaheads and all four Python profiles from stage 6. The next stages add JavaScript without Unicode mode and JSON Schema scanning.
+> Stage 7 supports JavaScript with and without Unicode mode, flags, both search directions, nested lookaheads and all four Python profiles. Stage 8 adds JSON Schema scanning.
 
 ## Run it
 
@@ -68,6 +68,14 @@ The portable rewrite proofs use the selected options. Copies include the relevan
 
 The JavaScript matcher probes whether its engine recognizes zero-width matches between the UTF-16 halves of an astral character. Both matching directions account for that behavior on scalar inputs.
 
+## JavaScript without Unicode mode
+
+Try `node src/cli.js --no-u '^.$'`. Python treats an emoji as one code point. Legacy JavaScript reads its two UTF-16 code units, so its anchored single dot rejects it. Other differences include `\Afoo\Z`, which JavaScript reads as the literal text AfooZ in legacy mode, and `^\uD83D\uDE00$`, which matches a real emoji only in JavaScript.
+
+The search alphabet still consists of Unicode scalar values, so breadth-first search measures shortest witnesses in code points. For legacy JavaScript, the alphabet is refined by the character-set membership of each UTF-16 half. Each scalar transition then performs one or two unit transitions in its own unit alphabet. Backward search takes the units in the opposite order. This preserves the same witness metric, while assertions and repeats run at the actual JavaScript code-unit positions.
+
+The parser handles Annex B identity escapes, octal escapes, incomplete brace quantifiers, character-class ranges, control escapes and quantified lookaheads. Legacy case folding follows single-unit uppercase canonicalization and the ASCII restriction. Backreferences, lookbehind, property escapes in Unicode mode and inline flag groups retain their existing explicit refusals. Rewrites still require the two proofs under the selected options.
+
 ## What it compares
 
 | | Python | JavaScript |
@@ -78,7 +86,7 @@ The JavaScript matcher probes whether its engine recognizes zero-width matches b
 - **The question:** does the pattern match anywhere in the string? Captured groups, match positions and speed are **not** compared.
 - **The strings:** every Unicode string of any length, except strings containing lone surrogates.
 - **"Shortest"** counts Unicode characters, not JavaScript's `.length`. Ties are broken in a fixed order: digits, lowercase, uppercase, other ASCII, then the rest, reading left to right. Answers for lookaheads are found right to left, so their ties are broken from the end.
-- **The `u` flag** comes first because the JSON Schema standard recommends it for `pattern`. Without it, JavaScript reads patterns by UTF-16 code units; that is stage 7.
+- **The `u` flag** comes first because the JSON Schema standard recommends it for `pattern`. Use the browser checkbox or `--no-u` to compare with UTF-16 code-unit matching and legacy JavaScript syntax.
 
 ## The five verdicts
 
@@ -124,6 +132,7 @@ Each method is small where the other is huge. For `(?:a|b)*a(?:a|b){20}$`, left 
 | 1. Answer key | [`test/answer-key.test.js`](test/answer-key.test.js) | 58 rows (56 patterns) with answers found in the real engines, never by this tool: verdict, string length and direction, for each Python version, confirmed live |
 | 2. Every character | [`test/every-character.test.js`](test/every-character.test.js) | `\d \w \s`, the dot and the `\b` word set match each real engine on all 1,112,064 characters, and each version's table matches answers recorded from that version |
 | Stage 5 options | [test/options.test.js](test/options.test.js) | Real-engine checks for flag combinations, match modes and every Unicode scalar for selected case-insensitive classes across Python 3.12 through 3.15 and Node |
+| Stage 7 legacy | [test/legacy.test.js](test/legacy.test.js) | Native legacy syntax and match answers, both search directions, UTF-16 case equivalence over all 65,536 units, and exhaustive astral partition checks |
 | 3. Small world | [`test/small-world.test.js`](test/small-world.test.js) | 2,652 generated patterns on all 585 strings of length 0 to 3 over 8 tricky characters give each engine's real answer; no SAME where the engines split |
 | 4. Long strings | [`test/long-strings.test.js`](test/long-strings.test.js) | 4,642 strings of up to 40 characters, built by walking each of 103 patterns and changing a character or two, with a fixed seed: both methods give each real engine's answer, and every SAME is backed by both engines agreeing on all of its strings. The patterns are the answer key, the lookaheads, and 50 real patterns from 11 [SchemaStore](https://github.com/SchemaStore/schemastore) JSON schemas, each with a source link pinned to one commit ([`test/support/real-patterns.js`](test/support/real-patterns.js)) |
 | 5. Hostile input | [`test/hostile-input.test.js`](test/hostile-input.test.js) | Empty, malformed, huge and ambiguous input: a clear message and a documented exit code, never a crash |
@@ -156,7 +165,7 @@ The recordings also show what changed between versions, which is exactly what th
 **Not covered yet,** each answered NOT SUPPORTED or UNDECIDED rather than guessed:
 
 - Inline flag groups such as `(?i)`. Use the shared controls or CLI switches for whole-pattern flags.
-- JavaScript without the `u` flag (stage 7). Python versions other than 3.12 to 3.15. A Python version is checked live only where it is installed (and 3.14 on the page); elsewhere through answers recorded from it.
+- Python versions other than 3.12 to 3.15. A Python version is checked live only where it is installed (and 3.14 on the page); elsewhere through answers recorded from it.
 - Possessive repeats `a++` and atomic groups `(?>...)` in Python, `\N{...}` names, `\p{...}` properties, conditional groups.
 - **Never supported:** backreferences and lookbehind. They need a different kind of machine, and they are rare in the patterns people share between the two languages.
 - **Limits:** 4,096 pattern characters, repeats up to 1,000, nesting of 64. Each walk gets 25,000 states and two seconds; right to left also stops at 12,000 graph positions or 30 million steps of work. A check by the second method gets 4,096 states, and so do the searches for extras (the string the other way round, strings Python starts matching after the fix), which are left out if they don't finish. If no walk finishes and the readings differ, the answer is UNDECIDED.

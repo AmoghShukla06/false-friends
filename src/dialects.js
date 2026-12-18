@@ -8,7 +8,7 @@
 // parse.js next to the code that reads them. This file holds the meaning of the
 // pieces that both languages accept but understand differently.
 
-import { caseGroups, expandCase } from './case.js';
+import { caseGroups, expandCase, javascriptLegacyGroups } from './case.js';
 import { normalizeOptions } from './options.js';
 import { CharSet } from './charset.js';
 import { PYTHON_TABLES } from './tables/index.js';
@@ -46,6 +46,18 @@ const JS_LINE_TERMINATORS = CharSet.of(0x0a, 0x0d, 0x2028, 0x2029);
  * Each test in test/break-it.test.js turns one rule off and expects a named failure.
  */
 export const RULES = {
+  surrogateEscape: {
+    label: 'surrogate escapes',
+    why: 'Python reads the two escaped surrogate halves as separate code points. JavaScript can match them as the UTF-16 encoding of an astral character.',
+    docs: 'https://docs.python.org/3/library/re.html#regular-expression-syntax',
+    option: 'legacy',
+  },
+  legacy: {
+    label: 'JavaScript legacy mode',
+    why: 'Without the u flag, JavaScript consumes UTF-16 code units and uses legacy escape syntax. Python consumes Unicode code points.',
+    docs: 'https://tc39.es/ecma262/2025/#sec-patterns',
+    option: 'legacy',
+  },
   case: {
     label: 'ignore case',
     why: 'The engines use different Unicode case equivalents (for example dotted and dotless I).',
@@ -122,12 +134,13 @@ export function compareVersions(a, b) {
 
 export function javascript(options = {}) {
   const config = normalizeOptions(options);
-  const groups = config.ignoreCase ? caseGroups() : null;
+  const groups = config.ignoreCase ? (config.legacy ? javascriptLegacyGroups() : caseGroups()) : null;
   const word = expandCase(JS_WORD, groups);
   return {
     config, groups,
     start: config.multiline ? 'startLineJS' : 'start',
     lang: 'javascript',
+    codeUnits: config.legacy,
     name: 'JavaScript',
     digit: JS_DIGIT,
     word,

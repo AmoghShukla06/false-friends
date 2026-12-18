@@ -14,7 +14,7 @@
 // Anchors that look ahead ($, \Z, \b, \B) are decided when the next character, or
 // the end of the string, is known. That is why every step takes the next character.
 
-import { CharSet, partition, exampleOf, compareFriendliness } from './charset.js';
+import { CharSet, SCALARS, partition, exampleOf, compareFriendliness } from './charset.js';
 import { hasInteriorMatch } from './interior.js';
 import { LimitReached } from './parse.js';
 
@@ -52,8 +52,12 @@ const NEWLINE = 0x0a;
  */
 export class Alphabet {
   /** @param {CharSet[]} sets every set used by the machines that will share this alphabet */
-  constructor(sets) {
-    const groups = partition([...sets, CharSet.of(NEWLINE)]);
+  constructor(sets, domain = SCALARS) {
+    const distinct = [...new Map([...sets, CharSet.of(NEWLINE)].map(set => [set.key(), set])).values()];
+    const cuts = new Set(domain.bounds);
+    for (const set of distinct) for (const point of set.bounds) cuts.add(point);
+    if (cuts.size * distinct.length > 8000000) throw new LimitReached('character alphabet construction exceeds its work budget');
+    const groups = partition(distinct, domain);
     const examples = groups.map(exampleOf);
     const order = groups.map((_, k) => k).sort((p, q) => compareFriendliness(examples[p], examples[q]));
     this.groups = order.map((k) => groups[k]);
@@ -94,7 +98,7 @@ export class Alphabet {
 }
 
 /** Every character set a parsed pattern relies on, for building an Alphabet. */
-export function setsOf(ast, dialect) {
+function rawSetsOf(ast, dialect) {
   const sets = [];
   let boundary = false;
   walk(ast, (node) => {
@@ -105,6 +109,88 @@ export function setsOf(ast, dialect) {
   if (hasInteriorMatch(ast, dialect)) sets.push(CharSet.range(0x10000, 0x10ffff));
   if (dialect.config?.multiline) sets.push(CharSet.of(10), CharSet.of(13, 0x2028, 0x2029));
   return sets;
+}
+
+const BMP = CharSet.range(0, 0xffff);
+const ASTRAL = CharSet.range(0x10000, 0x10ffff);
+
+// The outer search moves by scalar values so a witness length is measured the
+// same way for both languages. Refine its alphabet by the membership of each
+// UTF-16 half in every set the legacy matcher reads.
+function projectUnits(set) {
+  const high = set.intersect(CharSet.range(0xd800, 0xdbff));
+  const low = set.intersect(CharSet.range(0xdc00, 0xdfff));
+  const highRanges = high.ranges().map(([a, b]) => [
+    0x10000 + ((a - 0xd800) << 10),
+    0x10000 + ((b - 0xd800 + 1) << 10) - 1,
+  ]);
+  const lowRanges = [];
+  if (low.size() === 1024) lowRanges.push([0x10000, 0x10ffff]);
+  else {
+    const ranges = low.ranges();
+    if (ranges.length > 64) throw new LimitReached('a legacy character class has too many surrogate ranges');
+    for (let high = 0; high < 1024; high++) {
+      const base = 0x10000 + high * 1024;
+      for (const [a, b] of ranges) lowRanges.push([base + a - 0xdc00, base + b - 0xdc00]);
+    }
+  }
+  return [set.intersect(BMP), CharSet.fromRanges(highRanges), CharSet.fromRanges(lowRanges)];
+}
+
+export function setsOf(ast, dialect) {
+  const sets = rawSetsOf(ast, dialect);
+  if (!dialect.codeUnits) return sets;
+  const unique = [...new Map(sets.map(set => [set.key(), set])).values()];
+  // A cap on the alphabet construction protects against adversarial collections
+  // of different low-surrogate classes, each repeated over the astral planes.
+  let work = 0;
+  for (const set of unique) work += set.intersect(CharSet.range(0xdc00, 0xdfff)).ranges().length;
+  if (work > 96) throw new LimitReached('too many legacy surrogate-class boundaries');
+  return [ASTRAL, ...unique.flatMap(projectUnits).filter(set => !set.isEmpty())];
+}
+
+// The same forward and reverse machines operate on a private unit alphabet.
+// A transition on an astral scalar performs two unit transitions in the
+// appropriate order. No half-surrogate can appear in a returned witness.
+export function buildMachine(Type, ast, dialect, alphabet) {
+  if (!dialect.codeUnits) return new Type(ast, dialect, alphabet);
+  const inner = new Type(ast, dialect, new Alphabet(rawSetsOf(ast, dialect), BMP));
+  return new ScalarAdapter(inner, alphabet);
+}
+
+class ScalarAdapter {
+  constructor(inner, alphabet) {
+    this.inner = inner;
+    this.alphabet = alphabet;
+    this.reverse = inner.reverse;
+    this.groups = alphabet.examples.map(code => {
+      let units = code <= 0xffff ? [code] : [
+        0xd800 + ((code - 0x10000) >> 10),
+        0xdc00 + ((code - 0x10000) & 1023),
+      ];
+      if (this.reverse) units.reverse();
+      return units.map(unit => inner.alphabet.groupOf(unit));
+    });
+  }
+  initial() { return this.inner.initial(); }
+  key(state) { return this.inner.key(state); }
+  acceptsAtEnd(state) { return this.inner.acceptsAtEnd(state); }
+  step(state, group) {
+    for (const unit of this.groups[group]) state = this.inner.step(state, unit);
+    return state;
+  }
+  matches(text) {
+    if (this.reverse) this.inner.work = 0;
+    const chars = Array.from(text);
+    if (this.reverse) chars.reverse();
+    let state = this.initial();
+    for (const c of chars) {
+      const group = this.alphabet.groupOf(c.codePointAt(0));
+      if (group < 0) throw new Error('strings with lone surrogates are outside the scope of this tool');
+      state = this.step(state, group);
+    }
+    return this.acceptsAtEnd(state);
+  }
 }
 
 function walk(node, visit) {

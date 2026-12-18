@@ -15,5 +15,7 @@ export const EXAMPLES = [
   { label: 'Password lookaheads', pattern: raw`^(?=.*[A-Z])(?=.*\d).{8,}$` },
   { label: 'Case-insensitive letters', pattern: '^[a-z]+$', options: { ignoreCase: true } },
   { label: 'Multiline on Windows', pattern: '^a$', options: { multiline: true } },
+  { label: 'Emoji without u', pattern: '^.$', options: { legacy: true } },
+  { label: 'Legacy escapes', pattern: String.raw`\Afoo\Z`, options: { legacy: true } },
   { label: 'Proved the same', pattern: raw`^[0-9]+(?![\s\S])` },
 ];

@@ -54,3 +54,22 @@ export function expandCase(set, groups) {
   }
   return additions.length ? set.union(CharSet.of(...additions)) : set;
 }
+
+// Canonicalize a single UTF-16 code unit as defined for non-Unicode RegExp.
+// Multi-unit uppercase mappings and non-ASCII-to-ASCII mappings are excluded.
+let legacyGroups;
+export function javascriptLegacyGroups() {
+  if (legacyGroups) return legacyGroups;
+  const buckets = new Map();
+  for (let c = 0; c <= 0xffff; c++) {
+    const upper = String.fromCharCode(c).toUpperCase();
+    const mapped = upper.charCodeAt(0);
+    const key = upper.length === 1 && !(c >= 128 && mapped < 128) ? mapped : c;
+    if (key === c && !buckets.has(key)) continue;
+    let group = buckets.get(key);
+    if (!group) buckets.set(key, group = new Set([key]));
+    group.add(c);
+  }
+  legacyGroups = [...buckets.values()].filter(g => g.size > 1).map(g => [...g]);
+  return legacyGroups;
+}

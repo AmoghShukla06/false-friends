@@ -2,7 +2,7 @@
 // match HERE. A lookahead has its own graph and shares the same input cursor.
 // Its answer is final before its parent runs, even for negative lookaheads.
 import { hasInteriorMatch } from './interior.js';
-import { Machine, lineType } from './machine.js';
+import { Machine, lineType, buildMachine } from './machine.js';
 import { LimitReached } from './parse.js';
 
 export function hasLook(node) {
@@ -11,7 +11,7 @@ export function hasLook(node) {
 
 export function matcher(ast, dialect, alphabet) {
   const Type = hasLook(ast) ? Backward : Machine;
-  return new Type(ast, dialect, alphabet);
+  return buildMachine(Type, ast, dialect, alphabet);
 }
 
 export class Backward {

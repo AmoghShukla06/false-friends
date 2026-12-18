@@ -6,7 +6,7 @@
 // and compare again over every string: if a difference remains, it has another
 // cause, found the same way. On a SemVer pattern this finds $ first, then \d.
 
-import { anchorMode } from './options.js';
+import { anchorMode, jsFlags } from './options.js';
 import { matcher } from './backward.js';
 import { parse } from './parse.js';
 import { python, javascript, RULES } from './dialects.js';
@@ -33,7 +33,34 @@ export function explainDifferences(pattern, version, firstWitness, limits, compa
     if (config.mode && config.mode !== 'search') used.add('matchMode');
     const candidates = Object.keys(RULES).filter((rule) => used.has(rule) && !switched.includes(rule));
     const found = findCause(pattern, version, switched, witness, target, candidates, config);
-    causes.push({ rules: found, witness, matchedBy: target ? 'javascript' : 'python' });
+    // Legacy syntax and UTF-16 consumption change the representation itself.
+    // Attribute that mode when switching JavaScript to Unicode either removes
+    // the difference or makes the syntax invalid. The other rules still use
+    // the existing controlled counterfactual search.
+    let reason = found;
+    if (found.length === 0 && config.legacy) {
+      const unicode = javascript({ ...config, legacy: false });
+      try {
+        // Compilation establishes a syntax difference without running a
+        // potentially expensive native match on the supplied pattern.
+        new RegExp(pattern, jsFlags(unicode.config));
+      } catch {
+        reason = ['legacy'];
+      }
+      if (reason.length === 0) {
+        try {
+          const unicodeAst = parse(pattern, unicode).ast;
+          if (runOn(unicodeAst, unicode, witness) !== target) reason = ['legacy'];
+          else if (Array.from(witness).some(c => c.length === 2) &&
+              /\\u[dD][89aAbB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}/.test(pattern)) {
+            reason = ['surrogateEscape'];
+          }
+        } catch {
+          // An unmodelled Unicode-mode pattern cannot establish this cause.
+        }
+      }
+    }
+    causes.push({ rules: reason, witness, matchedBy: target ? 'javascript' : 'python' });
     if (found.length === 0) break;
     switched.push(...found);
 

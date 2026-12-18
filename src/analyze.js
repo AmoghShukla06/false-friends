@@ -14,7 +14,7 @@ import { hasInteriorMatch } from './interior.js';
 import { Backward, hasLook, matcher } from './backward.js';
 import { parse, PatternError, Unsupported, LimitReached } from './parse.js';
 import { python, javascript, availablePythonVersions } from './dialects.js';
-import { Alphabet, Machine, setsOf } from './machine.js';
+import { Alphabet, Machine, setsOf, buildMachine } from './machine.js';
 import { compareMachines, sameReading, sampleStrings, extraLimits, DEFAULT_SEARCH_LIMITS } from './compare.js';
 import { explainDifferences } from './explain.js';
 import { findFix } from './fix.js';
@@ -167,7 +167,7 @@ export const CROSS_CHECK_STATES = 4096;
  *   only the method that settled the answer. Lookaheads always go right to left.
  */
 export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits, only = undefined, how = 'both') {
-  const identical = sameReading(pyAst, jsAst) && hasInteriorMatch(pyAst, pyDialect) === hasInteriorMatch(jsAst, jsDialect);
+  const identical = Boolean(pyDialect.codeUnits) === Boolean(jsDialect.codeUnits) && sameReading(pyAst, jsAst) && hasInteriorMatch(pyAst, pyDialect) === hasInteriorMatch(jsAst, jsDialect);
   // Identical readings behave identically. For the answer shown, the walks run
   // anyway, as a check on that shortcut.
   if (identical && how !== 'both') return { verdict: 'same', proof: 'identical-reading', methods: [] };
@@ -175,7 +175,7 @@ export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits, only
   function run(method, budget) {
     try {
       const Type = METHODS[method];
-      const answer = compareMachines(new Type(pyAst, pyDialect, alphabet), new Type(jsAst, jsDialect, alphabet), budget, only);
+      const answer = compareMachines(buildMachine(Type, pyAst, pyDialect, alphabet), buildMachine(Type, jsAst, jsDialect, alphabet), budget, only);
       if (answer.verdict !== 'different') return answer;
       const groups = method === 'backward' ? answer.groups.reverse() : answer.groups;
       return { verdict: 'different', witness: groups.map((g) => String.fromCodePoint(alphabet.examples[g])).join(''),
@@ -212,8 +212,8 @@ export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits, only
   // The walks worked on groups of characters, and ties can give different
   // strings. Replay every witness, as a real string, on each finished method.
   for (const method of methods) {
-    const a = new METHODS[method](pyAst, pyDialect, alphabet);
-    const b = new METHODS[method](jsAst, jsDialect, alphabet);
+    const a = buildMachine(METHODS[method], pyAst, pyDialect, alphabet);
+    const b = buildMachine(METHODS[method], jsAst, jsDialect, alphabet);
     for (const [, r] of complete) {
       if (a.matches(r.witness) !== (r.matchedBy === 'python') || b.matches(r.witness) !== (r.matchedBy === 'javascript')) return failure;
     }
@@ -226,7 +226,7 @@ function samplesFor(pyAst, pyDialect, jsAst, jsDialect) {
   try {
     const alphabet = new Alphabet([...setsOf(pyAst, pyDialect), ...setsOf(jsAst, jsDialect)]);
     const Type = hasLook(pyAst) || hasLook(jsAst) ? Backward : Machine;
-    return sampleStrings(new Type(pyAst, pyDialect, alphabet), new Type(jsAst, jsDialect, alphabet));
+    return sampleStrings(buildMachine(Type, pyAst, pyDialect, alphabet), buildMachine(Type, jsAst, jsDialect, alphabet));
   } catch (error) {
     if (error instanceof LimitReached) return [];
     throw error;

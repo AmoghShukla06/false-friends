@@ -14,7 +14,7 @@ const $ = (selector) => document.querySelector(selector);
 const input = $('#pattern');
 const versionSelect = $('#python');
 const answer = $('#answer');
-const optionInputs = { ignoreCase: $('#ignore-case'), multiline: $('#multiline'), dotAll: $('#dotall'), ascii: $('#ascii') };
+const optionInputs = { ignoreCase: $('#ignore-case'), multiline: $('#multiline'), dotAll: $('#dotall'), ascii: $('#ascii'), legacy: $('#legacy') };
 const modeInput = $('#match-mode');
 function getOptions() {
   return { ...Object.fromEntries(Object.entries(optionInputs).map(([name, el]) => [name, el.checked])), mode: modeInput.value };

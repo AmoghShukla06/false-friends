@@ -34,6 +34,7 @@ Options
   --multiline, -m      Python re.M and JavaScript m
   --dotall, -s         Python re.S and JavaScript s
   --ascii              Python re.ASCII
+  --no-u               JavaScript legacy syntax and UTF-16 code units
   --mode <operation>   Python search (default), match or fullmatch
   --json               print the result as JSON
   --no-live            skip the check in the real engines
@@ -66,6 +67,7 @@ async function main(argv) {
         multiline: { type: 'boolean', short: 'm' },
         dotall: { type: 'boolean', short: 's' },
         ascii: { type: 'boolean' },
+        'no-u': { type: 'boolean' },
         mode: { type: 'string', default: 'search' },
         json: { type: 'boolean', default: false },
         'no-live': { type: 'boolean', default: false },
@@ -86,7 +88,7 @@ async function main(argv) {
   const version = await choosePython(options.python);
   if (!['search', 'match', 'fullmatch'].includes(options.mode)) throw new InputError('Use --mode search, match or fullmatch.');
   let result = analyze(pattern, { python: version.version, ignoreCase: options['ignore-case'],
-    multiline: options.multiline, dotAll: options.dotall, ascii: options.ascii, mode: options.mode });
+    multiline: options.multiline, dotAll: options.dotall, ascii: options.ascii, legacy: options['no-u'], mode: options.mode });
   result.notes = [...notes, ...(result.notes ?? [])];
 
   let python = null;
@@ -196,7 +198,7 @@ function render(result, names) {
 
   if (nonDefault(result.options)) {
     const o = result.options;
-    row('options', 'Python re.' + o.mode + (o.ascii ? ' (ASCII)' : '') + ', JavaScript /' + jsFlags(o));
+    row('options', 'Python re.' + o.mode + (o.ascii ? ' (ASCII)' : '') + ', JavaScript flags ' + (jsFlags(o) || '(none)'));
   }
   switch (result.verdict) {
     case 'same':

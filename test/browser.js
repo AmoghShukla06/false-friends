@@ -10,6 +10,8 @@ import { checkLive } from '../src/live.js';
 import { showString } from '../src/format.js';
 import { EngineTimeout } from '../src/engine-timeout.js';
 import { BrowserJavaScriptEngine, PyodideEngine } from '../web/engines.js';
+import { legacyRows } from './support/legacy-cases.js';
+import { jsFlags } from '../src/options.js';
 import { rows as optionRows } from './support/option-cases.js';
 import { DIFFERENT, SAME, WONT_LOAD, NOT_SUPPORTED } from './answer-key.js';
 
@@ -118,6 +120,22 @@ for (const row of optionRows) {
     else {
       assert(result.matchedBy === row.only && length(result.witness) === length(row.witness), 'wrong witness');
       assert(result.live.strings.every(s => s.python !== undefined && s.javascript !== undefined), 'missing live results');
+    }
+  });
+}
+
+for (const row of legacyRows) {
+  await check('Legacy ' + showString(row.pattern), async () => {
+    const options = { legacy:true, ...row.options, python:VERSION };
+    const result = await checkLive(analyze(row.pattern, options), engines);
+    assert(result.verdict === (row.same?'same':'different'), result.error || result.verdict);
+    if (row.same) assert(result.live.samplesAgree, 'samples not confirmed live');
+    else {
+      const py = await python.check(row.pattern,[row.text],options);
+      const js = await javascript.check(row.pattern,[row.text],jsFlags(options));
+      assert(py.results[0] === (row.only === 'python') && js.results[0] === (row.only === 'javascript'), 'native answer-key split');
+      assert(length(result.witness) <= length(row.text), 'shortest length');
+      if (row.other) assert(result.otherWay?.witness === row.other, 'opposite witness');
     }
   });
 }

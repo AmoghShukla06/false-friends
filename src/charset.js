@@ -174,15 +174,15 @@ export const SCALARS = new CharSet([0, 0xd800, 0xe000, END]);
  * @param {CharSet[]} sets
  * @returns {CharSet[]} groups, in no particular order
  */
-export function partition(sets) {
+export function partition(sets, domain = SCALARS) {
   const cuts = new Set([0, END]);
-  for (const s of [SCALARS, ...sets]) for (const b of s.bounds) cuts.add(b);
+  for (const s of [domain, ...sets]) for (const b of s.bounds) cuts.add(b);
   const points = [...cuts].sort((p, q) => p - q);
 
   const bySignature = new Map();
   for (let k = 0; k + 1 < points.length; k++) {
     const start = points[k];
-    if (!SCALARS.has(start)) continue;
+    if (!domain.has(start)) continue;
     let signature = '';
     for (const s of sets) signature += s.has(start) ? '1' : '0';
     if (!bySignature.has(signature)) bySignature.set(signature, []);
@@ -227,6 +227,7 @@ export function exampleOf(set) {
     const both = set.intersect(friendly);
     if (!both.isEmpty()) return both.first();
   }
+  if (set.first() >= 0x10000 && set.has(0x1f600)) return 0x1f600;
   return set.first();
 }
 

@@ -1,8 +1,8 @@
-// Reads a regex the way Python's `re` does, or the way JavaScript does with the u flag.
+// Reads a regex the way Python's `re` does, or the way JavaScript does with or without the u flag.
 //
 // One parser serves both languages. Wherever they disagree, the code says so and
 // links to the source of the rule. Python's rules follow CPython's Lib/re/_parser.py.
-// JavaScript's follow the ECMAScript grammar for patterns with the u flag.
+// JavaScript's follow the ECMAScript grammar and Annex B legacy extensions.
 //
 // The result is a tree whose pieces already carry their meaning in that language:
 // `\d` becomes the exact set of characters it accepts, `$` becomes the exact end
@@ -74,8 +74,9 @@ class Parser {
     this.pattern = pattern;
     this.dialect = dialect;
     this.isPython = dialect.lang === 'python';
-    // Read by code points, as both engines do here.
-    this.chars = Array.from(pattern);
+    this.legacy = Boolean(dialect.codeUnits);
+    // Legacy JavaScript tokenizes UTF-16 code units. Other profiles read scalars.
+    this.chars = this.legacy ? pattern.split('') : Array.from(pattern);
     this.offsets = [];
     let offset = 0;
     for (const c of this.chars) {
@@ -484,8 +485,10 @@ class Parser {
     const start = this.i;
     const c = this.peek();
     if (c === '*' || c === '+' || c === '?') throw this.error('Nothing to repeat');
-    if (c === '{') throw this.error(this.looksLikeBraceRepeat() ? 'Nothing to repeat' : 'Lone quantifier brackets');
-    if (c === '}' || c === ']') throw this.error('Lone quantifier brackets');
+    if (c === '{' && (this.looksLikeBraceRepeat() || !this.legacy)) {
+      throw this.error(this.looksLikeBraceRepeat() ? 'Nothing to repeat' : 'Lone quantifier brackets');
+    }
+    if (!this.legacy && (c === '}' || c === ']')) throw this.error('Lone quantifier brackets');
     const atom = this.parseJavaScriptAtom();
     const repeat = this.readJavaScriptRepeat();
     if (!repeat) {
@@ -493,12 +496,13 @@ class Parser {
       return;
     }
     // In u mode, assertions such as ^, $, \b and lookarounds can't be repeated.
-    if (atom.type === 'assert' || atom.assertion) throw this.error('Nothing to repeat', start);
+    if ((atom.type === 'assert' || atom.assertion) &&
+        !(this.legacy && (atom.type === 'look' || atom.fromLookahead))) throw this.error('Nothing to repeat', start);
     items.push(this.makeRepeat(atom, repeat.min, repeat.max, repeat.lazy));
   }
 
   looksLikeBraceRepeat() {
-    return /^\{[0-9]+(,[0-9]*)?\}/.test(this.chars.slice(this.i, this.i + 24).join(''));
+    return /^\{[0-9]+(,[0-9]*)?\}/.test(this.chars.slice(this.i).join(''));
   }
 
   readJavaScriptRepeat() {
@@ -517,7 +521,13 @@ class Parser {
         this.i++;
         hi = this.readDigits();
       }
-      if (!lo || this.peek() !== '}') throw this.error('Incomplete quantifier', here);
+      if (!lo || this.peek() !== '}') {
+        if (this.legacy) {
+          this.i = here;
+          return null;
+        }
+        throw this.error('Incomplete quantifier', here);
+      }
       min = Number(lo);
       max = hi === '' ? Infinity : Number(hi);
       if (max < min) throw this.error('numbers out of order in {} quantifier', here);
@@ -631,6 +641,7 @@ class Parser {
       case 'W':
         return this.classEscape(c, start);
       case 'k': {
+        if (this.legacy && this.jsGroups.names.size === 0) return this.literal(0x6b, start, this.i);
         // In u mode, \k must name a group that exists somewhere in the pattern.
         if (this.peek() !== '<') throw this.error('Invalid named reference', start);
         this.i++;
@@ -641,10 +652,13 @@ class Parser {
     }
     if (/[1-9]/.test(c)) {
       // \N must refer to a group that exists somewhere in the pattern, even later.
+      const afterFirst = this.i;
       let digits = c;
       while (!this.eof() && DIGIT.test(this.peek())) digits += this.next();
-      if (Number(digits) > this.jsGroups.count) throw this.error('Invalid escape', start);
-      return this.defer('backreferences');
+      if (Number(digits) <= this.jsGroups.count) return this.defer('backreferences');
+      if (!this.legacy) throw this.error('Invalid escape', start);
+      this.i = afterFirst;
+      return this.literal(this.legacyNumber(c), start, this.i);
     }
     return this.literal(this.javaScriptCharacterEscape(c, start, false), start, this.i);
   }
@@ -654,29 +668,46 @@ class Parser {
     if (c in simple) return simple[c];
     if (inClass && c === 'b') return 0x08;
     if (inClass && c === '-') return 0x2d; // allowed in u mode, inside [...] only
-    if (c === 'p' || c === 'P') throw new Unsupported('Unicode property escapes such as \\p{L}');
+    if (!this.legacy && (c === 'p' || c === 'P')) throw new Unsupported('Unicode property escapes such as \\p{L}');
     if (c === 'c') {
       const letter = this.peek();
-      if (letter === undefined || !ASCII_LETTER.test(letter)) throw this.error('Invalid unicode escape', start);
+      const legacyClassControl = this.legacy && inClass && letter !== undefined && /^[0-9_]$/.test(letter);
+      if (letter === undefined || (!ASCII_LETTER.test(letter) && !legacyClassControl)) {
+        if (this.legacy) {
+          // Annex B treats the slash literally, then parses the c as a new
+          // atom. A repeat after c therefore repeats only c.
+          this.i--;
+          return 0x5c;
+        }
+        throw this.error('Invalid unicode escape', start);
+      }
       this.i++;
       return letter.codePointAt(0) % 32;
     }
+    if (this.legacy && DIGIT.test(c)) return this.legacyNumber(c);
     if (c === '0') {
       if (!this.eof() && DIGIT.test(this.peek())) throw this.error('Invalid decimal escape', start);
       return 0;
     }
     if (c === 'x') {
-      if (!HEX.test(this.peek() ?? '') || !HEX.test(this.peek(1) ?? '')) throw this.error('Invalid escape', start);
+      if (!HEX.test(this.peek() ?? '') || !HEX.test(this.peek(1) ?? '')) {
+        if (this.legacy) return 0x78;
+        throw this.error('Invalid escape', start);
+      }
       return parseInt(this.next() + this.next(), 16);
     }
     if (c === 'u') return this.readJavaScriptUnicodeEscape(start);
-    if (JS_SYNTAX_CHARACTERS.has(c)) return c.codePointAt(0);
+    if (this.legacy || JS_SYNTAX_CHARACTERS.has(c)) return c.codePointAt(0);
     throw this.error('Invalid escape', start);
   }
 
   // \uXXXX, \u{X...}, and a \uXXXX\uXXXX surrogate pair, which u mode joins into
   // one character. Python has no such joining: there, a pair stays two halves.
   readJavaScriptUnicodeEscape(start) {
+    if (this.legacy) {
+      const hex = this.chars.slice(this.i, this.i + 4).join('');
+      return /^[0-9A-Fa-f]{4}$/.test(hex) ? this.readFourHex(start) : 0x75;
+    }
     if (this.peek() === '{') {
       this.i++;
       let digits = '';
@@ -702,6 +733,15 @@ class Parser {
     return first;
   }
 
+  // Annex B decimal escapes which do not refer to a capturing group.
+  legacyNumber(first) {
+    if (!OCTAL.test(first)) return first.charCodeAt(0);
+    let digits = first;
+    const limit = first <= '3' ? 3 : 2;
+    while (digits.length < limit && !this.eof() && OCTAL.test(this.peek())) digits += this.next();
+    return parseInt(digits, 8);
+  }
+
   readFourHex(start) {
     const text = this.chars.slice(this.i, this.i + 4).join('');
     if (!/^[0-9A-Fa-f]{4}$/.test(text)) throw this.error('Invalid Unicode escape', start);
@@ -724,7 +764,12 @@ class Parser {
       if (this.peek() === '-' && this.peek(1) !== undefined && this.peek(1) !== ']') {
         this.i++;
         const second = this.javaScriptClassAtom(rules);
-        if (first.set || second.set) throw this.error('Invalid character class', start);
+        if (first.set || second.set) {
+          if (!this.legacy) throw this.error('Invalid character class', start);
+          set = set.union(first.set ?? this.fold(CharSet.of(first.code)))
+            .union(CharSet.of(0x2d)).union(second.set ?? this.fold(CharSet.of(second.code)));
+          continue;
+        }
         if (second.code < first.code) throw this.error('Range out of order in character class', start);
         set = set.union(this.fold(CharSet.range(first.code, second.code)));
       } else {
@@ -745,7 +790,7 @@ class Parser {
       rules.add(rule);
       return { set };
     }
-    if (/[1-9]/.test(e)) throw this.error('Invalid class escape', start);
+    if (!this.legacy && /[1-9]/.test(e)) throw this.error('Invalid class escape', start);
     return { code: this.javaScriptCharacterEscape(e, start, true) };
   }
 
@@ -865,7 +910,7 @@ class Parser {
   // or (?![\d\D]), means "nothing may follow": the true end of the string.
   // It is recognised by meaning, not spelling: (?![.\n]) is not one of them.
   lookahead(negate, item, start) {
-    if (negate && item.type === 'set' && everyScalar(item.set)) {
+    if (negate && item.type === 'set' && (this.legacy ? item.set.intersect(UNIT_CHECK).equals(UNIT_CHECK) : everyScalar(item.set))) {
       return { type: 'assert', kind: 'end', fromLookahead: true, start: this.offset(start), end: this.offset() };
     }
     return { type: 'look', assertion: true, negate, item, start: this.offset(start), end: this.offset() };
@@ -912,3 +957,5 @@ function everyScalar(set) {
 }
 
 const SCALAR_CHECK = new CharSet([0, 0xd800, 0xe000, 0x110000]);
+
+const UNIT_CHECK = CharSet.range(0, 0xffff);

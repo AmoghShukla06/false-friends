@@ -5,7 +5,7 @@
 export const astralInterior = /\B/u.test('a' + String.fromCodePoint(0x1f600) + 'a');
 
 export function hasInteriorMatch(ast, dialect) {
-  if (dialect.lang !== 'javascript' || !astralInterior) return false;
+  if (dialect.lang !== 'javascript' || dialect.codeUnits || !astralInterior) return false;
   function nullable(node) {
     switch (node.type) {
       case 'empty': return true;
