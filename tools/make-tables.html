@@ -18,7 +18,7 @@
 <p id="status">Loading Python...</p>
 <textarea id="out" readonly></textarea>
 <script type="module">
-  import { loadPyodide } from 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs';
+  import { loadPyodide } from '../vendor/pyodide/pyodide.mjs';
   const status = document.getElementById('status');
   const mode = location.search.includes('json') ? '--json' : '--stdout';
   const pyodide = await loadPyodide();

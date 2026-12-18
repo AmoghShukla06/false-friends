@@ -3,4 +3,5 @@
 * text=auto eol=lf
 *.wasm binary
 *.zip binary
-vendor/** linguist-vendored
+# Third-party files are kept byte for byte, so their recorded checksums stay true.
+vendor/** -text linguist-vendored

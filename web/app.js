@@ -368,7 +368,7 @@ function liveLine(result) {
 function showEngines() {
   const words = {
     waiting: 'Python loads after the first answer.',
-    loading: 'Python 3.14 is loading in this page (about 6 MB, once). Answers appear first and are confirmed when it is ready.',
+    loading: 'Python 3.14 is loading in this page. Answers appear first and are confirmed when it is ready.',
     ready: `Python ${pythonState.detail} is running in this page, through Pyodide.`,
     restarting: 'A pattern froze Python, so it was stopped after 1.5 seconds. A fresh Python is taking over.',
     failed: `Python could not load here (${pythonState.detail}). Answers are still calculated and checked in JavaScript.`,

@@ -5,8 +5,9 @@
 // A regex that freezes Python can't be interrupted from inside, so the page ends
 // this whole worker after the time limit and switches to a spare one.
 
-// Pinned: Pyodide 314.0.8 is CPython 3.14.2. The 3.14 table was made with it.
-export const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs';
+// Pinned and local: Pyodide 314.0.8 is CPython 3.14.2, the Python the 3.14 table
+// was checked against. It is served from vendor/, so the page works offline.
+export const PYODIDE = new URL('../../vendor/pyodide/pyodide.mjs', import.meta.url).href;
 
 const ready = (async () => {
   const { loadPyodide } = await import(PYODIDE);
