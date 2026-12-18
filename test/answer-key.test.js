@@ -95,6 +95,7 @@ for (const version of availablePythonVersions()) {
   }
 
   for (const row of WONT_LOAD) {
+    if (row.versions && !row.versions.includes(version)) continue;
     const who = row.python ? 'JavaScript rejects' : row.javascript ? 'Python rejects' : 'both reject';
     test(`Python ${version}, WON'T LOAD (${who}): ${showString(row.pattern)}`, async () => {
       const result = await run(row.pattern, version);

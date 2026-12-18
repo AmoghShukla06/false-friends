@@ -16,7 +16,7 @@ import { analyze } from './analyze.js';
 import { availablePythonVersions, RULES } from './dialects.js';
 import { JavaScriptEngine, PythonEngine, findPythons } from './engines.js';
 import { checkLive } from './live.js';
-import { showString, asciiJson, codePoints } from './format.js';
+import { showString, asciiJson, codePoints, copyFormats } from './format.js';
 
 const USAGE = `false-friends: does this regex mean the same in Python and JavaScript?
 
@@ -159,11 +159,14 @@ async function choosePython(requested) {
   return { version: install ? install.minor : known[0], install };
 }
 
+// Unicode names, from real Python, for every string the output shows.
 async function safeNames(python, result) {
   try {
     const texts = [result.witness, ...(result.causes ?? []).slice(1).map((c) => c.witness)];
     if (result.otherWay) texts.push(result.otherWay.witness);
-    return await Promise.all(texts.map((t) => python.names(t)));
+    for (const text of [result.fix?.pythonStops, result.fix?.pythonStarts]) if (typeof text === 'string') texts.push(text);
+    const names = await Promise.all(texts.map((t) => python.names(t)));
+    return new Map(texts.map((text, k) => [text, names[k]]));
   } catch {
     return null;
   }
@@ -172,6 +175,7 @@ async function safeNames(python, result) {
 // ---- text output -------------------------------------------------------------
 
 function render(result, names) {
+  const nameOf = (text) => names?.get(text);
   const lines = [];
   const row = (label, text) => lines.push(`${label.padEnd(15)}${text}`);
   const py = `Python ${result.python}`;
@@ -185,20 +189,20 @@ function render(result, names) {
     case 'different': {
       const [winner, loser] = result.matchedBy === 'python' ? [py, 'JavaScript'] : ['JavaScript', py];
       row('DIFFERENT', `${winner} matches, ${loser} does not`);
-      row('shortest', describe(result.witness, names?.[0]));
+      row('shortest', describe(result.witness, nameOf(result.witness)));
       const [first, ...rest] = result.causes ?? [];
       if (first) row('why', reason(first));
-      rest.forEach((cause, k) => {
-        // names[0] is the shortest string; names[k + 1] is this cause's string.
+      rest.forEach((cause) => {
         const real = cause.python !== cause.javascript;
         const who = cause.python ? py : 'JavaScript';
-        row('also', `${describe(cause.witness, names?.[k + 1])}  (${real ? `${who} only` : 'with the rules above switched'})`);
+        row('also', `${describe(cause.witness, nameOf(cause.witness))}  (${real ? `${who} only` : 'with the rules above switched'})`);
         row('', reason(cause));
       });
       if (result.otherWay) {
         const who = result.otherWay.matchedBy === 'python' ? py : 'JavaScript';
-        row('other way', `${describe(result.otherWay.witness, names?.[Math.max((result.causes ?? []).length, 1)])}  (${who} only)`);
+        row('other way', `${describe(result.otherWay.witness, nameOf(result.otherWay.witness))}  (${who} only)`);
       }
+      renderFix(result, row, nameOf);
       break;
     }
     case 'wont-load': {
@@ -235,11 +239,33 @@ function render(result, names) {
     if (result.verdict === 'same' && live.checked) {
       row('run live', live.samplesAgree ? `${live.checked} strings built from the pattern: both engines agree` : `${live.checked} strings checked in JavaScript only`);
     }
+    if (live.fix) {
+      row('', `portable version: ${live.fix.checked} strings, ${live.fix.python ? 'both engines agree' : 'checked in JavaScript only'}, JavaScript answers as before`);
+    }
     for (const note of live.notes) row('note', note);
     row('engines', [live.python, live.javascript].filter(Boolean).join(', '));
   }
   for (const note of result.notes ?? []) row('note', note);
   return lines.join('\n');
+}
+
+// The portable version, with ^ under each changed part when it is shown as typed.
+function renderFix(result, row, nameOf) {
+  const { fix } = result;
+  if (!fix) {
+    if (result.noFix) row('portable', `none. ${result.noFix}`);
+    return;
+  }
+  const shown = shorten(fix.pattern);
+  row('portable', shown);
+  if (shown === fix.pattern) {
+    const marks = Array(fix.pattern.length).fill(' ');
+    for (const change of fix.changes) marks.fill('^', change.newStart, change.newEnd);
+    row('', marks.join('').trimEnd());
+  }
+  row('proof', `${`Python ${result.python}`} and JavaScript agree on it, and JavaScript's meaning is unchanged`);
+  if (typeof fix.pythonStops === 'string') row('Python stops', `${describe(fix.pythonStops, nameOf(fix.pythonStops))}  (shortest string it no longer matches)`);
+  if (typeof fix.pythonStarts === 'string') row('Python starts', `${describe(fix.pythonStarts, nameOf(fix.pythonStarts))}  (shortest string it now matches)`);
 }
 
 // The string, then the names of any characters that are hard to recognise.
@@ -282,6 +308,10 @@ function forJson(result) {
   if (out.samples) {
     out.samplesChecked = out.live?.checked ?? 0;
     delete out.samples;
+  }
+  if (out.fix) {
+    const { samples, ...fix } = out.fix;
+    out.fix = { ...fix, copy: copyFormats(fix.pattern) };
   }
   return out;
 }

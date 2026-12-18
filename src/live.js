@@ -77,11 +77,54 @@ export async function checkLive(result, { javascript, python }) {
       javascript: jsReply?.loads ? jsReply.results[k] : undefined,
     }));
   }
+  if (result.verdict === 'different' && result.fix) {
+    const problem = await checkFix(result, live, { javascript, python });
+    if (problem) return disagreement(out, problem);
+  }
   if (pyReply?.loads) live.pythonResults = pyReply.results.slice(0, expected.filter((e) => e.python !== undefined).length);
   if (jsReply?.loads) live.javascriptResults = jsReply.results.slice(0, expected.filter((e) => e.javascript !== undefined).length);
   live.checked = strings.length;
   if (result.verdict === 'same') live.samplesAgree = Boolean(pyReply && jsReply);
   return out;
+}
+
+/**
+ * The portable version, in the real engines: both must load it and agree on every
+ * string shown and every sample, JavaScript must answer exactly as it did on the
+ * original pattern, and Python must stop and start matching where calculated.
+ * @returns {Promise<string | null>} what went wrong, or null
+ */
+async function checkFix(result, live, { javascript, python }) {
+  const { fix } = result;
+  const strings = [...stringsToCheck(result), ...fix.samples];
+  const changes = [];
+  if (typeof fix.pythonStops === 'string') changes.push({ text: fix.pythonStops, python: false });
+  if (typeof fix.pythonStarts === 'string') changes.push({ text: fix.pythonStarts, python: true });
+  strings.push(...changes.map((c) => c.text));
+  const [py, js, jsBefore] = await Promise.all([
+    python ? attempt(() => python.check(fix.pattern, strings)) : null,
+    attempt(() => javascript.check(fix.pattern, strings)),
+    attempt(() => javascript.check(result.pattern, strings)),
+  ]);
+  if ([py, js, jsBefore].some((reply) => reply?.timedOut)) {
+    live.notes.push('A real engine took longer than the time limit on the portable version, so it was not fully checked live.');
+    return null;
+  }
+  if (!js.loads) return `${javascript.name} rejects the portable version: ${js.error}`;
+  if (py && !py.loads) return `${python.name} rejects the portable version: ${py.error}`;
+  for (let k = 0; k < strings.length; k++) {
+    const on = `On ${showString(strings[k])}, with the portable version`;
+    if (js.results[k] !== jsBefore.results[k]) return `${on}, ${javascript.name} gives ${word(js.results[k])}, but ${word(jsBefore.results[k])} with the original.`;
+    if (py && py.results[k] !== js.results[k]) return `${on}, ${python.name} gives ${word(py.results[k])} and ${javascript.name} gives ${word(js.results[k])}.`;
+  }
+  const offset = strings.length - changes.length;
+  for (let k = 0; k < changes.length; k++) {
+    if (py && py.results[offset + k] !== changes[k].python) {
+      return `On ${showString(changes[k].text)}, ${python.name} gives ${word(py.results[offset + k])} with the portable version, but the calculation says ${word(changes[k].python)}.`;
+    }
+  }
+  live.fix = { checked: strings.length, python: Boolean(py) };
+  return null;
 }
 
 /** Each witness string, with what each engine should answer on it. */

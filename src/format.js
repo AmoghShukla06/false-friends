@@ -43,3 +43,29 @@ export function asciiJson(value, indent) {
 export function codePoints(text) {
   return Array.from(text, (c) => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0'));
 }
+
+/** The pattern as a Python string literal: a raw string r"..." whenever it can be one. */
+export function pythonString(text) {
+  const trailingBackslashes = text.length - text.replace(/\\+$/, '').length;
+  if (/^[\x20-\x7e]*$/.test(text) && !text.includes('"') && trailingBackslashes % 2 === 0) return `r"${text}"`;
+  let out = '"';
+  for (const c of text) {
+    const code = c.codePointAt(0);
+    if (c === BACKSLASH || c === '"') out += BACKSLASH + c;
+    else if (code === 0x09 || code === 0x0a || code === 0x0d) out += BACKSLASH + SHORT_ESCAPES[code];
+    else if (code >= 0x20 && code <= 0x7e) out += c;
+    else if (code <= 0xffff) out += hex4(code);
+    // Python reads a surrogate pair as two broken characters, so it needs \U here.
+    else out += BACKSLASH + 'U' + code.toString(16).padStart(8, '0');
+  }
+  return out + '"';
+}
+
+/** Ready to paste: as a JSON string, as JavaScript, and as a Python string. */
+export function copyFormats(pattern) {
+  return {
+    json: asciiJson(pattern),
+    javascript: `new RegExp(${asciiJson(pattern)}, "u")`,
+    python: pythonString(pattern),
+  };
+}

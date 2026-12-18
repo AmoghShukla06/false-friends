@@ -78,6 +78,9 @@ for (const row of DIFFERENT) {
       assert(shown(result).some((s) => s.only === want.only && length(s.text) === length(want.text)), `no ${want.only}-only string like ${showString(want.text)}`);
     }
     assert(result.live.python && result.live.strings.every((s) => s.python !== undefined && s.javascript !== undefined), 'not confirmed live in both');
+    // The portable version, where there is one, must also be confirmed in both engines.
+    assert(result.fix || /\\B/.test(result.noFix ?? ''), `no portable version: ${result.noFix}`);
+    if (result.fix) assert(result.live.fix?.python, 'portable version not confirmed live in both');
   });
 }
 
@@ -90,6 +93,7 @@ for (const pattern of SAME) {
 }
 
 for (const row of WONT_LOAD) {
+  if (row.versions && !row.versions.includes(VERSION)) continue;
   await check(`WON'T LOAD ${showString(row.pattern)}`, async () => {
     const result = await run(row.pattern);
     assert(result.verdict === 'wont-load', `verdict ${result.verdict}`);

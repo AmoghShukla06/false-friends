@@ -156,10 +156,10 @@ export class PythonEngine {
     });
   }
 
-  async request(message) {
+  async request(message, limit = ENGINE_TIME_LIMIT_MS) {
     await this.ready();
     // Python reads requests in order and answers in order, so replies line up.
-    const reply = this.read(ENGINE_TIME_LIMIT_MS);
+    const reply = this.read(limit);
     this.process.stdin.write(JSON.stringify(message) + '\n');
     const line = await reply;
     if (line === null) throw new Error('Python stopped unexpectedly');
@@ -176,6 +176,17 @@ export class PythonEngine {
   /** Python's own reading of the pattern: its width and group count (for tests). */
   shape(pattern) {
     return this.request({ op: 'shape', pattern });
+  }
+
+  /** Every character a one-character pattern matches, as [start, end) bounds (for tests). */
+  members(pattern) {
+    // A search through all 1,112,064 characters: allowed longer than one check.
+    return this.request({ op: 'members', pattern }, 30000);
+  }
+
+  /** The string a Python string literal stands for (for tests). */
+  literal(text) {
+    return this.request({ op: 'literal', text });
   }
 
   /** Unicode names of each character, from Python's own unicodedata. */

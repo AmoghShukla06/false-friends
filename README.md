@@ -12,11 +12,16 @@ shortest       "\u0660"  U+0660 ARABIC-INDIC DIGIT ZERO
 why            Python's \d accepts digits from many scripts. JavaScript's is 0-9 only.
 also           "0\n"  (Python 3.14 only)
                Python's $ also matches just before a newline at the very end. JavaScript's $ matches only at the end.
+portable       ^[0-9]+(?![\s\S])
+                ^^^^^ ^^^^^^^^^^
+proof          Python 3.14 and JavaScript agree on it, and JavaScript's meaning is unchanged
+Python stops   "\u0660"  U+0660 ARABIC-INDIC DIGIT ZERO  (shortest string it no longer matches)
 run live       JavaScript: no match    Python: match
+               portable version: 503 strings, both engines agree, JavaScript answers as before
 engines        Python 3.14.11, JavaScript (Node 24.15.0)
 ```
 
-`^\d+$` looks like "digits only" in both languages. In Python it also accepts Arabic-Indic digits, and a trailing newline. The portable version proves the opposite:
+`^\d+$` looks like "digits only" in both languages. In Python it also accepts Arabic-Indic digits, and a trailing newline. False Friends rewrites only the parts that cause the difference (marked `^`), proves the result, and checks it in both real engines. Checked on its own, the portable version is SAME:
 
 ```text
 $ node src/cli.js '^[0-9]+(?![\s\S])'
@@ -27,7 +32,7 @@ run live       500 strings built from the pattern: both engines agree
 engines        Python 3.14.11, JavaScript (Node 24.15.0)
 ```
 
-> Status: **stage 2 of 9** (the core and the web page), plus all four Python versions from stage 6. Everything below describes what works now. Later stages add suggested fixes, lookaheads, flags and JavaScript without the `u` flag.
+> Status: **stage 3 of 9** (the core, the web page, and portable versions), plus all four Python versions from stage 6. Everything below describes what works now. Later stages add lookaheads, flags and JavaScript without the `u` flag.
 
 ## Run it
 
@@ -44,7 +49,7 @@ node src/cli.js --json '^\w+$'   # machine-readable result
 npm test                         # the whole test suite, one command
 ```
 
-**The web page** answers at once, then confirms every answer in two real engines running inside the page: this browser's own JavaScript, and **real CPython 3.14.2** compiled to WebAssembly ([Pyodide](https://pyodide.org/) 314.0.8). Pyodide is kept in [`vendor/pyodide`](vendor/pyodide) (13 MB, checked against the published checksum by [`test/vendor.test.js`](test/vendor.test.js)), so the page works with no internet connection. Strings are drawn as code-chart cells, so an invisible or look-alike character can't hide. The address keeps the pattern, so any answer can be shared as a link. If PowerShell blocks `npm`, run `node serve.js` instead.
+**The web page** answers at once, then confirms every answer in two real engines running inside the page: this browser's own JavaScript, and **real CPython 3.14.2** compiled to WebAssembly ([Pyodide](https://pyodide.org/) 314.0.8). Pyodide is kept in [`vendor/pyodide`](vendor/pyodide) (13 MB, checked against the published checksum by [`test/vendor.test.js`](test/vendor.test.js)), so the page works with no internet connection. Strings are drawn as code-chart cells, so an invisible or look-alike character can't hide. Each DIFFERENT answer shows its portable version with the changed parts highlighted before and after, and buttons that copy it as JSON, as JavaScript or as a Python string. The address keeps the pattern, so any answer can be shared as a link. If PowerShell blocks `npm`, run `node serve.js` instead.
 
 **Python is optional on the command line.** With Python 3.12, 3.13, 3.14 or 3.15 installed, the tool compares against that version (3.14 first, if several are installed) and checks every answer live in real Python. Without one, it compares against the newest table, 3.15, the calculated answer still appears, and the output says Python was not checked live. Choose a version with `--python 3.12`.
 
@@ -67,7 +72,7 @@ Exit codes, for scripts and CI: `0` SAME, `1` DIFFERENT (or only one language lo
 | Verdict | Meaning |
 |---|---|
 | **SAME** | Proved for every string. Also checked on 500 strings built from the pattern, in both real engines. |
-| **DIFFERENT** | A real string that one language matches and the other doesn't, and no shorter one exists. Shown with its cause, more causes if there are several, and the shortest string the other way round if there is one. |
+| **DIFFERENT** | A real string that one language matches and the other doesn't, and no shorter one exists. Shown with its cause, more causes if there are several, the shortest string the other way round if there is one, and a **portable version** proved to mean the same in both (or the reason there is none). |
 | **WON'T LOAD** | One or both languages reject the pattern. Says which, with each engine's own error. |
 | **NOT SUPPORTED** | Both load it, but it uses a feature False Friends can't reason about yet. The feature is named. |
 | **UNDECIDED** | A limit was reached. Says which, and the longest string length fully checked. |
@@ -83,6 +88,8 @@ If a calculated answer ever disagrees with a real engine, the tool prints **ERRO
 5. **Explain** ([`src/explain.js`](src/explain.js)). Switch one Python rule at a time to JavaScript's and test the witness string only. The rule that flips the answer is the cause. Keep it switched and compare again to find the next cause. On SemVer this finds `$` first (`"0.0.0\n"`), then `\d` (`"0.0.1\u0660"`).
 6. **Check in the real engines** ([`src/live.js`](src/live.js)). On the command line ([`src/engines.js`](src/engines.js)), JavaScript runs in a worker thread and Python in one long-running process. On the page ([`web/engines.js`](web/engines.js)), JavaScript runs in a web worker and Python in a Pyodide worker, with a **spare Python worker** ready. Each request has a 1.5-second limit: a pattern that freezes an engine gets that engine stopped and replaced, and the tool keeps answering. Both sides send the same requests to the same Python code, [`src/python-helper.py`](src/python-helper.py).
 
+7. **Write the portable version** ([`src/fix.js`](src/fix.js)). Rewrite the parsed pattern, never the raw text: each part a found cause points to gets JavaScript's meaning spelled out so Python reads it the same way. `\d` becomes `[0-9]`, `.` becomes `[^\n\r\u2028\u2029]`, `$` becomes `(?![\s\S])` ("nothing may follow"), and a bracket class containing `\d`, `\w` or `\s` becomes the exact set JavaScript gives it, written as ranges. Everything else stays as typed, including `[$]`. Then **two proofs** over every string: Python and JavaScript agree on the new pattern, and JavaScript accepts exactly what it accepted before. Proof 1 alone is not enough: `^0(?![\s\S])` is portable, but it is no fix for `^\d$`. Only then is it shown, with the shortest string Python stops matching (and starts matching, if any), and it is checked again in both real engines.
+
 Python's `$` needed the most care. It matches at the end **or just before a final newline**, so the machine notes, for each active position, whether the rest of the string may still be anything, may only be one final `"\n"`, or must be nothing. Along one path the stricter note wins; where two paths meet, the looser one does. That is why `(?:a$|a)b` is correctly SAME.
 
 ## Tests
@@ -95,11 +102,13 @@ Python's `$` needed the most care. It matches at the end **or just before a fina
 | 2. Every character | [`test/every-character.test.js`](test/every-character.test.js) | `\d \w \s`, the dot and the `\b` word set match each real engine on all 1,112,064 characters, and each version's table matches answers recorded from that version |
 | 3. Small world | [`test/small-world.test.js`](test/small-world.test.js) | 2,652 generated patterns on all 585 strings of length 0 to 3 over 8 tricky characters give each engine's real answer; no SAME where the engines split |
 | 5. Hostile input | [`test/hostile-input.test.js`](test/hostile-input.test.js) | Empty, malformed, huge and ambiguous input: a clear message and a documented exit code, never a crash |
+| 6. Break it on purpose | [`test/break-it.test.js`](test/break-it.test.js) | Each of the 7 language rules, and the 3.14 `\z` rule, is switched off in turn; the answer key catches every one on a named row |
 | 7. Reading | [`test/reading.test.js`](test/reading.test.js) | 3,366 patterns load (or fail) exactly as in Python and V8; shape (shortest and longest match, number of groups) equals Python's own parser `re._parser`; behaviour equals both engines on the small-world strings |
+| 10. Fix | [`test/fix.test.js`](test/fix.test.js) | Both proofs are required (the bad fix `^0(?![\s\S])` is rejected); a portable pattern is left alone; every answer-key DIFFERENT row gets a proved portable version, or the reason `\b` or `\B` has none; every class the fix writes means exactly its set on all 1,112,064 characters in both real engines; all three copy formats give back the exact pattern, read by real Python and Node |
 | 11. Plain source | [`test/plain-source.test.js`](test/plain-source.test.js) | No file contains a non-ASCII or invisible character |
 | Versions | [`test/versions.test.js`](test/versions.test.js) | The answers recorded from Python 3.12 to 3.15 differ only where the two version rules say they should |
 | Vendored Pyodide | [`test/vendor.test.js`](test/vendor.test.js) | Every file in `vendor/pyodide` matches the checksum recorded when it was fetched, and it is Python 3.14.2 |
-| Answer key in the browser | [`test/browser.html`](test/browser.html) | Open it after `npm start`: every answer-key row for Python 3.14, run live in Pyodide and the browser (55 checks), plus a frozen JavaScript regex and a frozen Python regex, each stopped after 1.5 seconds with the next check still answered |
+| Answer key in the browser | [`test/browser.html`](test/browser.html) | Open it after `npm start`: every answer-key row for Python 3.14, run live in Pyodide and the browser (56 checks, including each portable version), plus a frozen JavaScript regex and a frozen Python regex, each stopped after 1.5 seconds with the next check still answered |
 
 Expected answers come from the real engines or from reasoning, never from False Friends itself. **Which Python:** if Python 3.12 to 3.15 is installed, the tests use it live (`FALSE_FRIENDS_PYTHON=3.12 npm test` picks one). If not, they use answers recorded from real Python 3.12.10, 3.13.17, 3.14.11 and 3.15.3 by [`test/record.js`](test/record.js) and print `Python not found: using recorded answers from 3.15`. Every version's table and answer-key rows are tested in every run either way. CI runs the suite live against each of the four versions, and once with no Python at all.
 
@@ -114,6 +123,7 @@ The recordings also show what changed between versions, which is exactly what th
 - **Huge:** 100,000 characters, 10,000 nested groups, `a{999999999}`.
 - **Ambiguous:** `/^\d+$/` with its slashes ("did you mean `^\d+$`?"), `/x/i`, a pasted newline at the end, the newline `echo` adds to a pipe, `(a+)+$`.
 - **Lone surrogates** in the pattern are refused by name.
+- **Portable versions:** `[$]` left alone; classes such as `[a\D]` and `[^\w-]` rewritten as their exact set; the empty and the full set (never `[]` or `[^]`, which the languages read differently); characters special inside brackets; `&`, `|` and `~`, which Python warns about when doubled, written as `\x26`, `\x7c` and `\x7e`; ranges across the surrogate gap; characters above U+FFFF, which have no escape both languages read, so they are written as themselves; copy formats for patterns with quotes, a trailing backslash, tabs, newlines and characters above U+FFFF.
 - **Syntax the languages read differently:** `a++`, `(?>a)`, `\A`, `\Z`, `a{,2}`, `[]a]`, `[]`, `[^]`, `\p{L}`, `\cA`, `\u{61}`, `(?P<n>a)` against `(?<n>a)`, duplicate group names, octal and group-reference escapes, and more: 94 rows in [`test/support/reading-patterns.js`](test/support/reading-patterns.js).
 
 **Not covered yet,** each answered NOT SUPPORTED or UNDECIDED rather than guessed:
@@ -125,12 +135,14 @@ The recordings also show what changed between versions, which is exactly what th
 - **Never supported:** backreferences and lookbehind. They need a different kind of machine, and they are rare in the patterns people share between the two languages.
 - **Limits:** patterns over 4,096 characters, repeats over 1,000, nesting over 64, more than 25,000 machine states or 2 seconds. `(?:a|b)*a(?:a|b){20}$` needs over 2 million states this way and is UNDECIDED until the second method in stage 4.
 - Strings containing lone surrogates.
+- **No portable version** where the cause is `\b` or `\B`: there is no simple replacement that means the same in both languages, so the tool says so instead of offering one.
 
 ## Main decisions
 
 - **Prove, don't sample.** Random testing almost never finds `"\u0660"`. Walking both machines over every string either proves SAME or finds the shortest counterexample.
 - **The real engines are the referee.** Every verdict is checked live, and a disagreement stops the tool with an error. JavaScript's "does it load?" always comes from the engine itself.
 - **One parser, two rule sets.** Reading both languages with one parser keeps every difference in one visible table. Test 7 guards against the risk that comes with it: a misreading shared by both languages could hide a difference.
+- **A fix needs two proofs.** A rewrite that makes the languages agree can still change what the pattern means. The portable version is shown only when JavaScript's meaning is also proved unchanged, so pasting it never changes how a JavaScript validator behaves.
 - **No dependencies.** Plain JavaScript modules, run by Node directly, so `git clone` then `node src/cli.js` just works.
 - **Plain ASCII everywhere.** Witnesses are often invisible characters, so output and source escape everything outside printable ASCII.
 

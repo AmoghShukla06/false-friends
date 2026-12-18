@@ -1,0 +1,10 @@
+{
+  "r\"^[0-9]+(?![\\s\\S])\"": {"value":"^[0-9]+(?![\\s\\S])"},
+  "\"say \\\"hi\\\"\"": {"value":"say \"hi\""},
+  "\"ends with a backslash \\\\\"": {"value":"ends with a backslash \\"},
+  "r\"ends with two \\\\\"": {"value":"ends with two \\\\"},
+  "\"caf\\u00e9\"": {"value":"caf\u00e9"},
+  "\"\\U0001f600+\"": {"value":"\ud83d\ude00+"},
+  "\"tab\\tand\\nnewline\"": {"value":"tab\tand\nnewline"},
+  "r\"\"": {"value":""}
+}

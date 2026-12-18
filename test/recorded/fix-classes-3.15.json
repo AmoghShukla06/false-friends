@@ -1,0 +1,15 @@
+{
+  "JavaScript's \\d": {"text":"[0-9]","loads":true,"bounds":[48,58]},
+  "JavaScript's \\D": {"text":"[^0-9]","loads":true,"bounds":[0,48,58,55296,57344,1114112]},
+  "JavaScript's \\w": {"text":"[0-9A-Z_a-z]","loads":true,"bounds":[48,58,65,91,95,96,97,123]},
+  "JavaScript's \\W": {"text":"[^0-9A-Z_a-z]","loads":true,"bounds":[0,48,58,65,91,95,96,97,123,55296,57344,1114112]},
+  "JavaScript's \\s": {"text":"[\\t-\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]","loads":true,"bounds":[9,14,32,33,160,161,5760,5761,8192,8203,8232,8234,8239,8240,8287,8288,12288,12289,65279,65280]},
+  "JavaScript's \\S": {"text":"[^\\t-\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]","loads":true,"bounds":[0,9,14,32,33,160,161,5760,5761,8192,8203,8232,8234,8239,8240,8287,8288,12288,12289,55296,57344,65279,65280,1114112]},
+  "JavaScript's .": {"text":"[^\\n\\r\\u2028\\u2029]","loads":true,"bounds":[0,10,11,13,14,8232,8234,55296,57344,1114112]},
+  "no character": {"text":"[^\\s\\S]","loads":true,"bounds":[]},
+  "every character": {"text":"[\\s\\S]","loads":true,"bounds":[0,55296,57344,1114112]},
+  "characters special inside brackets": {"text":"[\\x26\\-\\[-\\^\\x7c\\x7e]","loads":true,"bounds":[38,39,45,46,91,95,124,125,126,127]},
+  "controls, DEL, and a range across the surrogates": {"text":"[\\x00-\\x1f\\x7f\\ud000-\\ue0ff]","loads":true,"bounds":[0,32,127,128,53248,55296,57344,57600]},
+  "characters above U+FFFF": {"text":"[\ud83d\ude00-\ud83d\ude4f]","loads":true,"bounds":[128512,128592]},
+  "everything but characters above U+FFFF": {"text":"[\\x00-\ud83d\uddff\ud83d\ude50-\udbff\udffe]","loads":true,"bounds":[0,55296,57344,128512,128592,1114111]}
+}

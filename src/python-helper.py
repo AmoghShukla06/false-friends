@@ -12,10 +12,16 @@ Requests:
   {"op": "shape", "pattern": "..."}
       -> {"loads": true, "width": [1, "inf"], "groups": 2}   from Python's own parser,
          so the tests can check that false-friends reads the pattern the same way
+  {"op": "members", "pattern": "..."}
+      -> {"loads": true, "bounds": [48, 58]}   every character (not a lone surrogate)
+         a one-character pattern such as a class matches, as [start, end) ranges
+  {"op": "literal", "text": "r\"...\""}
+      -> {"value": "..."}   the string a Python string literal stands for
 
 The first line written is {"version": "3.13.1", "unicode": "15.1.0"}.
 """
 
+import ast
 import json
 import re
 import sys
@@ -56,6 +62,42 @@ def shape(pattern):
     }
 
 
+# Every Unicode scalar value (no lone surrogates) in one string, built on first use.
+_ALL = None
+
+
+def members(pattern):
+    """The characters a one-character pattern, such as a class, matches."""
+    global _ALL
+    try:
+        compiled = re.compile(pattern)
+    except (re.error, OverflowError, ValueError, RecursionError) as error:
+        return {"loads": False, "error": str(error)}
+    if _ALL is None:
+        _ALL = "".join(chr(c) for c in range(0x110000) if not 0xD800 <= c <= 0xDFFF)
+    bounds = []
+    last = None
+    for match in compiled.finditer(_ALL):
+        if match.end() - match.start() != 1:
+            return {"loads": True, "error": "not a one-character pattern"}
+        code = ord(match.group())
+        if code != last:  # a new run starts here
+            if last is not None:
+                bounds.append(last)
+            bounds.append(code)
+        last = code + 1
+    if last is not None:
+        bounds.append(last)
+    return {"loads": True, "bounds": bounds}
+
+
+def literal(text):
+    value = ast.literal_eval(text)
+    if not isinstance(value, str):
+        return {"error": "not a string literal"}
+    return {"value": value}
+
+
 def names(text):
     return {"names": [unicodedata.name(c, "") for c in text]}
 
@@ -67,13 +109,17 @@ def hello():
 
 def handle(line):
     """One JSON request in, one ASCII JSON reply out. Also called by the web page's
-    Pyodide worker (web/python-worker.js), so both use exactly this code."""
+    Pyodide worker (web/workers/python.js), so both use exactly this code."""
     try:
         request = json.loads(line)
         if request.get("op") == "names":
             reply = names(request["text"])
         elif request.get("op") == "shape":
             reply = shape(request["pattern"])
+        elif request.get("op") == "members":
+            reply = members(request["pattern"])
+        elif request.get("op") == "literal":
+            reply = literal(request["text"])
         else:
             reply = check(request["pattern"], request.get("strings", []))
     except Exception as error:  # report, never die: the caller decides what to do

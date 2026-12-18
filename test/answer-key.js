@@ -64,6 +64,9 @@ export const WONT_LOAD = [
   ...[raw`a{,2}`, raw`[]a]`, raw`\A`, raw`\Z`, raw`a++`, raw`\-`, '}', raw`(?P<y>a)`].map((pattern) => ({ pattern, python: true, javascript: false })),
   ...[raw`(?<y>a)`, raw`[^]`, raw`\p{L}`, raw`\cA`, raw`\u{61}`].map((pattern) => ({ pattern, python: false, javascript: true })),
   ...['[', raw`[\d-a]`, raw`^*`, raw`a**`].map((pattern) => ({ pattern, python: false, javascript: false })),
+  // \z arrived in Python 3.14, as another name for \Z. JavaScript has neither.
+  { pattern: raw`a\z`, python: false, javascript: false, versions: OLD },
+  { pattern: raw`a\z`, python: true, javascript: false, versions: NEW },
 ];
 
 export const NOT_SUPPORTED = [

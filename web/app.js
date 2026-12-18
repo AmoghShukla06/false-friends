@@ -4,7 +4,7 @@
 
 import { RULES, availablePythonVersions } from '../src/dialects.js';
 import { checkLive } from '../src/live.js';
-import { showString } from '../src/format.js';
+import { showString, escapeChar, copyFormats } from '../src/format.js';
 import { BrowserJavaScriptEngine, PyodideEngine } from './engines.js';
 import { cellsFor, namesLine } from './characters.js';
 import { EXAMPLES, FIRST, SEMVER } from './examples.js';
@@ -173,6 +173,7 @@ async function confirm(result, mine) {
 
 async function namesFor(result) {
   const texts = rowsOf(result).map((row) => row.text);
+  for (const text of [result.fix?.pythonStops, result.fix?.pythonStarts]) if (typeof text === 'string') texts.push(text);
   const all = await Promise.all(texts.map((text) => python.names(text)));
   return new Map(texts.map((text, k) => [text, all[k]]));
 }
@@ -234,6 +235,7 @@ function render(result, names = null) {
       const loser = result.matchedBy === 'python' ? 'JavaScript' : py;
       entry.append(el('p', 'summary', `${winner} matches a string that ${loser} doesn't. No shorter string splits them.`));
       entry.append(stringsTable(result, names));
+      entry.append(fixSection(result, names));
       break;
     }
     case 'wont-load': {
@@ -328,9 +330,11 @@ function stringsTable(result, names) {
       const why = el('tr', 'why');
       const td = el('td', null);
       td.colSpan = 3;
-      td.textContent = row.cause.rules.length
-        ? row.cause.rules.map((rule) => RULES[rule].why).join(' ')
-        : 'Several rules together cause this; no single rule or pair explains it.';
+      if (row.cause.rules.length) {
+        for (const rule of row.cause.rules) td.append(`${RULES[rule].why} `, docsLink(RULES[rule].docs), ' ');
+      } else {
+        td.textContent = 'Several rules together cause this; no single rule or pair explains it.';
+      }
       why.append(td);
       body.append(why);
     }
@@ -363,6 +367,119 @@ function liveLine(result) {
   }
   line.textContent = parts.join(' ');
   return line;
+}
+
+function docsLink(url) {
+  const link = el('a', 'docs', url.includes('tc39.es') ? 'ECMAScript specification' : 'Python documentation');
+  link.href = url;
+  link.rel = 'noopener';
+  return link;
+}
+
+// ---- the portable version ------------------------------------------------------
+
+function fixSection(result, names) {
+  const section = el('section', 'fix');
+  section.append(el('h3', null, 'Portable version'));
+  const { fix } = result;
+  if (!fix) {
+    section.append(el('p', null, `None is offered. ${result.noFix ?? ''}`.trim()));
+    return section;
+  }
+  const py = `Python ${result.python}`;
+  section.append(el('p', 'fix-intro', `The same pattern with JavaScript's meaning, written so that ${py} reads it the same way.`));
+
+  const pair = el('dl', 'before-after');
+  pair.append(el('dt', null, 'Before'), highlighted(result.pattern, fix.changes.map((c) => [c.start, c.end])));
+  pair.append(el('dt', null, 'After'), highlighted(fix.pattern, fix.changes.map((c) => [c.newStart, c.newEnd])));
+  section.append(pair);
+
+  section.append(el('p', 'proof', `Proved over every string: ${py} and JavaScript agree on it, and JavaScript matches exactly what it matched before.`));
+  for (const [text, words] of [[fix.pythonStops, `${py} stops matching`], [fix.pythonStarts, `${py} starts matching`]]) {
+    if (typeof text !== 'string') continue;
+    const line = el('div', 'change');
+    line.append(el('span', 'row-label', `${words}, shortest example:`), cellsFor(text, names?.get(text) ?? null));
+    const named = namesLine(text, names?.get(text) ?? null);
+    if (named) line.append(named);
+    section.append(line);
+  }
+
+  const copies = el('dl', 'copies');
+  const formats = copyFormats(fix.pattern);
+  for (const [key, label] of [['json', 'JSON'], ['javascript', 'JavaScript'], ['python', 'Python']]) {
+    const value = el('dd', null);
+    const code = el('code', null, formats[key]);
+    const button = el('button', 'copy', `Copy ${label}`);
+    button.type = 'button';
+    button.addEventListener('click', () => copy(formats[key], button, label, code));
+    value.append(code, button);
+    copies.append(el('dt', null, label), value);
+  }
+  section.append(copies);
+
+  const live = result.live?.fix;
+  if (live) {
+    section.append(el('p', 'live-line', live.python
+      ? `Confirmed live on ${live.checked} strings: both engines agree, and JavaScript answers as before.`
+      : `Checked live in JavaScript on ${live.checked} strings; Python is still to come.`));
+  }
+  return section;
+}
+
+/** A pattern with the given [start, end) spans marked; unusual characters escaped. */
+function highlighted(pattern, spans) {
+  const dd = el('dd', null);
+  const code = el('code', null);
+  let at = 0;
+  let plain = '';
+  const flush = () => {
+    if (plain) code.append(plain);
+    plain = '';
+  };
+  const shown = (text) => Array.from(text, (c) => (/^[\x20-\x7e]$/.test(c) ? c : escapeChar(c))).join('');
+  for (const [start, end] of spans) {
+    plain += shown(pattern.slice(at, start));
+    flush();
+    code.append(el('mark', null, shown(pattern.slice(start, end))));
+    at = end;
+  }
+  plain += shown(pattern.slice(at));
+  flush();
+  dd.append(code);
+  return dd;
+}
+
+async function copy(text, button, label, code) {
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    copied = true;
+  } catch {
+    // Some browsers refuse the clipboard API: copy from a hidden selection instead.
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.className = 'offscreen';
+    document.body.append(area);
+    area.select();
+    try {
+      copied = document.execCommand('copy');
+    } catch {
+      copied = false;
+    }
+    area.remove();
+  }
+  if (!copied) {
+    // Last resort: select the text on the page, ready for the keyboard.
+    const range = document.createRange();
+    range.selectNodeContents(code);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+  }
+  button.textContent = copied ? 'Copied' : 'Selected: copy with Ctrl+C or Cmd+C';
+  setTimeout(() => {
+    button.textContent = `Copy ${label}`;
+  }, 2500);
 }
 
 function showEngines() {

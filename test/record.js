@@ -14,6 +14,8 @@ import { VERSION, LIVE, python, stopPython } from './support/python.js';
 import { allStrings, encodeBits, SMALL_WORLD_CHARS } from './support/text.js';
 import { smallWorldPatterns, randomPatterns } from './support/patterns.js';
 import { SYNTAX_ROWS, READING_PATTERNS } from './support/reading-patterns.js';
+import { CLASS_CASES, LITERAL_TEXTS } from './support/fix-cases.js';
+import { asciiJson } from '../src/format.js';
 
 if (!LIVE) {
   console.error('No installed Python matches a character table, so there is nothing to record.');
@@ -26,7 +28,7 @@ mkdirSync(folder, { recursive: true });
 
 // One pattern per line keeps the files readable and their diffs small.
 function save(name, entries) {
-  const lines = Object.entries(entries).map(([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)}`);
+  const lines = Object.entries(entries).map(([key, value]) => `  ${asciiJson(key)}: ${asciiJson(value)}`);
   const file = new URL(`${name}-${VERSION}.json`, folder);
   writeFileSync(file, `{\n${lines.join(',\n')}\n}\n`);
   console.log(`wrote ${fileURLToPath(file)} (${lines.length} entries)`);
@@ -55,4 +57,13 @@ for (const pattern of new Set([...READING_PATTERNS, ...SYNTAX_ROWS, ...randomPat
   reading[pattern] = entry;
 }
 save('reading', reading);
+
+// For test/fix.test.js: the characters each written class matches, and the string
+// each Python copy text stands for.
+const classes = {};
+for (const { name, text } of CLASS_CASES) classes[name] = { text, ...(await py.members(text)) };
+save('fix-classes', classes);
+const literals = {};
+for (const text of LITERAL_TEXTS) literals[text] = await py.literal(text);
+save('fix-literals', literals);
 await stopPython();

@@ -1,0 +1,72 @@
+// Test 6: break it on purpose. Each language rule the tool models is switched off
+// in turn, by giving Python JavaScript's version of it, and the answer key (whose
+// answers come from the real engines, never from this tool) must catch the mistake
+// on a named row. A rule no test can catch would be a rule nobody checks.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parse, PatternError } from '../src/parse.js';
+import { python, availablePythonVersions, RULES } from '../src/dialects.js';
+import { Alphabet, Machine, setsOf } from '../src/machine.js';
+import { showString } from '../src/format.js';
+import { DIFFERENT, WONT_LOAD } from './answer-key.js';
+
+const FIELDS = ['dollar', 'digit', 'word', 'space', 'dot', 'wordChars', 'emptyNonBoundaryFails'];
+const describeDialect = (d) => FIELDS.map((f) => (typeof d[f] === 'object' ? d[f].key() : String(d[f]))).join('|');
+
+function matches(pattern, dialect, text) {
+  const { ast } = parse(pattern, dialect);
+  return new Machine(ast, dialect, new Alphabet(setsOf(ast, dialect))).matches(text);
+}
+
+/** Answer-key rows whose real-engine answers the broken dialect gets wrong. */
+function caughtBy(version, broken) {
+  const caught = [];
+  for (const row of DIFFERENT) {
+    if (row.versions && !row.versions.includes(version)) continue;
+    for (const s of row.strings) {
+      if (matches(row.pattern, broken, s.text) !== (s.only === 'python')) {
+        caught.push(`Python ${version}, ${row.name ?? showString(row.pattern)} on ${showString(s.text)}`);
+      }
+    }
+  }
+  return caught;
+}
+
+for (const [rule, { label }] of Object.entries(RULES)) {
+  test(`switching off Python's rule for ${label} is caught by the answer key`, (t) => {
+    let switchable = 0;
+    const caught = [];
+    for (const version of availablePythonVersions()) {
+      const broken = python(version, { asJavaScript: [rule] });
+      // In 3.14 and later, \B on an empty string already behaves as in JavaScript.
+      if (describeDialect(broken) === describeDialect(python(version))) continue;
+      switchable++;
+      caught.push(...caughtBy(version, broken));
+    }
+    assert.ok(switchable > 0, 'the rule differs from JavaScript in at least one version');
+    assert.ok(caught.length > 0, 'no answer-key row notices the rule is gone');
+    t.diagnostic(`caught by ${caught.length} answers, first: ${caught[0]}`);
+  });
+}
+
+test("switching off the version rule for \\z (Python 3.14's new escape) is caught by the answer key", (t) => {
+  const caught = [];
+  for (const version of availablePythonVersions()) {
+    const broken = { ...python(version) };
+    broken.lowerZ = !broken.lowerZ;
+    for (const row of WONT_LOAD) {
+      if (!row.versions?.includes(version)) continue;
+      let loads = true;
+      try {
+        parse(row.pattern, broken);
+      } catch (error) {
+        if (!(error instanceof PatternError)) throw error;
+        loads = false;
+      }
+      if (loads !== row.python) caught.push(`Python ${version}, ${showString(row.pattern)}`);
+    }
+  }
+  assert.equal(caught.length, availablePythonVersions().length, 'every version notices');
+  t.diagnostic(`caught by: ${caught.join('; ')}`);
+});

@@ -15,6 +15,7 @@ import { python, javascript, availablePythonVersions } from './dialects.js';
 import { Alphabet, Machine, setsOf } from './machine.js';
 import { compareMachines, sameReading, sampleStrings, DEFAULT_SEARCH_LIMITS } from './compare.js';
 import { explainDifferences } from './explain.js';
+import { findFix } from './fix.js';
 import { hintsFor } from './hints.js';
 
 export const VERDICTS = ['same', 'different', 'wont-load', 'not-supported', 'undecided'];
@@ -22,9 +23,10 @@ export const VERDICTS = ['same', 'different', 'wont-load', 'not-supported', 'und
 /**
  * @param {string} pattern
  * @param {{python?: string, limits?: object, javaScriptLoads?: (pattern: string) => string | null,
- *   explain?: boolean, verdictOnly?: boolean}} options
+ *   explain?: boolean, fix?: boolean, verdictOnly?: boolean}} options
  *   javaScriptLoads returns null if JavaScript loads the pattern, or the error message.
- *   verdictOnly skips the causes, the other-way string and the samples (for bulk tests).
+ *   verdictOnly skips the causes, the other-way string, the fix and the samples (for bulk tests).
+ *   fix: false skips the portable version (src/fix.js), which checks its own candidates.
  *   It defaults to asking this process's own RegExp, which is the real engine.
  */
 export function analyze(pattern, options = {}) {
@@ -121,6 +123,7 @@ export function analyze(pattern, options = {}) {
     const jm = new Machine(js.ast, jsDialect, alphabet);
     result.causes = causes.map((cause) => ({ ...cause, python: pm.matches(cause.witness), javascript: jm.matches(cause.witness) }));
   }
+  if (options.fix !== false) Object.assign(result, findFix(result, limits, { analyze, compareReadings }));
   return result;
 }
 

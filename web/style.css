@@ -210,3 +210,46 @@ a { color: var(--python); }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* ---- the portable version ---- */
+
+.fix { margin-top: 1.6rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
+.fix h3 { margin: 0 0 0.3rem; font-size: 1.35rem; }
+.fix-intro { margin: 0 0 0.9rem; color: var(--muted); max-width: 38em; }
+
+.before-after, .copies {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.45rem 1rem;
+  margin: 0 0 1rem;
+  align-items: baseline;
+}
+.before-after dt, .copies dt { font-weight: 700; }
+.before-after dd, .copies dd { margin: 0; }
+.before-after code { font-size: 1.1rem; overflow-wrap: anywhere; }
+
+/* The parts the fix changes, in both lines. */
+mark {
+  color: inherit;
+  background: #dce7f4;
+  border-bottom: 2px solid var(--python);
+  padding: 0 1px;
+}
+
+.change { margin: 0.6rem 0; }
+
+.copies dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.75rem; }
+.copies code { font-size: 0.92rem; overflow-wrap: anywhere; min-width: 0; }
+button.copy {
+  font: 0.9rem var(--serif);
+  color: var(--ink);
+  background: var(--cell);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0.15rem 0.6rem;
+  cursor: pointer;
+}
+button.copy:hover { border-color: var(--ink); }
+
+a.docs { font-size: 0.92rem; white-space: nowrap; }
+.offscreen { position: fixed; left: -9999px; top: 0; opacity: 0; }

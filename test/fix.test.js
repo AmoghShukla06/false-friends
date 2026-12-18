@@ -1,0 +1,182 @@
+// Test 10: the fix. A portable version is offered only after both proofs finish,
+// the bad fix ^0(?![\s\S]) is rejected, a portable pattern is left alone, every
+// written character class means the same in both real engines, and every copy
+// format gives back the exact pattern.
+
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { analyze, compareReadings } from '../src/analyze.js';
+import { checkFix, rewrite, FIXABLE } from '../src/fix.js';
+import { DEFAULT_SEARCH_LIMITS } from '../src/compare.js';
+import { CharSet, SCALARS } from '../src/charset.js';
+import { availablePythonVersions } from '../src/dialects.js';
+import { copyFormats, showString } from '../src/format.js';
+import { VERSION, NOTICE, python, recorded, stopPython } from './support/python.js';
+import { CLASS_CASES, LITERAL_PATTERNS, LITERAL_TEXTS } from './support/fix-cases.js';
+import { DIFFERENT, SAME } from './answer-key.js';
+
+after(stopPython);
+
+const raw = String.raw;
+const tools = { analyze, compareReadings };
+const fixOf = (pattern, version = VERSION) => analyze(pattern, { python: version });
+const isAscii = (text) => /^[\x20-\x7e]*$/.test(text);
+
+test(NOTICE, () => {});
+
+test('both proofs are required: ^0(?![\\s\\S]) is portable, but it is no fix for ^\\d$', () => {
+  const bad = checkFix(raw`^\d$`, raw`^0(?![\s\S])`, VERSION, DEFAULT_SEARCH_LIMITS, tools);
+  assert.equal(bad.agree.verdict, 'same', 'proof 1 alone would accept it');
+  assert.equal(bad.javascriptUnchanged.verdict, 'different');
+  assert.equal(bad.javascriptUnchanged.acceptedBy, 'original');
+  assert.match(bad.javascriptUnchanged.witness, /^[1-9]$/);
+  assert.equal(bad.ok, false);
+  assert.match(bad.reason, /change what JavaScript accepts/);
+
+  const half = checkFix(raw`^\d$`, raw`^\d(?![\s\S])`, VERSION, DEFAULT_SEARCH_LIMITS, tools);
+  assert.equal(half.javascriptUnchanged.verdict, 'same', 'proof 2 alone would accept it');
+  assert.equal(half.agree.verdict, 'different');
+  assert.equal(half.ok, false);
+  assert.match(half.reason, /still disagree/);
+
+  assert.equal(checkFix(raw`^\d$`, raw`^[0-9](?![\s\S])`, VERSION, DEFAULT_SEARCH_LIMITS, tools).ok, true);
+});
+
+test('a portable pattern is left alone: no SAME pattern is offered a fix', () => {
+  for (const pattern of [...SAME, raw`^[0-9]+(?![\s\S])`]) {
+    const result = fixOf(pattern);
+    assert.equal(result.verdict, 'same', showString(pattern));
+    assert.equal(result.fix, undefined);
+    assert.equal(result.noFix, undefined);
+  }
+});
+
+test('only the parts that cause the difference change, each with its place in both texts', () => {
+  const result = fixOf(raw`^\d+$`);
+  assert.equal(result.fix.pattern, raw`^[0-9]+(?![\s\S])`);
+  assert.deepEqual(result.fix.changes.map((c) => [c.before, c.after, c.rules]), [
+    [raw`\d`, '[0-9]', ['digit']],
+    ['$', raw`(?![\s\S])`, ['dollar']],
+  ]);
+  for (const change of result.fix.changes) {
+    assert.equal(result.pattern.slice(change.start, change.end), change.before);
+    assert.equal(result.fix.pattern.slice(change.newStart, change.newEnd), change.after);
+  }
+  // In \d|. every digit is already matched by the dot, so only the dot is a cause.
+  const dot = fixOf(raw`\d|.`);
+  assert.deepEqual(dot.causes.map((c) => c.rules), [['dot']]);
+  assert.equal(dot.fix.pattern, raw`\d|[^\n\r` + '\\u2028\\u2029]');
+});
+
+test('[$] is an ordinary dollar sign and stays as typed', () => {
+  assert.equal(fixOf(raw`^[$]\d$`).fix.pattern, raw`^[$][0-9](?![\s\S])`);
+});
+
+test('a bracket class is rewritten as exactly the set JavaScript gives it', () => {
+  assert.equal(fixOf(raw`^[a\D]$`).fix.pattern, raw`^[^0-9](?![\s\S])`);
+  assert.equal(fixOf(raw`^[\d.]+$`).fix.pattern, raw`^[.0-9]+(?![\s\S])`);
+  assert.equal(fixOf(raw`^[^\w-]$`).fix.pattern, raw`^[^\-0-9A-Z_a-z](?![\s\S])`);
+});
+
+test('what changes for Python is named: the strings it stops and starts matching', () => {
+  const digits = fixOf(raw`^\d+$`).fix;
+  assert.equal(digits.pythonStops, String.fromCodePoint(0x660));
+  assert.equal(digits.pythonStarts, null);
+  const spaces = fixOf(raw`^\s$`).fix;
+  assert.equal(spaces.pythonStops, String.fromCodePoint(0x1c));
+  assert.equal(spaces.pythonStarts, String.fromCodePoint(0xfeff));
+});
+
+test('\\b and \\B get no fix, and the reason says why', () => {
+  for (const pattern of [raw`\bcaf` + String.fromCodePoint(0xe9) + raw`\b`, raw`^a\B`]) {
+    const result = fixOf(pattern);
+    assert.equal(result.verdict, 'different', showString(pattern));
+    assert.equal(result.fix, undefined);
+    assert.match(result.noFix, /\\b and \\B have no simple replacement/);
+  }
+  const empty = fixOf(raw`\B`, '3.13');
+  assert.equal(empty.fix, undefined);
+  assert.match(empty.noFix, /\\B on an empty string/);
+});
+
+for (const version of availablePythonVersions()) {
+  test(`Python ${version}: every answer-key DIFFERENT row gets a proved portable version, or the reason \\b or \\B has none`, (t) => {
+    let fixed = 0;
+    for (const row of DIFFERENT) {
+      if (row.versions && !row.versions.includes(version)) continue;
+      const result = fixOf(row.pattern, version);
+      const name = row.name ?? showString(row.pattern);
+      const boundary = result.causes.some((c) => c.rules.includes('boundary') || c.rules.includes('emptyNonBoundary'));
+      if (boundary) {
+        assert.equal(result.fix, undefined, name);
+        assert.match(result.noFix, /\\B/, name);
+        continue;
+      }
+      const { fix } = result;
+      assert.ok(fix, `${name}: ${result.noFix}`);
+      assert.equal(fix.proofs.agree.verdict, 'same', name);
+      assert.equal(fix.proofs.javascriptUnchanged.verdict, 'same', name);
+      // The portable version is itself left alone, and nothing inserted is rewritten again.
+      const again = fixOf(fix.pattern, version);
+      assert.equal(again.verdict, 'same', name);
+      assert.equal(again.fix, undefined, name);
+      assert.equal(rewrite(fix.pattern, FIXABLE.filter((rule) => fix.changes.some((c) => c.rules.includes(rule)))).changes.length, 0, name);
+      if (isAscii(row.pattern)) assert.ok(isAscii(fix.pattern), `${name}: ${showString(fix.pattern)} is not plain ASCII`);
+      fixed++;
+    }
+    t.diagnostic(`${fixed} portable versions proved`);
+    assert.ok(fixed >= 10);
+  });
+}
+
+// The characters a pattern matches whole, in this Node, as bounds over scalars.
+function javaScriptMembers(text) {
+  const regex = new RegExp(`^(?:${text})$`, 'u');
+  const bounds = [];
+  let inside = false;
+  for (let code = 0; code <= 0x10ffff; code++) {
+    const matched = code >= 0xd800 && code <= 0xdfff ? inside : regex.test(String.fromCodePoint(code));
+    if (matched !== inside) {
+      bounds.push(code);
+      inside = matched;
+    }
+  }
+  if (inside) bounds.push(0x110000);
+  return CharSet.fromBounds(bounds).intersect(SCALARS);
+}
+
+test('every class the fix writes means exactly its set on all 1,112,064 characters, in both real engines', async (t) => {
+  const py = await python();
+  const saved = py ? null : recorded('fix-classes');
+  assert.ok(py || saved, 'no live Python and no recorded answers');
+  for (const { name, set, text } of CLASS_CASES) {
+    const want = set.intersect(SCALARS);
+    assert.ok(javaScriptMembers(text).equals(want), `JavaScript reads ${showString(text)} (${name}) differently`);
+    const reply = py ? await py.members(text) : saved[name];
+    if (!py) assert.equal(reply.text, text, `recorded answers for ${name} are out of date: run node test/record.js`);
+    assert.ok(reply.loads, `Python rejects ${showString(text)}: ${reply.error}`);
+    assert.ok(CharSet.fromBounds(reply.bounds).intersect(SCALARS).equals(want), `Python reads ${showString(text)} (${name}) differently`);
+  }
+  t.diagnostic(py ? `Python: live, ${py.version}` : 'Python: recorded answers');
+});
+
+test('the three copy formats give back the exact pattern: JSON, JavaScript and Python', async () => {
+  const py = await python();
+  const saved = py ? null : recorded('fix-literals');
+  for (let k = 0; k < LITERAL_PATTERNS.length; k++) {
+    const pattern = LITERAL_PATTERNS[k];
+    const formats = copyFormats(pattern);
+    assert.equal(formats.python, LITERAL_TEXTS[k]);
+    for (const text of Object.values(formats)) assert.ok(isAscii(text), `${showString(text)} is not plain ASCII`);
+    assert.equal(JSON.parse(formats.json), pattern);
+    const made = [];
+    new Function('RegExp', `return ${formats.javascript}`)(function (source, flags) {
+      made.push([source, flags]);
+    });
+    assert.deepEqual(made, [[pattern, 'u']]);
+    const reply = py ? await py.literal(formats.python) : saved[formats.python];
+    assert.ok(reply, `no recorded answer for ${formats.python}: run node test/record.js`);
+    assert.equal(reply.value, pattern, `Python reads ${formats.python} as ${showString(String(reply.value))}`);
+  }
+  assert.equal(copyFormats(raw`^\d+$`).python, raw`r"^\d+$"`);
+});
