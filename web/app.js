@@ -266,6 +266,13 @@ function render(result, names = null) {
   }
 
   for (const note of [...(result.notes ?? []), ...(result.live?.notes ?? [])]) entry.append(el('p', 'note', note));
+  if (result.methods?.length && ['same', 'different'].includes(result.verdict)) {
+    const message = result.methods.length === 2
+      ? (result.verdict === 'same' ? 'Proved two ways. Both search directions agree.' :
+        'Forward and backward searches agree on the shortest length.')
+      : (result.methods[0] === 'backward' ? 'Checked from right to left.' : 'Checked from left to right.');
+    entry.append(el('p', 'proof', message));
+  }
   entry.append(liveLine(result));
   answer.replaceChildren(entry);
 }

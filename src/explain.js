@@ -6,9 +6,10 @@
 // and compare again over every string: if a difference remains, it has another
 // cause, found the same way. On a SemVer pattern this finds $ first, then \d.
 
+import { matcher } from './backward.js';
 import { parse } from './parse.js';
 import { python, javascript, RULES } from './dialects.js';
-import { Alphabet, Machine, setsOf } from './machine.js';
+import { Alphabet, setsOf } from './machine.js';
 
 /**
  * @param {Function} compareReadings from analyze.js, passed in to avoid an import cycle
@@ -58,5 +59,5 @@ function pythonMatches(pattern, version, switched, text) {
 }
 
 function runOn(ast, dialect, text) {
-  return new Machine(ast, dialect, new Alphabet(setsOf(ast, dialect))).matches(text);
+  return matcher(ast, dialect, new Alphabet(setsOf(ast, dialect))).matches(text);
 }

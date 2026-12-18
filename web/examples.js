@@ -12,5 +12,6 @@ export const EXAMPLES = [
   // The pattern CSAF 2.0 uses for document tracking IDs.
   { label: 'CSAF document ID: splits both ways', pattern: raw`^[\S](.*[\S])?$` },
   { label: 'A word boundary after a letter', pattern: raw`\bcaf` + String.fromCodePoint(0xe9) + raw`\b` },
+  { label: 'Password lookaheads', pattern: raw`^(?=.*[A-Z])(?=.*\d).{8,}$` },
   { label: 'Proved the same', pattern: raw`^[0-9]+(?![\s\S])` },
 ];

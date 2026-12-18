@@ -10,7 +10,7 @@ import { checkLive } from '../src/live.js';
 import { showString } from '../src/format.js';
 import { EngineTimeout } from '../src/engine-timeout.js';
 import { BrowserJavaScriptEngine, PyodideEngine } from '../web/engines.js';
-import { DIFFERENT, SAME, WONT_LOAD, NOT_SUPPORTED, LATER } from './answer-key.js';
+import { DIFFERENT, SAME, WONT_LOAD, NOT_SUPPORTED } from './answer-key.js';
 
 const VERSION = '3.14';
 const results = [];
@@ -106,13 +106,6 @@ for (const row of NOT_SUPPORTED) {
   await check(`NOT SUPPORTED ${showString(row.pattern)}`, async () => {
     const result = await run(row.pattern);
     assert(result.verdict === 'not-supported' && result.feature === row.feature, `${result.verdict} ${result.feature}`);
-  });
-}
-
-for (const row of LATER) {
-  await check(`later stage, ${row.now} for now: ${showString(row.pattern)}`, async () => {
-    const result = await run(row.pattern);
-    assert(result.verdict === row.now, `verdict ${result.verdict}`);
   });
 }
 

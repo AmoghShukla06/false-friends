@@ -32,7 +32,7 @@ run live       500 strings built from the pattern: both engines agree
 engines        Python 3.14.11, JavaScript (Node 24.15.0)
 ```
 
-> Status: **stage 3 of 9** (the core, the web page, and portable versions), plus all four Python versions from stage 6. Everything below describes what works now. Later stages add lookaheads, flags and JavaScript without the `u` flag.
+> Stage 4 includes nested lookaheads, portable rewrites and two search directions. Python 3.12 through 3.15 are supported.
 
 ## Run it
 
@@ -82,7 +82,7 @@ If a calculated answer ever disagrees with a real engine, the tool prints **ERRO
 ## How it works
 
 1. **Read the pattern twice.** One parser reads it with Python's rules and again with JavaScript's. The rules that differ sit side by side in [`src/dialects.js`](src/dialects.js), each with a link to its documentation. Python's `\d`, `\w` and `\s` are not typed in by hand: [`tools/make-tables.py`](tools/make-tables.py) asks Python's own `re` about every Unicode character, once per version. The 3.14 table was made by running that same script inside Pyodide's Python 3.14.2 ([`tools/make-tables.html`](tools/make-tables.html)), the Python the page will run.
-2. **Shortcut.** If both readings are identical piece by piece, the answer is SAME.
+2. **Structural comparison.** Identical readings establish equality directly. The two search directions also check the result within their budgets.
 3. **Build two machines.** Each reading becomes a machine that follows every possible match at once, without backtracking ([`src/machine.js`](src/machine.js)). Characters that behave the same everywhere in both machines are grouped, so a million characters become a handful of groups.
 4. **Walk them side by side** ([`src/compare.js`](src/compare.js)), shortest strings first. Each pair of machine states stands for every string that leads to it. When no new pairs appear, every string has been covered: that is the proof of SAME. The first pair where one machine accepts and the other doesn't gives the shortest string that splits them.
 5. **Explain** ([`src/explain.js`](src/explain.js)). Switch one Python rule at a time to JavaScript's and test the witness string only. The rule that flips the answer is the cause. Keep it switched and compare again to find the next cause. On SemVer this finds `$` first (`"0.0.0\n"`), then `\d` (`"0.0.1\u0660"`).
@@ -92,18 +92,31 @@ If a calculated answer ever disagrees with a real engine, the tool prints **ERRO
 
 Python's `$` needed the most care. It matches at the end **or just before a final newline**, so the machine notes, for each active position, whether the rest of the string may still be anything, may only be one final `"\n"`, or must be nothing. Along one path the stricter note wins; where two paths meet, the looser one does. That is why `(?:a$|a)b` is correctly SAME.
 
+## Lookaheads and the second search
+
+Try `^(?=.*[A-Z])(?=.*\d).{8,}$` in the password example. A positive lookahead requires its body to match at the current cursor. A negative lookahead requires it to fail there. Neither moves the cursor.
+
+[The reverse matcher](src/backward.js) builds its own graph from the parsed expression. At each position it records which parts can finish on the known suffix. It evaluates nested lookaheads from the inside out before following their parent edges. Each successful position enters the worklist once per cursor, even in a nullable loop. The next prepended character settles word boundaries and the beginning of the input.
+
+Both walks use the same parser, alphabet and breadth-first comparison. They build separate graphs and calculate transitions independently. When both finish, the tool checks their verdicts and shortest lengths and replays each witness in both directions. A disagreement suppresses the verdict. General lookaheads use the reverse matcher alone. The output lists the completed directions.
+
+For `(?:a|b)*a(?:a|b){20}$` the forward search runs out of states. The reverse search finds a shortest difference of 22 characters, including the final newline.
+
 ## Tests
 
 `npm test` runs everything with `node --test`, in well under a minute, with no skipped tests.
 
 | Test | File | What it proves |
 |---|---|---|
-| 1. Answer key | [`test/answer-key.test.js`](test/answer-key.test.js) | 53 patterns with answers found in the real engines, never by this tool: verdict, string length and direction, for each Python version, confirmed live |
+| 1. Answer key | [Test](test/answer-key.test.js) | Verdict, witness length and direction for each Python profile, with live checks for the installed version |
 | 2. Every character | [`test/every-character.test.js`](test/every-character.test.js) | `\d \w \s`, the dot and the `\b` word set match each real engine on all 1,112,064 characters, and each version's table matches answers recorded from that version |
 | 3. Small world | [`test/small-world.test.js`](test/small-world.test.js) | 2,652 generated patterns on all 585 strings of length 0 to 3 over 8 tricky characters give each engine's real answer; no SAME where the engines split |
+| 4. Long strings | [Test](test/backward.test.js) | Deterministic mutations up to 40 characters checked in Node and the installed Python when available |
 | 5. Hostile input | [`test/hostile-input.test.js`](test/hostile-input.test.js) | Empty, malformed, huge and ambiguous input: a clear message and a documented exit code, never a crash |
 | 6. Break it on purpose | [`test/break-it.test.js`](test/break-it.test.js) | Each of the 7 language rules, and the 3.14 `\z` rule, is switched off in turn; the answer key catches every one on a named row |
 | 7. Reading | [`test/reading.test.js`](test/reading.test.js) | 3,366 patterns load (or fail) exactly as in Python and V8; shape (shortest and longest match, number of groups) equals Python's own parser `re._parser`; behaviour equals both engines on the small-world strings |
+| 8. Two directions | [Test](test/backward.test.js) | Agreement on shared cases, reverse-only fallback and nested lookaheads |
+| 9. Shortest | [Test](test/small-world.test.js) | No shorter counterexample in the 585-string oracle |
 | 10. Fix | [`test/fix.test.js`](test/fix.test.js) | Both proofs are required (the bad fix `^0(?![\s\S])` is rejected); a portable pattern is left alone; every answer-key DIFFERENT row gets a proved portable version, or the reason `\b` or `\B` has none; every class the fix writes means exactly its set on all 1,112,064 characters in both real engines; all three copy formats give back the exact pattern, read by real Python and Node |
 | 11. Plain source | [`test/plain-source.test.js`](test/plain-source.test.js) | No file contains a non-ASCII or invisible character |
 | Versions | [`test/versions.test.js`](test/versions.test.js) | The answers recorded from Python 3.12 to 3.15 differ only where the two version rules say they should |
@@ -128,12 +141,11 @@ The recordings also show what changed between versions, which is exactly what th
 
 **Not covered yet,** each answered NOT SUPPORTED or UNDECIDED rather than guessed:
 
-- Lookaheads such as `(?=a)` (stage 4). `(?![\s\S])`, meaning "end of string", is supported.
 - Flags: ignore-case, multi-line, dot-matches-all, `re.ASCII`, `re.match` and `re.fullmatch` (stage 5). Inline flags such as `(?i)`.
 - JavaScript without the `u` flag (stage 7). Python versions other than 3.12 to 3.15. A Python version is checked live only where it is installed (and 3.14 on the page); elsewhere through answers recorded from it.
 - Possessive repeats `a++` and atomic groups `(?>...)` in Python, `\N{...}` names, `\p{...}` properties, conditional groups.
 - **Never supported:** backreferences and lookbehind. They need a different kind of machine, and they are rare in the patterns people share between the two languages.
-- **Limits:** patterns over 4,096 characters, repeats over 1,000, nesting over 64, more than 25,000 machine states or 2 seconds. `(?:a|b)*a(?:a|b){20}$` needs over 2 million states this way and is UNDECIDED until the second method in stage 4.
+- **Limits** include 4,096 pattern characters, 1,000 repeats and 64 levels of nesting. Each search has a 25,000-state budget and a two-second time check. The reverse graph caps expansion at 12,000 vertices and limits cumulative work. After a reverse proof the forward cross-check stops at 2,048 states. If neither walk finishes and the readings differ, the result is UNDECIDED.
 - Strings containing lone surrogates.
 - **No portable version** where the cause is `\b` or `\B`: there is no simple replacement that means the same in both languages, so the tool says so instead of offering one.
 
@@ -148,4 +160,4 @@ The recordings also show what changed between versions, which is exactly what th
 
 ## How AI tools were used
 
-I planned False Friends before the competition and built it during the window with **Claude Code** (Anthropic's Claude Opus 5.5) as a pair programmer: it wrote most of the code and tests to my plan, and ran the checks against the real engines. Every expected answer in the tests comes from real Python and real JavaScript, never from the tool or from the AI. I can explain every part of the code; the design notes in each file's opening comment say why it is built the way it is.
+I used Claude Code for the initial implementation and tests. OpenAI Codex implemented the reverse matcher, lookahead support, integration and additional tests. Planning and exploratory checks preceded kickoff. The submitted implementation was developed during the competition.

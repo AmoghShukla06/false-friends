@@ -773,6 +773,7 @@ class Parser {
         if (node.name !== undefined) addAll([{ name: node.name, start: node.start }], names);
         return names;
       case 'repeat':
+      case 'look':
       case 'unsupported':
         return node.item ? this.checkJavaScriptNames(node.item) : names;
       default:
@@ -862,7 +863,7 @@ class Parser {
     if (negate && item.type === 'set' && everyScalar(item.set)) {
       return { type: 'assert', kind: 'end', fromLookahead: true, start: this.offset(start), end: this.offset() };
     }
-    return this.defer('lookahead', true, item);
+    return { type: 'look', assertion: true, negate, item, start: this.offset(start), end: this.offset() };
   }
 }
 

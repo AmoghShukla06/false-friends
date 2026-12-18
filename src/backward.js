@@ -1,0 +1,157 @@
+// Right-to-left search. Each vertex asks whether the rest of a pattern can
+// match HERE. A lookahead has its own graph and shares the same input cursor.
+// Its answer is final before its parent runs, even for negative lookaheads.
+import { Machine } from './machine.js';
+import { LimitReached } from './parse.js';
+
+export function hasLook(node) {
+  return node.type === 'look' || !!node.items?.some(hasLook) || !!(node.item && hasLook(node.item));
+}
+
+export function matcher(ast, dialect, alphabet) {
+  const Type = hasLook(ast) ? Backward : Machine;
+  return new Type(ast, dialect, alphabet);
+}
+
+export class Backward {
+  constructor(ast, dialect, alphabet) {
+    this.alphabet = alphabet;
+    this.reverse = true;
+    this.word = alphabet.maskOf(dialect.wordChars);
+    this.graphs = [];
+    this.size = 0;
+    this.main = this.graph(ast);
+    this.work = 0;
+  }
+
+  // Edges point back to possible predecessors. Each graph has a separate
+  // accepting vertex, so a lookahead cannot consume part of its parent.
+  graph(ast) {
+    const graph = {};
+    const vertex = () => {
+      if (++this.size > 12000) throw new LimitReached('reverse graph too large');
+      const v = { id: this.size, incoming: [], graph };
+      return v;
+    };
+    const edge = (from, to, test) => to.incoming.push({ from, test });
+    const build = (node, from, to) => {
+      switch (node.type) {
+        case 'empty': return edge(from, to);
+        case 'group': return build(node.item, from, to);
+        case 'assert':
+        case 'set': return edge(from, to, node);
+        case 'look': return edge(from, to, { ...node, graph: this.graph(node.item) });
+        case 'alt':
+          for (const item of node.items) build(item, from, to);
+          return;
+        case 'seq':
+          for (const item of node.items) {
+            const next = vertex();
+            build(item, from, next);
+            from = next;
+          }
+          return edge(from, to);
+        case 'repeat': {
+          for (let i = 0; i < node.min; i++) {
+            const next = vertex();
+            build(node.item, from, next);
+            from = next;
+          }
+          edge(from, to);
+          if (node.max === Infinity) {
+            // Isolate the loop from sibling alternatives sharing 'from'.
+            const loop = vertex();
+            edge(from, loop);
+            build(node.item, loop, loop);
+            edge(loop, to);
+          } else {
+            for (let i = node.min; i < node.max; i++) {
+              const next = vertex();
+              build(node.item, from, next);
+              edge(next, to);
+              from = next;
+            }
+          }
+          return;
+        }
+        default: throw new Error('Unknown reverse node ' + node.type);
+      }
+    };
+    const start = vertex();
+    const end = vertex();
+    build(ast, start, end);
+    Object.assign(graph, { start, end });
+    this.graphs.push(graph);
+    return graph;
+  }
+
+  initial() {
+    return { seeds: [], empty: true, finalLF: false, word: false, later: false };
+  }
+
+  key(s) {
+    return [Number(s.empty), Number(s.finalLF), Number(s.word), Number(s.later), ...s.seeds.map(v => v.id)].join(',');
+  }
+
+  // 'left' is the character about to be prepended, or -1 at the true
+  // beginning. Nothing to the left of that character can affect this cursor.
+  resolve(s, left) {
+    if ((this.work += this.size) > 30000000) throw new LimitReached('reverse search work limit');
+    const first = left === -1;
+    const boundary = Boolean(this.word[left]) !== s.word;
+    const yes = new Set(s.seeds);
+    const seeds = [];
+    const passes = (test) => {
+      if (!test) return true;
+      if (test.type === 'look') return yes.has(test.graph.start) !== test.negate;
+      switch (test.kind) {
+        case 'start': return first;
+        case 'end': return s.empty;
+        case 'endOrFinalNewline': return s.empty || s.finalLF;
+        case 'boundary': return boundary;
+        case 'nonBoundary': return !boundary && !(first && s.empty && test.emptyFails);
+        default: throw new Error('Unknown reverse assertion ' + test.kind);
+      }
+    };
+    // Least fixed point. Only successful positions enter the queue, once
+    // each, so nullable loops terminate without assuming a match.
+    for (const graph of this.graphs) {
+      const stack = [graph.end, ...(s.byGraph?.get(graph) ?? [])];
+      yes.add(graph.end);
+      while (stack.length) {
+        for (const { from, test } of stack.pop().incoming) {
+          if (test?.type === 'set') {
+            if (!first && test.set.has(this.alphabet.examples[left])) seeds.push(from);
+          } else if (!yes.has(from) && passes(test)) {
+            yes.add(from);
+            stack.push(from);
+          }
+        }
+      }
+    }
+    return { seeds, later: s.later || yes.has(this.main.start) };
+  }
+
+  step(s, group) {
+    const result = this.resolve(s, group);
+    const seeds = [...new Set(result.seeds)].sort((a,b) => a.id - b.id);
+    const byGraph = new Map();
+    for (const v of seeds) {
+      if (!byGraph.has(v.graph)) byGraph.set(v.graph, []);
+      byGraph.get(v.graph).push(v);
+    }
+    return { seeds, byGraph, later: result.later, empty: false,
+      finalLF: s.empty && group === this.alphabet.newline, word: Boolean(this.word[group]) };
+  }
+
+  acceptsAtEnd(s) {
+    return this.resolve(s, -1).later;
+  }
+
+  matches(text) {
+    this.work = 0;
+    let s = this.initial();
+    for (const c of Array.from(text).reverse()) s = this.step(s, this.alphabet.groupOf(c.codePointAt(0)));
+    return this.acceptsAtEnd(s);
+  }
+}

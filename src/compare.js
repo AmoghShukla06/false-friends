@@ -90,6 +90,8 @@ function normalize(node) {
     }
     case 'alt':
       return { type: 'alt', items: node.items.map(normalize) };
+    case 'look':
+      return { type: 'look', negate: node.negate, item: normalize(node.item) };
     case 'repeat':
       return { type: 'repeat', item: normalize(node.item), min: node.min, max: node.max };
     default:
@@ -107,6 +109,8 @@ function equalNodes(a, b) {
     case 'seq':
     case 'alt':
       return a.items.length === b.items.length && a.items.every((item, k) => equalNodes(item, b.items[k]));
+    case 'look':
+      return a.negate === b.negate && equalNodes(a.item, b.item);
     case 'repeat':
       return a.min === b.min && a.max === b.max && equalNodes(a.item, b.item);
     case 'assert':
@@ -135,7 +139,7 @@ export function sampleStrings(a, b, count = 500, seed = 1) {
   const seen = new Set([key(a, b, queue[0].sa, queue[0].sb)]);
   for (let head = 0; head < queue.length && out.length < count / 2; head++) {
     const { sa, sb, path } = queue[head];
-    out.push(String.fromCodePoint(...path.map((g) => alphabet.examples[g])));
+    out.push(String.fromCodePoint(...(a.reverse ? path.slice().reverse() : path).map((g) => alphabet.examples[g])));
     if (queue.length >= count) continue;
     for (let group = 0; group < groupCount; group++) {
       const na = a.step(sa, group);

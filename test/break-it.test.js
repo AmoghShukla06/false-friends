@@ -7,7 +7,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, PatternError } from '../src/parse.js';
 import { python, availablePythonVersions, RULES } from '../src/dialects.js';
-import { Alphabet, Machine, setsOf } from '../src/machine.js';
+import { matcher } from '../src/backward.js';
+import { Alphabet, setsOf } from '../src/machine.js';
 import { showString } from '../src/format.js';
 import { DIFFERENT, WONT_LOAD } from './answer-key.js';
 
@@ -16,7 +17,7 @@ const describeDialect = (d) => FIELDS.map((f) => (typeof d[f] === 'object' ? d[f
 
 function matches(pattern, dialect, text) {
   const { ast } = parse(pattern, dialect);
-  return new Machine(ast, dialect, new Alphabet(setsOf(ast, dialect))).matches(text);
+  return matcher(ast, dialect, new Alphabet(setsOf(ast, dialect))).matches(text);
 }
 
 /** Answer-key rows whose real-engine answers the broken dialect gets wrong. */

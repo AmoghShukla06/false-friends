@@ -230,6 +230,11 @@ function render(result, names) {
       break;
   }
 
+  if (result.methods?.length && ['same', 'different'].includes(result.verdict)) {
+    row('search', result.methods.length === 2
+      ? 'Forward and backward searches agree' + (result.verdict === 'different' ? ' on the shortest length' : '')
+      : result.methods[0] + ' search');
+  }
   if (result.live) {
     const live = result.live;
     if (result.verdict === 'different' && live.javascriptResults) {

@@ -11,7 +11,7 @@ import { checkLive } from '../src/live.js';
 import { showString } from '../src/format.js';
 import { availablePythonVersions } from '../src/dialects.js';
 import { VERSION, NOTICE, python, stopPython } from './support/python.js';
-import { DIFFERENT, SAME, BOTH_MATCH, WONT_LOAD, NOT_SUPPORTED, LATER } from './answer-key.js';
+import { DIFFERENT, SAME, BOTH_MATCH, WONT_LOAD, NOT_SUPPORTED } from './answer-key.js';
 
 const javascript = new JavaScriptEngine();
 after(async () => {
@@ -113,22 +113,6 @@ for (const version of availablePythonVersions()) {
       const result = await run(row.pattern, version);
       assert.equal(result.verdict, 'not-supported');
       assert.equal(result.feature, row.feature);
-    });
-  }
-
-  for (const row of LATER) {
-    test(`Python ${version}, later stage, ${row.now.toUpperCase()} for now: ${showString(row.pattern)}`, async () => {
-      const result = await run(row.pattern, version);
-      assert.equal(result.verdict, row.now);
-      // The key's strings are still checked, ready for the stage that answers them.
-      const { python: py } = await engines(version);
-      const strings = row.strings.map((s) => s.text);
-      const jsReply = await javascript.check(row.pattern, strings);
-      const pyReply = py ? await py.check(row.pattern, strings) : null;
-      row.strings.forEach((s, k) => {
-        assert.equal(jsReply.results[k], s.only === 'javascript');
-        if (pyReply) assert.equal(pyReply.results[k], s.only === 'python');
-      });
     });
   }
 }

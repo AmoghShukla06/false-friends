@@ -65,6 +65,14 @@ test('the tool never says SAME when the real engines split on a small-world stri
   let same = 0;
   for (const pattern of smallWorldPatterns()) {
     const result = analyze(pattern, { python: VERSION, verdictOnly: true });
+    assert.deepEqual(result.methods, ['forward', 'backward'], pattern);
+    const py = await pythonResults(pattern);
+    const js = new RegExp(pattern, 'u');
+    const first = STRINGS.find((text, k) => js.test(text) !== py[k]);
+    if (first !== undefined) {
+      assert.equal(result.verdict, 'different', pattern);
+      assert.ok(Array.from(result.witness).length <= Array.from(first).length, pattern);
+    }
     if (result.verdict !== 'same') continue;
     same++;
     const pyReal = await pythonResults(pattern);

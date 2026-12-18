@@ -113,6 +113,7 @@ export class Machine {
     this.alphabet = alphabet;
     this.dialect = dialect;
     this.nodes = [];
+    this.expanded = 0;
     this.hasBoundary = false;
     this.wordMask = alphabet.maskOf(dialect.wordChars);
     this.newline = alphabet.newline;
@@ -130,6 +131,8 @@ export class Machine {
   // Build back to front: compile(node, next) returns the entry point of `node`,
   // which continues to `next` when it has matched.
   compile(node, next) {
+    // Even an empty body can cause billions of visits in nested counted repeats.
+    if (++this.expanded > MAX_NODES * 4) throw new LimitReached('too many repeated parts');
     switch (node.type) {
       case 'empty':
         return next;

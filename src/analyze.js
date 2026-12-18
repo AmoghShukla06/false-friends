@@ -6,10 +6,10 @@
 //   not-supported  both load it, but it uses a feature this tool can't reason about
 //   undecided      the pattern is too large to finish within the limits
 //
-// This module never runs a real regex engine and never throws on user input.
-// Real engines are checked separately (engines.js), so this core also runs in a
-// browser and in tests without Python installed.
+// JavaScript compilation checks syntax. Native matching runs separately in
+// isolated workers, so a slow backtracking pattern cannot block the core.
 
+import { Backward, hasLook, matcher } from './backward.js';
 import { parse, PatternError, Unsupported, LimitReached } from './parse.js';
 import { python, javascript, availablePythonVersions } from './dialects.js';
 import { Alphabet, Machine, setsOf } from './machine.js';
@@ -30,6 +30,15 @@ export const VERDICTS = ['same', 'different', 'wont-load', 'not-supported', 'und
  *   It defaults to asking this process's own RegExp, which is the real engine.
  */
 export function analyze(pattern, options = {}) {
+  try {
+    return calculate(pattern, options);
+  } catch (error) {
+    if (error instanceof LimitReached) return { pattern, python: options.python ?? availablePythonVersions()[0], verdict: 'undecided', reason: error.message, checkedLength: -1 };
+    throw error;
+  }
+}
+
+function calculate(pattern, options) {
   const version = options.python ?? availablePythonVersions()[0];
   const limits = { ...DEFAULT_SEARCH_LIMITS, ...options.limits };
   const base = { pattern, python: version, notes: hintsFor(pattern) };
@@ -83,16 +92,14 @@ export function analyze(pattern, options = {}) {
   }
 
   const samples = () => (options.verdictOnly ? [] : samplesFor(py.ast, pyDialect, js.ast, jsDialect));
-  if (sameReading(py.ast, js.ast)) {
-    return { ...base, verdict: 'same', proof: 'identical-reading', samples: samples() };
-  }
-
   const outcome = compareReadings(py.ast, pyDialect, js.ast, jsDialect, limits);
+  if (outcome.verdict === 'error') return { ...base, ...outcome };
   if (outcome.verdict === 'same') {
     return {
       ...base,
       verdict: 'same',
-      proof: 'every-string',
+      proof: outcome.proof,
+      methods: outcome.methods,
       states: outcome.states,
       samples: samples(),
     };
@@ -105,6 +112,7 @@ export function analyze(pattern, options = {}) {
     verdict: 'different',
     witness: outcome.witness,
     matchedBy: outcome.matchedBy,
+    methods: outcome.methods,
     states: outcome.states,
   };
   if (options.verdictOnly) return result;
@@ -112,6 +120,7 @@ export function analyze(pattern, options = {}) {
   // "caf\u00e9" matches only in Python but "caf\u00e90" matches only in JavaScript.
   const otherSide = outcome.matchedBy === 'python' ? 'b' : 'a';
   const other = compareReadings(py.ast, pyDialect, js.ast, jsDialect, limits, otherSide);
+  if (other.verdict === 'error') return { ...base, ...other };
   if (other.verdict === 'different') result.otherWay = { witness: other.witness, matchedBy: other.matchedBy };
 
   if (options.explain !== false) {
@@ -119,8 +128,8 @@ export function analyze(pattern, options = {}) {
     // Later causes were found with earlier rules switched. Record what the real,
     // unswitched languages do on each cause's string, so it can be checked live.
     const alphabet = new Alphabet([...setsOf(py.ast, pyDialect), ...setsOf(js.ast, jsDialect)]);
-    const pm = new Machine(py.ast, pyDialect, alphabet);
-    const jm = new Machine(js.ast, jsDialect, alphabet);
+    const pm = matcher(py.ast, pyDialect, alphabet);
+    const jm = matcher(js.ast, jsDialect, alphabet);
     result.causes = causes.map((cause) => ({ ...cause, python: pm.matches(cause.witness), javascript: jm.matches(cause.witness) }));
   }
   if (options.fix !== false) Object.assign(result, findFix(result, limits, { analyze, compareReadings }));
@@ -132,33 +141,60 @@ export function analyze(pattern, options = {}) {
  * on readings with some Python rules switched to JavaScript's.
  */
 export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits, only = undefined) {
-  let alphabet;
-  let pm;
-  let jm;
-  try {
-    alphabet = new Alphabet([...setsOf(pyAst, pyDialect), ...setsOf(jsAst, jsDialect)]);
-    pm = new Machine(pyAst, pyDialect, alphabet);
-    jm = new Machine(jsAst, jsDialect, alphabet);
-  } catch (error) {
-    if (error instanceof LimitReached) return { verdict: 'undecided', reason: error.message, checkedLength: -1 };
-    throw error;
+  const identical = sameReading(pyAst, jsAst);
+  const alphabet = new Alphabet([...setsOf(pyAst, pyDialect), ...setsOf(jsAst, jsDialect)]);
+  const look = hasLook(pyAst) || hasLook(jsAst);
+  function run(Type, budget) {
+    try {
+      const a = new Type(pyAst, pyDialect, alphabet);
+      const b = new Type(jsAst, jsDialect, alphabet);
+      const answer = compareMachines(a, b, budget, only);
+      if (answer.verdict !== 'different') return answer;
+      const groups = Type === Backward ? answer.groups.reverse() : answer.groups;
+      return { verdict: 'different', witness: groups.map(g => String.fromCodePoint(alphabet.examples[g])).join(''),
+        matchedBy: answer.acceptedBy === 'a' ? 'python' : 'javascript', states: answer.states };
+    } catch (error) {
+      if (error instanceof LimitReached) return { verdict: 'undecided', reason: error.message, checkedLength: -1 };
+      throw error;
+    }
   }
-  const outcome = compareMachines(pm, jm, limits, only);
-  if (outcome.verdict !== 'different') return outcome;
-  const witness = String.fromCodePoint(...outcome.groups.map((g) => alphabet.examples[g]));
-  // The walk worked on groups of characters. Check the actual string on both
-  // machines, so a mistake in grouping can never produce a wrong witness.
-  const pyMatches = pm.matches(witness);
-  const jsMatches = jm.matches(witness);
-  if (pyMatches === jsMatches) throw new Error(`internal error: witness ${JSON.stringify(witness)} does not split the machines`);
-  return { verdict: 'different', witness, matchedBy: pyMatches ? 'python' : 'javascript', states: outcome.states };
+
+  // Each direction has its own state space. One can be exponential when the
+  // other is tiny. Give the second walk a smaller budget after a complete proof.
+  const reverse = run(Backward, limits);
+  const forward = look ? null : run(Machine, reverse.verdict === 'undecided' ? limits :
+    { ...limits, states: Math.min(limits.states, 2048) });
+  const complete = [forward, reverse].filter(r => r && r.verdict !== 'undecided');
+  const methods = [forward && forward.verdict !== 'undecided' && 'forward',
+    reverse.verdict !== 'undecided' && 'backward'].filter(Boolean);
+  const failure = { verdict: 'error', error: 'The matching methods disagree. No verdict was issued.' };
+  if (!complete.length) {
+    if (identical) return { verdict: 'same', proof: 'identical-reading', methods };
+    return reverse;
+  }
+  const best = complete[0];
+  if (complete.some(r => r.verdict !== best.verdict)) return failure;
+  if (best.verdict === 'same') return { ...best, methods, proof: identical ? 'identical-reading' : 'every-string' };
+  if (identical || complete.some(r => Array.from(r.witness).length !== Array.from(best.witness).length)) return failure;
+  // Ties can yield different witnesses. Replay both in each completed method.
+  for (const method of methods) {
+    const Type = method === 'forward' ? Machine : Backward;
+    const a = new Type(pyAst, pyDialect, alphabet);
+    const b = new Type(jsAst, jsDialect, alphabet);
+    for (const r of complete) {
+      if (a.matches(r.witness) !== (r.matchedBy === 'python') ||
+          b.matches(r.witness) !== (r.matchedBy === 'javascript')) return failure;
+    }
+  }
+  return { ...best, methods };
 }
 
 // Strings for the real engines to confirm a SAME verdict (see engines.js).
 function samplesFor(pyAst, pyDialect, jsAst, jsDialect) {
   try {
     const alphabet = new Alphabet([...setsOf(pyAst, pyDialect), ...setsOf(jsAst, jsDialect)]);
-    return sampleStrings(new Machine(pyAst, pyDialect, alphabet), new Machine(jsAst, jsDialect, alphabet));
+    const Type = hasLook(pyAst) || hasLook(jsAst) ? Backward : Machine;
+    return sampleStrings(new Type(pyAst, pyDialect, alphabet), new Type(jsAst, jsDialect, alphabet));
   } catch (error) {
     if (error instanceof LimitReached) return [];
     throw error;

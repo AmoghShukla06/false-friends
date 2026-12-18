@@ -17,6 +17,9 @@ const OLD = ['3.12', '3.13'];
 const NEW = ['3.14', '3.15'];
 
 export const DIFFERENT = [
+  { pattern: raw`(?:a|b)*a(?:a|b){20}$`, strings: [py('a'.repeat(21), '\n')] },
+  { pattern: raw`^(?=.*[A-Z])(?=.*\d).{8,}$`, strings: [py('AAAAAAA', 0x660)] },
+  { pattern: raw`^(?!.*\d)`, strings: [js(0x660)] },
   { pattern: raw`^\d+$`, strings: [py(0x660), py('0\n')] },
   { pattern: raw`^[0-9]+$`, strings: [py('0\n')] },
   { pattern: SEMVER, name: 'SemVer (numbered version)', strings: [py('0.0.0\n'), py('0.0.1', 0x660)] },
@@ -72,12 +75,4 @@ export const WONT_LOAD = [
 export const NOT_SUPPORTED = [
   { pattern: raw`(?<=a)b`, feature: 'lookbehind' },
   { pattern: raw`(a)\1`, feature: 'backreferences' },
-];
-
-// Rows that need a later stage. Until then the tool must say so, never guess.
-export const LATER = [
-  // Method 1 needs over 2 million states here; method 2 (stage 4) needs few.
-  { pattern: raw`(?:a|b)*a(?:a|b){20}$`, now: 'undecided', strings: [py('a'.repeat(21), '\n')] },
-  { pattern: raw`^(?=.*[A-Z])(?=.*\d).{8,}$`, now: 'not-supported', strings: [py('AAAAAAA', 0x660)] },
-  { pattern: raw`^(?!.*\d)`, now: 'not-supported', strings: [js(0x660)] },
 ];

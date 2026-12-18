@@ -9,7 +9,8 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, PatternError, Unsupported, LimitReached } from '../src/parse.js';
 import { python as pythonDialect, javascript as javascriptDialect } from '../src/dialects.js';
-import { Alphabet, Machine, setsOf } from '../src/machine.js';
+import { matcher } from '../src/backward.js';
+import { Alphabet, setsOf } from '../src/machine.js';
 import { showString } from '../src/format.js';
 import { VERSION, NOTICE, python, stopPython, recorded } from './support/python.js';
 import { allStrings, decodeBits, SMALL_WORLD_CHARS } from './support/text.js';
@@ -44,6 +45,7 @@ function realJavaScriptLoads(pattern) {
 function widthOf(node) {
   switch (node.type) {
     case 'empty':
+    case 'look':
     case 'assert':
       return [0, 0];
     case 'set':
@@ -120,13 +122,13 @@ test('generated patterns behave like both real engines on the small-world string
     const pr = readStatus(pattern, pyDialect);
     const jr = readStatus(pattern, jsDialect);
     if (pr.status === 'ok') {
-      const machine = new Machine(pr.ast, pyDialect, new Alphabet(setsOf(pr.ast, pyDialect)));
+      const machine = matcher(pr.ast, pyDialect, new Alphabet(setsOf(pr.ast, pyDialect)));
       const real = py ? (await py.check(pattern, STRINGS)).results : decodeBits(record[pattern].bits, STRINGS.length);
       STRINGS.forEach((s, k) => assert.equal(machine.matches(s), real[k], `Python: ${showString(pattern)} on ${showString(s)}`));
       compared++;
     }
     if (jr.status === 'ok') {
-      const machine = new Machine(jr.ast, jsDialect, new Alphabet(setsOf(jr.ast, jsDialect)));
+      const machine = matcher(jr.ast, jsDialect, new Alphabet(setsOf(jr.ast, jsDialect)));
       const regex = new RegExp(pattern, 'u');
       STRINGS.forEach((s) => assert.equal(machine.matches(s), regex.test(s), `JavaScript: ${showString(pattern)} on ${showString(s)}`));
       compared++;
