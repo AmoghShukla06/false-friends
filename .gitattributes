@@ -1,0 +1,6 @@
+# Keep LF line endings everywhere. Tests compare strings that contain "\n" and "\r",
+# so Git must never rewrite line endings on any system.
+* text=auto eol=lf
+*.wasm binary
+*.zip binary
+vendor/** linguist-vendored
