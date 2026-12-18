@@ -68,9 +68,12 @@ function candidates(version) {
   return list;
 }
 
-/** Which Python versions can be started here, without keeping any open. */
-export function findPythons(version) {
-  const found = [];
+/**
+ * Installed Pythons, for `version` ('3.13') or any. Lazy: starting a Python to ask
+ * its version takes a few hundred milliseconds, so the search stops as soon as the
+ * caller has the one it wants (`const [first] = findPythons()`, or `.find()`).
+ */
+export function* findPythons(version) {
   const seen = new Set();
   for (const [command, args] of candidates(version)) {
     const probe = spawnSync(command, [...args, '-c', 'import sys; print("%d.%d.%d" % sys.version_info[:3])'], {
@@ -83,9 +86,8 @@ export function findPythons(version) {
     const minor = full.split('.').slice(0, 2).join('.');
     if (seen.has(full)) continue;
     seen.add(full);
-    if (!version || minor === version) found.push({ command, args, version: full, minor });
+    if (!version || minor === version) yield { command, args, version: full, minor };
   }
-  return found;
 }
 
 export class PythonEngine {

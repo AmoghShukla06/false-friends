@@ -7,13 +7,13 @@ A regex that works in Python can quietly mean something else in JavaScript. Type
 ```text
 $ node src/cli.js '^\d+$'
 pattern        ^\d+$
-DIFFERENT      Python 3.13 matches, JavaScript does not
+DIFFERENT      Python 3.14 matches, JavaScript does not
 shortest       "\u0660"  U+0660 ARABIC-INDIC DIGIT ZERO
 why            Python's \d accepts digits from many scripts. JavaScript's is 0-9 only.
-also           "0\n"  (Python 3.13 only)
+also           "0\n"  (Python 3.14 only)
                Python's $ also matches just before a newline at the very end. JavaScript's $ matches only at the end.
 run live       JavaScript: no match    Python: match
-engines        Python 3.13.17, JavaScript (Node 24.15.0)
+engines        Python 3.14.11, JavaScript (Node 24.15.0)
 ```
 
 `^\d+$` looks like "digits only" in both languages. In Python it also accepts Arabic-Indic digits, and a trailing newline. The portable version proves the opposite:
@@ -21,13 +21,13 @@ engines        Python 3.13.17, JavaScript (Node 24.15.0)
 ```text
 $ node src/cli.js '^[0-9]+(?![\s\S])'
 pattern        ^[0-9]+(?![\s\S])
-SAME           Python 3.13 and JavaScript agree on every string
+SAME           Python 3.14 and JavaScript agree on every string
 proof          both languages read the pattern identically
 run live       500 strings built from the pattern: both engines agree
-engines        Python 3.13.17, JavaScript (Node 24.15.0)
+engines        Python 3.14.11, JavaScript (Node 24.15.0)
 ```
 
-> Status: **stage 2 of 9** (the core and the web page). Everything below describes what works now. Later stages add suggested fixes, lookaheads, flags, more Python versions and JavaScript without the `u` flag.
+> Status: **stage 2 of 9** (the core and the web page), plus all four Python versions from stage 6. Everything below describes what works now. Later stages add suggested fixes, lookaheads, flags and JavaScript without the `u` flag.
 
 ## Run it
 
@@ -44,9 +44,9 @@ node src/cli.js --json '^\w+$'   # machine-readable result
 npm test                         # the whole test suite, one command
 ```
 
-**The web page** answers at once, then confirms every answer in two real engines running inside the page: this browser's own JavaScript, and **real CPython 3.14.2** compiled to WebAssembly ([Pyodide](https://pyodide.org/) 314.0.8, about 6 MB, loaded once from the jsDelivr CDN). Strings are drawn as code-chart cells, so an invisible or look-alike character can't hide. The address keeps the pattern, so any answer can be shared as a link. If PowerShell blocks `npm`, run `node serve.js` instead.
+**The web page** answers at once, then confirms every answer in two real engines running inside the page: this browser's own JavaScript, and **real CPython 3.14.2** compiled to WebAssembly ([Pyodide](https://pyodide.org/) 314.0.8). Pyodide is kept in [`vendor/pyodide`](vendor/pyodide) (13 MB, checked against the published checksum by [`test/vendor.test.js`](test/vendor.test.js)), so the page works with no internet connection. Strings are drawn as code-chart cells, so an invisible or look-alike character can't hide. The address keeps the pattern, so any answer can be shared as a link. If PowerShell blocks `npm`, run `node serve.js` instead.
 
-**Python is optional on the command line.** With Python 3.13 or 3.14 installed, the tool compares against that version and checks every answer live in real Python. Without it, it compares against 3.14, the calculated answer still appears, and the output says Python was not checked live. Choose a version with `--python 3.13`.
+**Python is optional on the command line.** With Python 3.12, 3.13, 3.14 or 3.15 installed, the tool compares against that version (3.14 first, if several are installed) and checks every answer live in real Python. Without one, it compares against the newest table, 3.15, the calculated answer still appears, and the output says Python was not checked live. Choose a version with `--python 3.12`.
 
 Exit codes, for scripts and CI: `0` SAME, `1` DIFFERENT (or only one language loads it), `2` NOT SUPPORTED or UNDECIDED, `3` neither language loads it or the input is unusable, `4` internal error.
 
@@ -55,7 +55,7 @@ Exit codes, for scripts and CI: `0` SAME, `1` DIFFERENT (or only one language lo
 | | Python | JavaScript |
 |---|---|---|
 | Call | `re.search(pattern, text)`, no flags | `new RegExp(pattern, "u").test(text)` |
-| Version | 3.13 and 3.14 (3.12 and 3.15 in stage 6) | the running Node |
+| Version | 3.12, 3.13, 3.14 and 3.15, each with its own character table | the running Node |
 
 - **The question:** does the pattern match anywhere in the string? Captured groups, match positions and speed are **not** compared.
 - **The strings:** every Unicode string of any length, except strings containing lone surrogates.
@@ -97,9 +97,13 @@ Python's `$` needed the most care. It matches at the end **or just before a fina
 | 5. Hostile input | [`test/hostile-input.test.js`](test/hostile-input.test.js) | Empty, malformed, huge and ambiguous input: a clear message and a documented exit code, never a crash |
 | 7. Reading | [`test/reading.test.js`](test/reading.test.js) | 3,366 patterns load (or fail) exactly as in Python and V8; shape (shortest and longest match, number of groups) equals Python's own parser `re._parser`; behaviour equals both engines on the small-world strings |
 | 11. Plain source | [`test/plain-source.test.js`](test/plain-source.test.js) | No file contains a non-ASCII or invisible character |
+| Versions | [`test/versions.test.js`](test/versions.test.js) | The answers recorded from Python 3.12 to 3.15 differ only where the two version rules say they should |
+| Vendored Pyodide | [`test/vendor.test.js`](test/vendor.test.js) | Every file in `vendor/pyodide` matches the checksum recorded when it was fetched, and it is Python 3.14.2 |
 | Answer key in the browser | [`test/browser.html`](test/browser.html) | Open it after `npm start`: every answer-key row for Python 3.14, run live in Pyodide and the browser (55 checks), plus a frozen JavaScript regex and a frozen Python regex, each stopped after 1.5 seconds with the next check still answered |
 
-Expected answers come from the real engines or from reasoning, never from False Friends itself. **Which Python:** if Python 3.13 or 3.14 is installed, the tests use it live. If not, they use answers recorded from real Python by [`test/record.js`](test/record.js) and print `Python not found: using recorded answers from 3.13`. CI runs both ways.
+Expected answers come from the real engines or from reasoning, never from False Friends itself. **Which Python:** if Python 3.12 to 3.15 is installed, the tests use it live (`FALSE_FRIENDS_PYTHON=3.12 npm test` picks one). If not, they use answers recorded from real Python 3.12.10, 3.13.17, 3.14.11 and 3.15.3 by [`test/record.js`](test/record.js) and print `Python not found: using recorded answers from 3.15`. Every version's table and answer-key rows are tested in every run either way. CI runs the suite live against each of the four versions, and once with no Python at all.
+
+The recordings also show what changed between versions, which is exactly what the version rules in [`src/dialects.js`](src/dialects.js) predict: 3.12 answers all 6,018 recorded patterns as 3.13 does, and 3.14 and 3.15 differ from them only on `\B` and `\z`. The 3.14 table made in Pyodide's 3.14.2 is identical to one made by an installed 3.14.11.
 
 ## Edge cases
 
@@ -116,7 +120,7 @@ Expected answers come from the real engines or from reasoning, never from False 
 
 - Lookaheads such as `(?=a)` (stage 4). `(?![\s\S])`, meaning "end of string", is supported.
 - Flags: ignore-case, multi-line, dot-matches-all, `re.ASCII`, `re.match` and `re.fullmatch` (stage 5). Inline flags such as `(?i)`.
-- Python 3.12 and 3.15 (stage 6), and JavaScript without the `u` flag (stage 7). Python 3.14 is checked live only where it is installed or on the page (stage 2); elsewhere through its recorded table.
+- JavaScript without the `u` flag (stage 7). Python versions other than 3.12 to 3.15. A Python version is checked live only where it is installed (and 3.14 on the page); elsewhere through answers recorded from it.
 - Possessive repeats `a++` and atomic groups `(?>...)` in Python, `\N{...}` names, `\p{...}` properties, conditional groups.
 - **Never supported:** backreferences and lookbehind. They need a different kind of machine, and they are rare in the patterns people share between the two languages.
 - **Limits:** patterns over 4,096 characters, repeats over 1,000, nesting over 64, more than 25,000 machine states or 2 seconds. `(?:a|b)*a(?:a|b){20}$` needs over 2 million states this way and is UNDECIDED until the second method in stage 4.

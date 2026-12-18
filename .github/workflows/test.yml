@@ -1,8 +1,9 @@
-# Runs the whole test suite on every push: once against real Python, and once with
-# Python hidden, to prove the recorded answers alone are enough for a judge's
-# machine without a matching Python. Kept to one Linux job while the repository
-# is private (private repositories have limited Actions minutes); the full
-# Windows, macOS and Linux matrix with every Python version comes with stage 6.
+# Runs the whole test suite on every push: live against each supported Python, and
+# once with no Python at all, to prove the recorded answers alone are enough for a
+# judge's machine without a matching Python.
+#
+# Windows and macOS cost 2 and 10 times the Actions minutes of Linux in a private
+# repository, so those jobs run only once the repository is public.
 name: test
 
 on:
@@ -10,9 +11,15 @@ on:
   pull_request:
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
+  live:
+    name: ${{ matrix.os }}, Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event.repository.private && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+        python: ['3.12', '3.13', '3.14', '3.15']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -20,9 +27,21 @@ jobs:
           node-version: 24
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.13'
-      - name: Tests with live Python
+          python-version: ${{ matrix.python }}
+      - name: Tests with live Python ${{ matrix.python }}
         run: npm test
+        env:
+          FALSE_FRIENDS_PYTHON: ${{ matrix.python }}
+
+  recorded:
+    name: ubuntu-latest, no Python (recorded answers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
       - name: Tests with recorded answers only
         run: npm test
         env:
