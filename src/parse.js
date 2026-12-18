@@ -126,6 +126,7 @@ class Parser {
       // Only an unmatched ")" can stop the top level early.
       throw this.error(this.isPython ? 'unbalanced parenthesis' : "Unmatched ')'");
     }
+    if (!this.isPython) this.checkJavaScriptNames(ast);
     // Reported only now, so that a real syntax error later in the pattern still
     // counts as "won't load", which is what the engine would say.
     if (this.deferred) throw new Unsupported(this.deferred);
@@ -557,6 +558,7 @@ class Parser {
     let capture = true;
     let lookahead = null;
     let deferred = null;
+    let name;
     if (this.peek() === '?') {
       this.i++;
       const c = this.next();
@@ -570,7 +572,7 @@ class Parser {
           capture = false;
           deferred = 'lookbehind';
         } else {
-          const name = this.readUntil('>', 'Invalid capture group name');
+          name = this.readUntil('>', 'Invalid capture group name');
           if (!isJavaScriptGroupName(name)) throw this.error('Invalid capture group name');
         }
       } else if (c !== undefined && /[ims-]/.test(c)) {
@@ -585,9 +587,9 @@ class Parser {
     const item = this.inGroup(() => this.parseAlternation());
     if (this.peek() !== ')') throw this.error('Unterminated group', start);
     this.i++;
-    if (deferred) return this.defer(deferred, deferred === 'lookbehind');
+    if (deferred) return this.defer(deferred, deferred === 'lookbehind', item);
     if (lookahead) return this.lookahead(lookahead === '!', item, start);
-    return { type: 'group', item, capture };
+    return { type: 'group', item, capture, name, start: this.offset(start) };
   }
 
   // (?i:...), (?-m:...) and (?s-i:...) switch flags for part of a pattern (ES2025).
@@ -746,13 +748,45 @@ class Parser {
     return { code: this.javaScriptCharacterEscape(e, start, true) };
   }
 
+  // Since ES2025 two groups may share a name only if they sit in different
+  // alternatives, so that at most one of them can take part in a match:
+  // (?<a>x)|(?<a>y) loads, (?<a>x)(?<a>y) does not.
+  checkJavaScriptNames(node) {
+    const names = new Set();
+    const addAll = (from, into) => {
+      for (const { name, start } of from) {
+        if ([...into].some((n) => n.name === name)) throw new PatternError('Duplicate capture group name', start);
+        into.add({ name, start });
+      }
+    };
+    switch (node.type) {
+      case 'alt': {
+        const all = new Set();
+        for (const branch of node.items) for (const entry of this.checkJavaScriptNames(branch)) all.add(entry);
+        return all;
+      }
+      case 'seq':
+        for (const item of node.items) addAll(this.checkJavaScriptNames(item), names);
+        return names;
+      case 'group':
+        addAll(this.checkJavaScriptNames(node.item), names);
+        if (node.name !== undefined) addAll([{ name: node.name, start: node.start }], names);
+        return names;
+      case 'repeat':
+      case 'unsupported':
+        return node.item ? this.checkJavaScriptNames(node.item) : names;
+      default:
+        return names;
+    }
+  }
+
   // ---- pieces shared by both languages --------------------------------
 
   // A feature this tool can't reason about. Reading carries on to the end, so that
   // syntax errors are still found; parsePattern then reports the first such feature.
-  defer(feature, assertion = false) {
+  defer(feature, assertion = false, item = undefined) {
     if (!this.deferred) this.deferred = feature;
-    return { type: 'unsupported', feature, assertion };
+    return { type: 'unsupported', feature, assertion, item };
   }
 
   inGroup(read) {
@@ -828,7 +862,7 @@ class Parser {
     if (negate && item.type === 'set' && everyScalar(item.set)) {
       return { type: 'assert', kind: 'end', fromLookahead: true, start: this.offset(start), end: this.offset() };
     }
-    return this.defer('lookahead', true);
+    return this.defer('lookahead', true, item);
   }
 }
 

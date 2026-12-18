@@ -1,0 +1,40 @@
+// Test 11: plain source. No file written for this project contains a non-ASCII or
+// invisible character. While planning, a tool silently turned "\" "u" escapes into
+// the invisible characters they name; this test catches that in code, tests,
+// generated tables and recorded answers. Only vendor/ (third-party code) is skipped.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const SKIP = new Set(['.git', 'node_modules', 'vendor']);
+const TEXT = /\.(js|mjs|py|json|md|html|css|yml|yaml|txt)$|^\.git(attributes|ignore)$/;
+
+function* files(folder) {
+  for (const name of readdirSync(folder)) {
+    if (SKIP.has(name)) continue;
+    const path = join(folder, name);
+    if (statSync(path).isDirectory()) yield* files(path);
+    else if (TEXT.test(name)) yield path;
+  }
+}
+
+test('every source, test, table and recorded file is plain ASCII with no invisible characters', () => {
+  let checked = 0;
+  for (const path of files(ROOT)) {
+    const text = readFileSync(path, 'utf8');
+    for (let k = 0; k < text.length; k++) {
+      const code = text.charCodeAt(k);
+      // Allowed: printable ASCII, tab, line feed. Not even a carriage return:
+      // .gitattributes keeps every file in LF form.
+      if ((code >= 0x20 && code <= 0x7e) || code === 0x09 || code === 0x0a) continue;
+      const line = text.slice(0, k).split('\n').length;
+      assert.fail(`${relative(ROOT, path)}:${line} has character U+${code.toString(16).toUpperCase().padStart(4, '0')}`);
+    }
+    checked++;
+  }
+  assert.ok(checked > 20, `${checked} files checked`);
+});

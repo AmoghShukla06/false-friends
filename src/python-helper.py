@@ -9,6 +9,9 @@ Requests:
       -> {"loads": true, "results": [true, false, ...]}
       -> {"loads": false, "error": "..."}
   {"op": "names", "text": "..."}  -> {"names": ["ARABIC-INDIC DIGIT ZERO", ...]}
+  {"op": "shape", "pattern": "..."}
+      -> {"loads": true, "width": [1, "inf"], "groups": 2}   from Python's own parser,
+         so the tests can check that false-friends reads the pattern the same way
 
 The first line written is {"version": "3.13.1", "unicode": "15.1.0"}.
 """
@@ -32,6 +35,27 @@ def check(pattern, strings):
     return {"loads": True, "results": [compiled.search(s) is not None for s in strings]}
 
 
+def shape(pattern):
+    try:
+        from re import _parser as parser  # Python 3.11 and later
+    except ImportError:  # pragma: no cover - older Pythons
+        import sre_parse as parser
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        try:
+            parsed = parser.parse(pattern)
+        except (re.error, OverflowError, ValueError, RecursionError) as error:
+            return {"loads": False, "error": str(error)}
+    low, high = parsed.getwidth()
+    # Python caps an unbounded width at MAXWIDTH (2**64); JSON can't hold that.
+    unbounded = getattr(parser, "MAXWIDTH", 1 << 64)
+    return {
+        "loads": True,
+        "width": [low, "inf" if high >= unbounded else high],
+        "groups": parsed.state.groups - 1,
+    }
+
+
 def names(text):
     return {"names": [unicodedata.name(c, "") for c in text]}
 
@@ -48,6 +72,8 @@ def main():
             request = json.loads(line)
             if request.get("op") == "names":
                 reply = names(request["text"])
+            elif request.get("op") == "shape":
+                reply = shape(request["pattern"])
             else:
                 reply = check(request["pattern"], request.get("strings", []))
         except Exception as error:  # report, never die: the parent decides what to do

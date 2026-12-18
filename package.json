@@ -8,10 +8,10 @@
     "false-friends": "src/cli.js"
   },
   "scripts": {
-    "test": "node --test",
+    "test": "node --test \"test/*.test.js\"",
     "start": "node serve.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   }
 }

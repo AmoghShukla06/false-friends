@@ -1,0 +1,80 @@
+// The answer key: patterns whose right answers were found by running the real
+// engines (Python 3.13.17, Python 3.14.2 and Node 24.15.0), never by this tool.
+//
+// For DIFFERENT rows, `strings` lists strings that split the two languages and
+// which language matches each one. Where several strings tie for shortest, the
+// tests compare the length and the direction, not the exact text.
+
+import { text } from './support/text.js';
+
+const raw = String.raw;
+const SEMVER = raw`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$`;
+
+const py = (...parts) => ({ text: text(...parts), only: 'python' });
+const js = (...parts) => ({ text: text(...parts), only: 'javascript' });
+
+const OLD = ['3.12', '3.13'];
+const NEW = ['3.14', '3.15'];
+
+export const DIFFERENT = [
+  { pattern: raw`^\d+$`, strings: [py(0x660), py('0\n')] },
+  { pattern: raw`^[0-9]+$`, strings: [py('0\n')] },
+  { pattern: SEMVER, name: 'SemVer (numbered version)', strings: [py('0.0.0\n'), py('0.0.1', 0x660)] },
+  { pattern: raw`^[\S](.*[\S])?$`, strings: [py(0xfeff), js(0x1c)] },
+  { pattern: raw`^CWE-[1-9]\d{0,5}$`, strings: [py('CWE-1', 0x660), py('CWE-1\n')] },
+  { pattern: raw`^[\w.+-]+@[\w-]+\.[\w.-]+$`, strings: [py('a@b.', 0xe9)] },
+  { pattern: raw`^\w+$`, strings: [py(0xaa)] },
+  { pattern: raw`^.$`, strings: [py('\r')] },
+  { pattern: raw`^\s$`, strings: [py(0x1c), js(0xfeff)] },
+  { pattern: text(raw`\bcaf`, 0xe9, raw`\b`), strings: [py('caf', 0xe9), js('caf', 0xe9, '0')] },
+  { pattern: raw`\B`, versions: OLD, strings: [js('')] },
+  { pattern: raw`\B`, versions: NEW, strings: [js(0xaa)] },
+  { pattern: raw`^$\B`, versions: OLD, strings: [js(''), py('\n')] },
+  { pattern: raw`^$`, strings: [py('\n')] },
+  { pattern: raw`^$\n`, strings: [py('\n')] },
+  { pattern: raw`a$\b`, strings: [py('a\n')] },
+  { pattern: raw`a+?$`, strings: [py('a\n')] },
+  { pattern: raw`(a+)+$`, strings: [py('a\n')] },
+  { pattern: raw`^[$]+$`, strings: [py('$\n')] },
+];
+
+export const SAME = [
+  raw`^[0-9]+(?![\s\S])`,
+  raw`(?:a$|a)b`,
+  raw`^a|b`,
+  raw`$`,
+  raw`a$\nb`,
+  raw`[0-9]+`,
+  raw`a{1,3}?`,
+  raw`a{0}`,
+  raw`()`,
+  raw`|`,
+  raw`(?:a*)*`,
+  raw`(?:|a)+`,
+  '',
+];
+
+// Strings that must match in both, to show SAME is not "matches nothing".
+export const BOTH_MATCH = [
+  { pattern: raw`(?:a$|a)b`, text: 'ab' },
+  { pattern: raw`^a|b`, text: 'cb' },
+];
+
+export const WONT_LOAD = [
+  ...[raw`a{,2}`, raw`[]a]`, raw`\A`, raw`\Z`, raw`a++`, raw`\-`, '}', raw`(?P<y>a)`].map((pattern) => ({ pattern, python: true, javascript: false })),
+  ...[raw`(?<y>a)`, raw`[^]`, raw`\p{L}`, raw`\cA`, raw`\u{61}`].map((pattern) => ({ pattern, python: false, javascript: true })),
+  ...['[', raw`[\d-a]`, raw`^*`, raw`a**`].map((pattern) => ({ pattern, python: false, javascript: false })),
+];
+
+export const NOT_SUPPORTED = [
+  { pattern: raw`(?<=a)b`, feature: 'lookbehind' },
+  { pattern: raw`(a)\1`, feature: 'backreferences' },
+];
+
+// Rows that need a later stage. Until then the tool must say so, never guess.
+export const LATER = [
+  // Method 1 needs over 2 million states here; method 2 (stage 4) needs few.
+  { pattern: raw`(?:a|b)*a(?:a|b){20}$`, now: 'undecided', strings: [py('a'.repeat(21), '\n')] },
+  { pattern: raw`^(?=.*[A-Z])(?=.*\d).{8,}$`, now: 'not-supported', strings: [py('AAAAAAA', 0x660)] },
+  { pattern: raw`^(?!.*\d)`, now: 'not-supported', strings: [js(0x660)] },
+];

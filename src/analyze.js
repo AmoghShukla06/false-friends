@@ -21,8 +21,10 @@ export const VERDICTS = ['same', 'different', 'wont-load', 'not-supported', 'und
 
 /**
  * @param {string} pattern
- * @param {{python?: string, limits?: object, javaScriptLoads?: (pattern: string) => string | null, explain?: boolean}} options
+ * @param {{python?: string, limits?: object, javaScriptLoads?: (pattern: string) => string | null,
+ *   explain?: boolean, verdictOnly?: boolean}} options
  *   javaScriptLoads returns null if JavaScript loads the pattern, or the error message.
+ *   verdictOnly skips the causes, the other-way string and the samples (for bulk tests).
  *   It defaults to asking this process's own RegExp, which is the real engine.
  */
 export function analyze(pattern, options = {}) {
@@ -78,8 +80,9 @@ export function analyze(pattern, options = {}) {
     if (side.status === 'limit') return { ...base, verdict: 'undecided', reason: side.message };
   }
 
+  const samples = () => (options.verdictOnly ? [] : samplesFor(py.ast, pyDialect, js.ast, jsDialect));
   if (sameReading(py.ast, js.ast)) {
-    return { ...base, verdict: 'same', proof: 'identical-reading', samples: samplesFor(py.ast, pyDialect, js.ast, jsDialect) };
+    return { ...base, verdict: 'same', proof: 'identical-reading', samples: samples() };
   }
 
   const outcome = compareReadings(py.ast, pyDialect, js.ast, jsDialect, limits);
@@ -89,7 +92,7 @@ export function analyze(pattern, options = {}) {
       verdict: 'same',
       proof: 'every-string',
       states: outcome.states,
-      samples: samplesFor(py.ast, pyDialect, js.ast, jsDialect),
+      samples: samples(),
     };
   }
   if (outcome.verdict === 'undecided') {
@@ -102,6 +105,7 @@ export function analyze(pattern, options = {}) {
     matchedBy: outcome.matchedBy,
     states: outcome.states,
   };
+  if (options.verdictOnly) return result;
   // The shortest string the other way round, if there is one: for \bcaf\u00e9\b,
   // "caf\u00e9" matches only in Python but "caf\u00e90" matches only in JavaScript.
   const otherSide = outcome.matchedBy === 'python' ? 'b' : 'a';

@@ -51,7 +51,7 @@ class InputError extends Error {}
 async function main(argv) {
   let options;
   try {
-    options = parseArgs({
+    const parsed = parseArgs({
       args: argv,
       allowPositionals: true,
       options: {
@@ -61,8 +61,8 @@ async function main(argv) {
         file: { type: 'string' },
         help: { type: 'boolean', short: 'h', default: false },
       },
-    }).values;
-    options.positionals = parseArgs({ args: argv, allowPositionals: true, strict: false }).positionals;
+    });
+    options = { ...parsed.values, positionals: parsed.positionals };
   } catch (error) {
     throw new InputError(`${error.message}\nIf your pattern starts with "-", put -- before it. Run with --help for usage.`);
   }
@@ -175,7 +175,7 @@ function render(result, names) {
   const lines = [];
   const row = (label, text) => lines.push(`${label.padEnd(15)}${text}`);
   const py = `Python ${result.python}`;
-  row('pattern', typeof result.pattern === 'string' ? showString(result.pattern) : '(none)');
+  row('pattern', typeof result.pattern === 'string' ? shorten(result.pattern) : '(none)');
 
   switch (result.verdict) {
     case 'same':
@@ -256,6 +256,16 @@ function describe(text, names) {
     })
     .filter(Boolean);
   return unusual.length ? `${shown}  ${[...new Set(unusual)].join(', ')}` : shown;
+}
+
+// A 100,000-character pattern would bury the verdict, so show its start only.
+// A pattern of printable ASCII is shown exactly as typed. Anything else, including
+// a leading or trailing space, is shown escaped and quoted so nothing can hide.
+function shorten(pattern) {
+  const chars = Array.from(pattern);
+  const show = (text) => (/^[\x21-\x7e]([\x20-\x7e]*[\x21-\x7e])?$/.test(text) ? text : showString(text));
+  if (chars.length <= 200) return show(pattern);
+  return `${show(chars.slice(0, 60).join(''))}... (${chars.length.toLocaleString('en')} characters)`;
 }
 
 function reason(cause) {

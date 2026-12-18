@@ -5,7 +5,9 @@ so False Friends keeps one table per version. Each table is produced by asking
 that version's own `re` module about every Unicode character.
 
     py -3.13 tools/make-tables.py            writes src/tables/python-3.13.js
-    py -3.13 tools/make-tables.py --json     prints the table, for the tests
+    py -3.13 tools/make-tables.py --json     prints the table and two extra
+                                             sets (".", and the word set of \\b),
+                                             for test/every-character.test.js
 
 The output holds only numbers, so the file stays plain ASCII.
 """
@@ -27,13 +29,26 @@ CLASSES = {
 }
 
 
+# Only checked by the tests, never stored: the tool derives these from the rules.
+# A one-character string has a \b at its start exactly when that character is a
+# word character, which is how \b and \B decide "word" in Python.
+CHECKS = {
+    "dot": lambda c: re.fullmatch(r".", c) is not None,
+    "boundary": lambda c: re.match(r"\b", c) is not None,
+}
+
+
 def bounds_for(pattern):
     """Half-open [start, end) boundaries of the characters the pattern accepts."""
     matcher = re.compile(pattern).fullmatch
+    return bounds_where(lambda c: matcher(c) is not None)
+
+
+def bounds_where(accepts):
     bounds = []
     inside = False
     for code_point in range(0x110000):
-        accepted = code_point not in SURROGATES and matcher(chr(code_point)) is not None
+        accepted = code_point not in SURROGATES and accepts(chr(code_point))
         if accepted != inside:
             bounds.append(code_point)
             inside = accepted
@@ -72,6 +87,7 @@ def as_module(table):
 def main():
     table = make_table()
     if "--json" in sys.argv:
+        table.update({name: bounds_where(test) for name, test in CHECKS.items()})
         print(json.dumps(table))
         return
     version = "%d.%d" % sys.version_info[:2]

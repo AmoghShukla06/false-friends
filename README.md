@@ -2,6 +2,130 @@
 
 **Discipline: Precision.** Code Olympics Winter Championship 2026.
 
-Type one regular expression. False Friends proves that Python and JavaScript accept exactly the same strings, or shows the shortest string that splits them and explains why.
+A regex that works in Python can quietly mean something else in JavaScript. Type one pattern: False Friends either **proves** that Python and JavaScript accept exactly the same strings, or shows the **shortest string** that splits them and explains why.
 
-Work in progress. This README grows with the project.
+```text
+$ node src/cli.js '^\d+$'
+pattern        ^\d+$
+DIFFERENT      Python 3.13 matches, JavaScript does not
+shortest       "\u0660"  U+0660 ARABIC-INDIC DIGIT ZERO
+why            Python's \d accepts digits from many scripts. JavaScript's is 0-9 only.
+also           "0\n"  (Python 3.13 only)
+               Python's $ also matches just before a newline at the very end. JavaScript's $ matches only at the end.
+run live       JavaScript: no match    Python: match
+engines        Python 3.13.17, JavaScript (Node 24.15.0)
+```
+
+`^\d+$` looks like "digits only" in both languages. In Python it also accepts Arabic-Indic digits, and a trailing newline. The portable version proves the opposite:
+
+```text
+$ node src/cli.js '^[0-9]+(?![\s\S])'
+pattern        ^[0-9]+(?![\s\S])
+SAME           Python 3.13 and JavaScript agree on every string
+proof          both languages read the pattern identically
+run live       500 strings built from the pattern: both engines agree
+engines        Python 3.13.17, JavaScript (Node 24.15.0)
+```
+
+> Status: **stage 1 of 9** (the core). Everything below describes what works now. Later stages add a web page, suggested fixes, lookaheads, flags, more Python versions and JavaScript without the `u` flag.
+
+## Run it
+
+Needs **Node 22 or newer**. Nothing to install: no dependencies.
+
+```text
+git clone <this repository>
+cd false-friends
+node src/cli.js '^\d+$'          # one pattern (single quotes in PowerShell and bash)
+node src/cli.js --file p.txt     # a pattern from a file
+node src/cli.js                  # asks for a pattern
+node src/cli.js --json '^\w+$'   # machine-readable result
+npm test                         # the whole test suite, one command
+```
+
+**Python is optional.** With Python 3.13 installed, every answer is also checked live in real Python. Without it, the calculated answer still appears, and the output says Python was not checked live.
+
+Exit codes, for scripts and CI: `0` SAME, `1` DIFFERENT (or only one language loads it), `2` NOT SUPPORTED or UNDECIDED, `3` neither language loads it or the input is unusable, `4` internal error.
+
+## What it compares
+
+| | Python | JavaScript |
+|---|---|---|
+| Call | `re.search(pattern, text)`, no flags | `new RegExp(pattern, "u").test(text)` |
+| Version | 3.13 (3.12, 3.14 and 3.15 in stage 6) | the running Node |
+
+- **The question:** does the pattern match anywhere in the string? Captured groups, match positions and speed are **not** compared.
+- **The strings:** every Unicode string of any length, except strings containing lone surrogates.
+- **"Shortest"** counts Unicode characters, not JavaScript's `.length`. Ties are broken in a fixed order: digits, lowercase, uppercase, other ASCII, then the rest.
+- **The `u` flag** comes first because the JSON Schema standard recommends it for `pattern`. Without it, JavaScript reads patterns by UTF-16 code units; that is stage 7.
+
+## The five verdicts
+
+| Verdict | Meaning |
+|---|---|
+| **SAME** | Proved for every string. Also checked on 500 strings built from the pattern, in both real engines. |
+| **DIFFERENT** | A real string that one language matches and the other doesn't, and no shorter one exists. Shown with its cause, more causes if there are several, and the shortest string the other way round if there is one. |
+| **WON'T LOAD** | One or both languages reject the pattern. Says which, with each engine's own error. |
+| **NOT SUPPORTED** | Both load it, but it uses a feature False Friends can't reason about yet. The feature is named. |
+| **UNDECIDED** | A limit was reached. Says which, and the longest string length fully checked. |
+
+If a calculated answer ever disagrees with a real engine, the tool prints **ERROR** and no verdict. A wrong SAME would be the worst possible failure, so it is never guessed.
+
+## How it works
+
+1. **Read the pattern twice.** One parser reads it with Python's rules and again with JavaScript's. The rules that differ sit side by side in [`src/dialects.js`](src/dialects.js), each with a link to its documentation. Python's `\d`, `\w` and `\s` are not typed in by hand: [`tools/make-tables.py`](tools/make-tables.py) asks Python's own `re` about every Unicode character.
+2. **Shortcut.** If both readings are identical piece by piece, the answer is SAME.
+3. **Build two machines.** Each reading becomes a machine that follows every possible match at once, without backtracking ([`src/machine.js`](src/machine.js)). Characters that behave the same everywhere in both machines are grouped, so a million characters become a handful of groups.
+4. **Walk them side by side** ([`src/compare.js`](src/compare.js)), shortest strings first. Each pair of machine states stands for every string that leads to it. When no new pairs appear, every string has been covered: that is the proof of SAME. The first pair where one machine accepts and the other doesn't gives the shortest string that splits them.
+5. **Explain** ([`src/explain.js`](src/explain.js)). Switch one Python rule at a time to JavaScript's and test the witness string only. The rule that flips the answer is the cause. Keep it switched and compare again to find the next cause. On SemVer this finds `$` first (`"0.0.0\n"`), then `\d` (`"0.0.1\u0660"`).
+6. **Check in the real engines** ([`src/engines.js`](src/engines.js), [`src/live.js`](src/live.js)). JavaScript runs in a worker thread and Python in one long-running process, each with a 1.5-second limit, so a pattern that freezes an engine can't freeze the tool.
+
+Python's `$` needed the most care. It matches at the end **or just before a final newline**, so the machine notes, for each active position, whether the rest of the string may still be anything, may only be one final `"\n"`, or must be nothing. Along one path the stricter note wins; where two paths meet, the looser one does. That is why `(?:a$|a)b` is correctly SAME.
+
+## Tests
+
+`npm test` runs everything with `node --test`, in well under a minute, with no skipped tests.
+
+| Test | File | What it proves |
+|---|---|---|
+| 1. Answer key | [`test/answer-key.test.js`](test/answer-key.test.js) | 53 patterns with answers found in the real engines, never by this tool: verdict, string length and direction, all confirmed live |
+| 2. Every character | [`test/every-character.test.js`](test/every-character.test.js) | `\d \w \s`, the dot and the `\b` word set match each real engine on all 1,112,064 characters |
+| 3. Small world | [`test/small-world.test.js`](test/small-world.test.js) | 2,652 generated patterns on all 585 strings of length 0 to 3 over 8 tricky characters give each engine's real answer; no SAME where the engines split |
+| 5. Hostile input | [`test/hostile-input.test.js`](test/hostile-input.test.js) | Empty, malformed, huge and ambiguous input: a clear message and a documented exit code, never a crash |
+| 7. Reading | [`test/reading.test.js`](test/reading.test.js) | 3,366 patterns load (or fail) exactly as in Python and V8; shape (shortest and longest match, number of groups) equals Python's own parser `re._parser`; behaviour equals both engines on the small-world strings |
+| 11. Plain source | [`test/plain-source.test.js`](test/plain-source.test.js) | No file contains a non-ASCII or invisible character |
+
+Expected answers come from the real engines or from reasoning, never from False Friends itself. **Which Python:** if Python 3.13 is installed, the tests use it live. If not, they use answers recorded from real Python by [`test/record.js`](test/record.js) and print `Python not found: using recorded answers from 3.13`. CI runs both ways.
+
+## Edge cases
+
+**Covered, each by a test:**
+
+- **Empty:** the empty pattern, a pattern of spaces, `()`, `a|`, empty standard input.
+- **Malformed:** `[`, `(`, `a**`, a trailing backslash, invalid UTF-8, a null byte, unknown options, two patterns, an unknown Python version, a missing file.
+- **Huge:** 100,000 characters, 10,000 nested groups, `a{999999999}`.
+- **Ambiguous:** `/^\d+$/` with its slashes ("did you mean `^\d+$`?"), `/x/i`, a pasted newline at the end, the newline `echo` adds to a pipe, `(a+)+$`.
+- **Lone surrogates** in the pattern are refused by name.
+- **Syntax the languages read differently:** `a++`, `(?>a)`, `\A`, `\Z`, `a{,2}`, `[]a]`, `[]`, `[^]`, `\p{L}`, `\cA`, `\u{61}`, `(?P<n>a)` against `(?<n>a)`, duplicate group names, octal and group-reference escapes, and more: 94 rows in [`test/support/reading-patterns.js`](test/support/reading-patterns.js).
+
+**Not covered yet,** each answered NOT SUPPORTED or UNDECIDED rather than guessed:
+
+- Lookaheads such as `(?=a)` (stage 4). `(?![\s\S])`, meaning "end of string", is supported.
+- Flags: ignore-case, multi-line, dot-matches-all, `re.ASCII`, `re.match` and `re.fullmatch` (stage 5). Inline flags such as `(?i)`.
+- Python 3.12, 3.14 and 3.15 (stage 6), and JavaScript without the `u` flag (stage 7).
+- Possessive repeats `a++` and atomic groups `(?>...)` in Python, `\N{...}` names, `\p{...}` properties, conditional groups.
+- **Never supported:** backreferences and lookbehind. They need a different kind of machine, and they are rare in the patterns people share between the two languages.
+- **Limits:** patterns over 4,096 characters, repeats over 1,000, nesting over 64, more than 25,000 machine states or 2 seconds. `(?:a|b)*a(?:a|b){20}$` needs over 2 million states this way and is UNDECIDED until the second method in stage 4.
+- Strings containing lone surrogates.
+
+## Main decisions
+
+- **Prove, don't sample.** Random testing almost never finds `"\u0660"`. Walking both machines over every string either proves SAME or finds the shortest counterexample.
+- **The real engines are the referee.** Every verdict is checked live, and a disagreement stops the tool with an error. JavaScript's "does it load?" always comes from the engine itself.
+- **One parser, two rule sets.** Reading both languages with one parser keeps every difference in one visible table. Test 7 guards against the risk that comes with it: a misreading shared by both languages could hide a difference.
+- **No dependencies.** Plain JavaScript modules, run by Node directly, so `git clone` then `node src/cli.js` just works.
+- **Plain ASCII everywhere.** Witnesses are often invisible characters, so output and source escape everything outside printable ASCII.
+
+## How AI tools were used
+
+I planned False Friends before the competition and built it during the window with **Claude Code** (Anthropic's Claude Opus 5.5) as a pair programmer: it wrote most of the code and tests to my plan, and ran the checks against the real engines. Every expected answer in the tests comes from real Python and real JavaScript, never from the tool or from the AI. I can explain every part of the code; the design notes in each file's opening comment say why it is built the way it is.

@@ -177,6 +177,11 @@ export class PythonEngine {
     return this.request({ op: 'check', pattern, strings });
   }
 
+  /** Python's own reading of the pattern: its width and group count (for tests). */
+  shape(pattern) {
+    return this.request({ op: 'shape', pattern });
+  }
+
   /** Unicode names of each character, from Python's own unicodedata. */
   async names(text) {
     return (await this.request({ op: 'names', text })).names;

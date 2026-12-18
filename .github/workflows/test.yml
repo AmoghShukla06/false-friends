@@ -1,0 +1,29 @@
+# Runs the whole test suite on every push: once against real Python, and once with
+# Python hidden, to prove the recorded answers alone are enough for a judge's
+# machine without a matching Python. Kept to one Linux job while the repository
+# is private (private repositories have limited Actions minutes); the full
+# Windows, macOS and Linux matrix with every Python version comes with stage 6.
+name: test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Tests with live Python
+        run: npm test
+      - name: Tests with recorded answers only
+        run: npm test
+        env:
+          FALSE_FRIENDS_RECORDED: '1'

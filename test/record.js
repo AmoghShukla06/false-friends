@@ -1,0 +1,58 @@
+// Records real Python's answers, for machines where no matching Python is installed.
+//
+//   node test/record.js
+//
+// Uses the installed Python (the same one the tests would use) and writes
+// test/recorded/<name>-<version>.json. The tests read these files only when no
+// live Python is available, and say so; with live Python they ignore them.
+
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { findPythons } from '../src/engines.js';
+import { VERSION, LIVE, python, stopPython } from './support/python.js';
+import { allStrings, encodeBits, SMALL_WORLD_CHARS } from './support/text.js';
+import { smallWorldPatterns, randomPatterns } from './support/patterns.js';
+import { SYNTAX_ROWS, READING_PATTERNS } from './support/reading-patterns.js';
+
+if (!LIVE) {
+  console.error('No installed Python matches a character table, so there is nothing to record.');
+  process.exit(1);
+}
+
+const STRINGS = allStrings(SMALL_WORLD_CHARS, 3);
+const folder = new URL('./recorded/', import.meta.url);
+mkdirSync(folder, { recursive: true });
+
+// One pattern per line keeps the files readable and their diffs small.
+function save(name, entries) {
+  const lines = Object.entries(entries).map(([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)}`);
+  const file = new URL(`${name}-${VERSION}.json`, folder);
+  writeFileSync(file, `{\n${lines.join(',\n')}\n}\n`);
+  console.log(`wrote ${fileURLToPath(file)} (${lines.length} entries)`);
+}
+
+const py = await python();
+console.log(`recording ${py.name}`);
+
+const [install] = findPythons(VERSION);
+const generator = fileURLToPath(new URL('../tools/make-tables.py', import.meta.url));
+save('every-character', JSON.parse(execFileSync(install.command, [...install.args, '-X', 'utf8', '-I', generator, '--json'], { encoding: 'utf8', maxBuffer: 1 << 26 })));
+
+const small = {};
+for (const pattern of smallWorldPatterns()) small[pattern] = encodeBits((await py.check(pattern, STRINGS)).results);
+save('small-world', small);
+
+const reading = {};
+for (const pattern of new Set([...READING_PATTERNS, ...SYNTAX_ROWS, ...randomPatterns(3000)])) {
+  const loaded = await py.check(pattern, STRINGS);
+  const entry = { loads: loaded.loads };
+  if (loaded.loads) {
+    entry.bits = encodeBits(loaded.results);
+    const shape = await py.shape(pattern);
+    if (shape.loads) Object.assign(entry, { width: shape.width, groups: shape.groups });
+  }
+  reading[pattern] = entry;
+}
+save('reading', reading);
+await stopPython();
