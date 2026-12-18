@@ -1,0 +1,159 @@
+// Every rule where Python and JavaScript read the same regex differently, side by side.
+//
+// "Python" means the `re` module with no flags, searching a str: re.search(pattern, s).
+// "JavaScript" means new RegExp(pattern, "u").test(s). The u flag is what JSON Schema
+// recommends, and it makes JavaScript read the pattern by code points, like Python.
+//
+// The syntax differences (which escapes exist, how `{` is read, and so on) live in
+// parse.js next to the code that reads them. This file holds the meaning of the
+// pieces that both languages accept but understand differently.
+
+import { CharSet } from './charset.js';
+import { PYTHON_TABLES } from './tables/index.js';
+
+const NEWLINE = 0x0a;
+
+// JavaScript's character classes are fixed lists in the ECMAScript standard.
+// https://tc39.es/ecma262/2025/#sec-compiletocharset (CharacterClassEscape)
+const JS_DIGIT = CharSet.range(0x30, 0x39);
+const JS_WORD = CharSet.fromRanges([
+  [0x30, 0x39],
+  [0x41, 0x5a],
+  [0x5f, 0x5f],
+  [0x61, 0x7a],
+]);
+// WhiteSpace and LineTerminator: https://tc39.es/ecma262/2025/#sec-white-space
+const JS_SPACE = CharSet.fromRanges([
+  [0x09, 0x0d],
+  [0x20, 0x20],
+  [0xa0, 0xa0],
+  [0x1680, 0x1680],
+  [0x2000, 0x200a],
+  [0x2028, 0x2029],
+  [0x202f, 0x202f],
+  [0x205f, 0x205f],
+  [0x3000, 0x3000],
+  [0xfeff, 0xfeff],
+]);
+// `.` stops at any LineTerminator: https://tc39.es/ecma262/2025/#sec-line-terminators
+const JS_LINE_TERMINATORS = CharSet.of(0x0a, 0x0d, 0x2028, 0x2029);
+
+/**
+ * The rules a Python reading can switch to JavaScript's. Explaining a difference
+ * means finding which of these switches makes the two languages agree.
+ * Each test in test/break-it.test.js turns one rule off and expects a named failure.
+ */
+export const RULES = {
+  dollar: {
+    label: '$',
+    why: "Python's $ also matches just before a newline at the very end. JavaScript's $ matches only at the end.",
+    docs: 'https://docs.python.org/3/library/re.html#regular-expression-syntax',
+  },
+  digit: {
+    label: '\\d',
+    why: "Python's \\d accepts digits from many scripts. JavaScript's is 0-9 only.",
+    docs: 'https://docs.python.org/3/library/re.html#regular-expression-syntax',
+  },
+  word: {
+    label: '\\w',
+    why: "Python's \\w accepts letters and digits from every script. JavaScript's is A-Z, a-z, 0-9 and _ only.",
+    docs: 'https://docs.python.org/3/library/re.html#regular-expression-syntax',
+  },
+  space: {
+    label: '\\s',
+    why: "Python's \\s and JavaScript's \\s list different space characters.",
+    docs: 'https://docs.python.org/3/library/re.html#regular-expression-syntax',
+  },
+  dot: {
+    label: '.',
+    why: "Python's . excludes only \\n. JavaScript's also excludes \\r, U+2028 and U+2029.",
+    docs: 'https://tc39.es/ecma262/2025/#sec-line-terminators',
+  },
+  boundary: {
+    label: '\\b and \\B',
+    why: "\\b and \\B use each language's own idea of a word character. Python counts letters from every script. JavaScript counts A-Z, a-z, 0-9 and _ only.",
+    docs: 'https://docs.python.org/3/library/re.html#regular-expression-syntax',
+  },
+  emptyNonBoundary: {
+    label: '\\B on an empty string',
+    why: 'In Python 3.12 and 3.13, \\B never matches an empty string. JavaScript, and Python from 3.14, match it.',
+    docs: 'https://docs.python.org/3.14/whatsnew/3.14.html#re',
+  },
+};
+
+/** Python versions this tool knows, and the rules that changed between them. */
+export const PYTHON_VERSIONS = {
+  '3.12': { emptyNonBoundaryFails: true, lowerZ: false },
+  '3.13': { emptyNonBoundaryFails: true, lowerZ: false },
+  '3.14': { emptyNonBoundaryFails: false, lowerZ: true },
+  '3.15': { emptyNonBoundaryFails: false, lowerZ: true },
+};
+
+/** Versions with a generated character table, newest first. */
+export function availablePythonVersions() {
+  return Object.keys(PYTHON_TABLES).sort(compareVersions).reverse();
+}
+
+export function compareVersions(a, b) {
+  const [a1, a2] = a.split('.').map(Number);
+  const [b1, b2] = b.split('.').map(Number);
+  return a1 - b1 || a2 - b2;
+}
+
+export function javascript() {
+  return {
+    lang: 'javascript',
+    name: 'JavaScript',
+    digit: JS_DIGIT,
+    word: JS_WORD,
+    space: JS_SPACE,
+    dot: JS_LINE_TERMINATORS.complement(),
+    wordChars: JS_WORD,
+    dollar: 'end',
+    emptyNonBoundaryFails: false,
+    lowerZ: false,
+    switched: [],
+  };
+}
+
+/**
+ * @param {string} version such as '3.13'
+ * @param {{asJavaScript?: string[]}} options rules from RULES to replace with JavaScript's
+ */
+export function python(version, { asJavaScript = [] } = {}) {
+  const table = PYTHON_TABLES[version];
+  const rules = PYTHON_VERSIONS[version];
+  if (!table || !rules) {
+    throw new Error(`No character table for Python ${version}. Available: ${availablePythonVersions().join(', ')}`);
+  }
+  const word = CharSet.fromBounds(table.word);
+  const dialect = {
+    lang: 'python',
+    name: `Python ${version}`,
+    version,
+    digit: CharSet.fromBounds(table.digit),
+    word,
+    space: CharSet.fromBounds(table.space),
+    // Without re.DOTALL, `.` matches anything except \n.
+    dot: CharSet.of(NEWLINE).complement(),
+    // \b and \B use the same test as \w: str.isalnum() or "_".
+    wordChars: word,
+    // Without re.MULTILINE, $ matches at the end or just before a final \n.
+    dollar: 'endOrFinalNewline',
+    emptyNonBoundaryFails: rules.emptyNonBoundaryFails,
+    lowerZ: rules.lowerZ,
+    switched: [...asJavaScript],
+  };
+  const js = javascript();
+  for (const rule of asJavaScript) {
+    if (rule === 'dollar') dialect.dollar = js.dollar;
+    else if (rule === 'digit') dialect.digit = js.digit;
+    else if (rule === 'word') dialect.word = js.word;
+    else if (rule === 'space') dialect.space = js.space;
+    else if (rule === 'dot') dialect.dot = js.dot;
+    else if (rule === 'boundary') dialect.wordChars = js.wordChars;
+    else if (rule === 'emptyNonBoundary') dialect.emptyNonBoundaryFails = js.emptyNonBoundaryFails;
+    else throw new Error(`Unknown rule: ${rule}`);
+  }
+  return dialect;
+}
