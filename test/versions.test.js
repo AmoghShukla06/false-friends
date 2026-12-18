@@ -20,6 +20,7 @@ function behaviour(version) {
   const answers = new Map();
   for (const [pattern, bits] of Object.entries(load('small-world', version))) answers.set(`small-world ${pattern}`, JSON.stringify(bits));
   for (const [pattern, answer] of Object.entries(load('reading', version))) answers.set(`reading ${pattern}`, JSON.stringify(answer));
+  for (const [pattern, bits] of Object.entries(load('long-strings', version))) answers.set(`long-strings ${pattern}`, JSON.stringify(bits));
   return answers;
 }
 
@@ -32,9 +33,9 @@ function differences(a, b) {
 
 const rulesOf = (version) => JSON.stringify(PYTHON_VERSIONS[version]);
 
-test('the recordings cover every Python version with a table, for the same 6,018 patterns', () => {
+test('the recordings cover every Python version with a table, for the same 6,143 patterns', () => {
   const sizes = VERSIONS.map((version) => behaviour(version).size);
-  assert.deepEqual(sizes, VERSIONS.map(() => 6018));
+  assert.deepEqual(sizes, VERSIONS.map(() => 6143));
 });
 
 for (const [a, b] of [['3.12', '3.13'], ['3.14', '3.15']]) {

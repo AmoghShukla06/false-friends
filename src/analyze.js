@@ -13,7 +13,7 @@ import { Backward, hasLook, matcher } from './backward.js';
 import { parse, PatternError, Unsupported, LimitReached } from './parse.js';
 import { python, javascript, availablePythonVersions } from './dialects.js';
 import { Alphabet, Machine, setsOf } from './machine.js';
-import { compareMachines, sameReading, sampleStrings, DEFAULT_SEARCH_LIMITS } from './compare.js';
+import { compareMachines, sameReading, sampleStrings, extraLimits, DEFAULT_SEARCH_LIMITS } from './compare.js';
 import { explainDifferences } from './explain.js';
 import { findFix } from './fix.js';
 import { hintsFor } from './hints.js';
@@ -23,10 +23,11 @@ export const VERDICTS = ['same', 'different', 'wont-load', 'not-supported', 'und
 /**
  * @param {string} pattern
  * @param {{python?: string, limits?: object, javaScriptLoads?: (pattern: string) => string | null,
- *   explain?: boolean, fix?: boolean, verdictOnly?: boolean}} options
+ *   explain?: boolean, fix?: boolean, verdictOnly?: boolean, method?: 'forward' | 'backward'}} options
  *   javaScriptLoads returns null if JavaScript loads the pattern, or the error message.
  *   verdictOnly skips the causes, the other-way string, the fix and the samples (for bulk tests).
  *   fix: false skips the portable version (src/fix.js), which checks its own candidates.
+ *   method: one matching method only, for checks inside a larger answer (see compareReadings).
  *   It defaults to asking this process's own RegExp, which is the real engine.
  */
 export function analyze(pattern, options = {}) {
@@ -92,7 +93,7 @@ function calculate(pattern, options) {
   }
 
   const samples = () => (options.verdictOnly ? [] : samplesFor(py.ast, pyDialect, js.ast, jsDialect));
-  const outcome = compareReadings(py.ast, pyDialect, js.ast, jsDialect, limits);
+  const outcome = compareReadings(py.ast, pyDialect, js.ast, jsDialect, limits, undefined, options.method ?? 'both');
   if (outcome.verdict === 'error') return { ...base, ...outcome };
   if (outcome.verdict === 'same') {
     return {
@@ -100,6 +101,7 @@ function calculate(pattern, options) {
       verdict: 'same',
       proof: outcome.proof,
       methods: outcome.methods,
+      oneWay: outcome.oneWay,
       states: outcome.states,
       samples: samples(),
     };
@@ -113,18 +115,23 @@ function calculate(pattern, options) {
     witness: outcome.witness,
     matchedBy: outcome.matchedBy,
     methods: outcome.methods,
+    oneWay: outcome.oneWay,
     states: outcome.states,
   };
   if (options.verdictOnly) return result;
+  // Every follow-up search uses the method that settled the answer.
+  const method = outcome.methods.includes('forward') ? 'forward' : 'backward';
+  const follow = (pa, pd, ja, jd, lim, only) => compareReadings(pa, pd, ja, jd, lim, only, method);
+  const tools = { analyze: (p, o) => analyze(p, { ...o, method }), compareReadings: follow };
   // The shortest string the other way round, if there is one: for \bcaf\u00e9\b,
   // "caf\u00e9" matches only in Python but "caf\u00e90" matches only in JavaScript.
   const otherSide = outcome.matchedBy === 'python' ? 'b' : 'a';
-  const other = compareReadings(py.ast, pyDialect, js.ast, jsDialect, limits, otherSide);
+  const other = follow(py.ast, pyDialect, js.ast, jsDialect, extraLimits(limits), otherSide);
   if (other.verdict === 'error') return { ...base, ...other };
   if (other.verdict === 'different') result.otherWay = { witness: other.witness, matchedBy: other.matchedBy };
 
   if (options.explain !== false) {
-    const causes = explainDifferences(pattern, version, outcome.witness, limits, compareReadings);
+    const causes = explainDifferences(pattern, version, outcome.witness, limits, follow);
     // Later causes were found with earlier rules switched. Record what the real,
     // unswitched languages do on each cause's string, so it can be checked live.
     const alphabet = new Alphabet([...setsOf(py.ast, pyDialect), ...setsOf(js.ast, jsDialect)]);
@@ -132,26 +139,37 @@ function calculate(pattern, options) {
     const jm = matcher(js.ast, jsDialect, alphabet);
     result.causes = causes.map((cause) => ({ ...cause, python: pm.matches(cause.witness), javascript: jm.matches(cause.witness) }));
   }
-  if (options.fix !== false) Object.assign(result, findFix(result, limits, { analyze, compareReadings }));
+  if (options.fix !== false) Object.assign(result, findFix(result, limits, tools));
   return result;
 }
 
+const METHODS = { forward: Machine, backward: Backward };
+
+// After one method has finished, the other only checks it, on a smaller budget.
+export const CROSS_CHECK_STATES = 4096;
+
 /**
- * Compare two readings over every string. Shared with explain.js, which uses it
- * on readings with some Python rules switched to JavaScript's.
+ * Compare two readings over every string.
+ *
+ * @param {'both' | 'forward' | 'backward'} how 'both' for the answer the user
+ *   sees: left to right first, because its states are cheap, then right to left
+ *   as an independent check, or in its place when left to right runs out. The
+ *   follow-up searches (the other way round, the causes, the fix proofs) use
+ *   only the method that settled the answer. Lookaheads always go right to left.
  */
-export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits, only = undefined) {
+export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits, only = undefined, how = 'both') {
   const identical = sameReading(pyAst, jsAst);
+  // Identical readings behave identically. For the answer shown, the walks run
+  // anyway, as a check on that shortcut.
+  if (identical && how !== 'both') return { verdict: 'same', proof: 'identical-reading', methods: [] };
   const alphabet = new Alphabet([...setsOf(pyAst, pyDialect), ...setsOf(jsAst, jsDialect)]);
-  const look = hasLook(pyAst) || hasLook(jsAst);
-  function run(Type, budget) {
+  function run(method, budget) {
     try {
-      const a = new Type(pyAst, pyDialect, alphabet);
-      const b = new Type(jsAst, jsDialect, alphabet);
-      const answer = compareMachines(a, b, budget, only);
+      const Type = METHODS[method];
+      const answer = compareMachines(new Type(pyAst, pyDialect, alphabet), new Type(jsAst, jsDialect, alphabet), budget, only);
       if (answer.verdict !== 'different') return answer;
-      const groups = Type === Backward ? answer.groups.reverse() : answer.groups;
-      return { verdict: 'different', witness: groups.map(g => String.fromCodePoint(alphabet.examples[g])).join(''),
+      const groups = method === 'backward' ? answer.groups.reverse() : answer.groups;
+      return { verdict: 'different', witness: groups.map((g) => String.fromCodePoint(alphabet.examples[g])).join(''),
         matchedBy: answer.acceptedBy === 'a' ? 'python' : 'javascript', states: answer.states };
     } catch (error) {
       if (error instanceof LimitReached) return { verdict: 'undecided', reason: error.message, checkedLength: -1 };
@@ -159,34 +177,39 @@ export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits, only
     }
   }
 
-  // Each direction has its own state space. One can be exponential when the
-  // other is tiny. Give the second walk a smaller budget after a complete proof.
-  const reverse = run(Backward, limits);
-  const forward = look ? null : run(Machine, reverse.verdict === 'undecided' ? limits :
-    { ...limits, states: Math.min(limits.states, 2048) });
-  const complete = [forward, reverse].filter(r => r && r.verdict !== 'undecided');
-  const methods = [forward && forward.verdict !== 'undecided' && 'forward',
-    reverse.verdict !== 'undecided' && 'backward'].filter(Boolean);
-  const failure = { verdict: 'error', error: 'The matching methods disagree. No verdict was issued.' };
+  const lookahead = hasLook(pyAst) || hasLook(jsAst);
+  const order = lookahead ? ['backward'] : how === 'both' ? ['forward', 'backward'] : [how];
+  const runs = [[order[0], run(order[0], limits)]];
+  if (order[1]) {
+    const firstDone = runs[0][1].verdict !== 'undecided';
+    runs.push([order[1], run(order[1], firstDone ? { ...limits, states: Math.min(limits.states, CROSS_CHECK_STATES) } : limits)]);
+  }
+  const complete = runs.filter(([, r]) => r.verdict !== 'undecided');
+  const methods = complete.map(([method]) => method);
+  // Why an answer was proved only one way, for the output.
+  const unfinished = runs.find(([, r]) => r.verdict === 'undecided');
+  const oneWay = lookahead ? 'lookahead' : unfinished && { method: unfinished[0], reason: unfinished[1].reason };
+  const failure = { verdict: 'error', error: 'The two matching methods disagree. No verdict was issued.' };
   if (!complete.length) {
     if (identical) return { verdict: 'same', proof: 'identical-reading', methods };
-    return reverse;
+    // Report the walk that got furthest.
+    return runs.map(([, r]) => r).reduce((x, y) => (y.checkedLength > x.checkedLength ? y : x));
   }
-  const best = complete[0];
-  if (complete.some(r => r.verdict !== best.verdict)) return failure;
-  if (best.verdict === 'same') return { ...best, methods, proof: identical ? 'identical-reading' : 'every-string' };
-  if (identical || complete.some(r => Array.from(r.witness).length !== Array.from(best.witness).length)) return failure;
-  // Ties can yield different witnesses. Replay both in each completed method.
+  const best = complete[0][1];
+  if (complete.some(([, r]) => r.verdict !== best.verdict)) return failure;
+  if (best.verdict === 'same') return { ...best, methods, oneWay, proof: identical ? 'identical-reading' : 'every-string' };
+  const length = (text) => Array.from(text).length;
+  if (identical || complete.some(([, r]) => length(r.witness) !== length(best.witness))) return failure;
+  // The walks worked on groups of characters, and ties can give different
+  // strings. Replay every witness, as a real string, on each finished method.
   for (const method of methods) {
-    const Type = method === 'forward' ? Machine : Backward;
-    const a = new Type(pyAst, pyDialect, alphabet);
-    const b = new Type(jsAst, jsDialect, alphabet);
-    for (const r of complete) {
-      if (a.matches(r.witness) !== (r.matchedBy === 'python') ||
-          b.matches(r.witness) !== (r.matchedBy === 'javascript')) return failure;
+    const a = new METHODS[method](pyAst, pyDialect, alphabet);
+    const b = new METHODS[method](jsAst, jsDialect, alphabet);
+    for (const [, r] of complete) {
+      if (a.matches(r.witness) !== (r.matchedBy === 'python') || b.matches(r.witness) !== (r.matchedBy === 'javascript')) return failure;
     }
   }
-  return { ...best, methods };
+  return { ...best, methods, oneWay };
 }
 
 // Strings for the real engines to confirm a SAME verdict (see engines.js).

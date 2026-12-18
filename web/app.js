@@ -4,7 +4,7 @@
 
 import { RULES, availablePythonVersions } from '../src/dialects.js';
 import { checkLive } from '../src/live.js';
-import { showString, escapeChar, copyFormats } from '../src/format.js';
+import { showString, escapeChar, copyFormats, provedText } from '../src/format.js';
 import { BrowserJavaScriptEngine, PyodideEngine } from './engines.js';
 import { cellsFor, namesLine } from './characters.js';
 import { EXAMPLES, FIRST, SEMVER } from './examples.js';
@@ -229,11 +229,13 @@ function render(result, names = null) {
       entry.append(el('p', 'proof', result.proof === 'identical-reading'
         ? 'Proof: both languages read every part of this pattern identically.'
         : `Proof: every string was covered by walking both matching machines side by side (${result.states.toLocaleString('en')} pairs of states), and no pair splits them.`));
+      if (provedText(result)) entry.append(el('p', 'proof', provedText(result)));
       break;
     case 'different': {
       const winner = result.matchedBy === 'python' ? py : 'JavaScript';
       const loser = result.matchedBy === 'python' ? 'JavaScript' : py;
       entry.append(el('p', 'summary', `${winner} matches a string that ${loser} doesn't. No shorter string splits them.`));
+      if (provedText(result)) entry.append(el('p', 'proof', provedText(result)));
       entry.append(stringsTable(result, names));
       entry.append(fixSection(result, names));
       break;
@@ -266,13 +268,6 @@ function render(result, names = null) {
   }
 
   for (const note of [...(result.notes ?? []), ...(result.live?.notes ?? [])]) entry.append(el('p', 'note', note));
-  if (result.methods?.length && ['same', 'different'].includes(result.verdict)) {
-    const message = result.methods.length === 2
-      ? (result.verdict === 'same' ? 'Proved two ways. Both search directions agree.' :
-        'Forward and backward searches agree on the shortest length.')
-      : (result.methods[0] === 'backward' ? 'Checked from right to left.' : 'Checked from left to right.');
-    entry.append(el('p', 'proof', message));
-  }
   entry.append(liveLine(result));
   answer.replaceChildren(entry);
 }

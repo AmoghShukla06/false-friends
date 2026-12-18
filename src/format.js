@@ -69,3 +69,25 @@ export function copyFormats(pattern) {
     python: pythonString(pattern),
   };
 }
+
+const DIRECTIONS = { forward: 'left to right', backward: 'right to left' };
+
+/**
+ * How a SAME or DIFFERENT verdict was proved, in words: by both matching
+ * methods (src/machine.js and src/backward.js) or by one, and why only one.
+ * Null when no walk was needed or none finished.
+ */
+export function provedText(result) {
+  const methods = result.methods ?? [];
+  if (methods.length === 2) {
+    return result.verdict === 'same'
+      ? 'Proved two ways: left to right and right to left each cover every string.'
+      : 'Proved two ways: left to right and right to left find the same shortest length.';
+  }
+  if (methods.length !== 1) return null;
+  const way = DIRECTIONS[methods[0]];
+  if (result.oneWay === 'lookahead') return `Proved one way, ${way}: only that method reads lookaheads.`;
+  const other = result.oneWay ? DIRECTIONS[result.oneWay.method] : null;
+  if (other) return `Proved one way, ${way}. ${other[0].toUpperCase()}${other.slice(1)} stopped at ${result.oneWay.reason}.`;
+  return `Proved one way, ${way}.`;
+}

@@ -55,6 +55,8 @@ export const SAME = [
   raw`(?:a*)*`,
   raw`(?:|a)+`,
   '',
+  raw`(?=a)a`,
+  raw`a(?![.\n])`,
 ];
 
 // Strings that must match in both, to show SAME is not "matches nothing".

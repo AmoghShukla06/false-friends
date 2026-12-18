@@ -12,7 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { findPythons } from '../src/engines.js';
 import { VERSION, LIVE, python, stopPython } from './support/python.js';
 import { allStrings, encodeBits, SMALL_WORLD_CHARS } from './support/text.js';
-import { smallWorldPatterns, randomPatterns } from './support/patterns.js';
+import { smallWorldPatterns, randomPatterns, LOOKAHEAD_PATTERNS } from './support/patterns.js';
+import { longStringCases } from './support/long-strings.js';
 import { SYNTAX_ROWS, READING_PATTERNS } from './support/reading-patterns.js';
 import { CLASS_CASES, LITERAL_TEXTS } from './support/fix-cases.js';
 import { asciiJson } from '../src/format.js';
@@ -42,7 +43,7 @@ const generator = fileURLToPath(new URL('../tools/make-tables.py', import.meta.u
 save('every-character', JSON.parse(execFileSync(install.command, [...install.args, '-X', 'utf8', '-I', generator, '--json'], { encoding: 'utf8', maxBuffer: 1 << 26 })));
 
 const small = {};
-for (const pattern of smallWorldPatterns()) small[pattern] = encodeBits((await py.check(pattern, STRINGS)).results);
+for (const pattern of [...smallWorldPatterns(), ...LOOKAHEAD_PATTERNS]) small[pattern] = encodeBits((await py.check(pattern, STRINGS)).results);
 save('small-world', small);
 
 const reading = {};
@@ -66,4 +67,8 @@ save('fix-classes', classes);
 const literals = {};
 for (const text of LITERAL_TEXTS) literals[text] = await py.literal(text);
 save('fix-literals', literals);
+// For test/long-strings.test.js (test 4).
+const long = {};
+for (const { pattern, strings } of longStringCases()) long[pattern] = encodeBits((await py.check(pattern, strings)).results);
+save('long-strings', long);
 await stopPython();

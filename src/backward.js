@@ -20,8 +20,12 @@ export class Backward {
     this.word = alphabet.maskOf(dialect.wordChars);
     this.graphs = [];
     this.size = 0;
+    // Which groups each character set accepts, worked out once per set.
+    this.masks = new Map();
     this.main = this.graph(ast);
     this.work = 0;
+    // resolve() marks vertices with a fresh number instead of building sets.
+    this.stamp = 0;
   }
 
   // Edges point back to possible predecessors. Each graph has a separate
@@ -30,7 +34,7 @@ export class Backward {
     const graph = {};
     const vertex = () => {
       if (++this.size > 12000) throw new LimitReached('reverse graph too large');
-      const v = { id: this.size, incoming: [], graph };
+      const v = { id: this.size, incoming: [], graph, yes: 0, seed: 0 };
       return v;
     };
     const edge = (from, to, test) => to.incoming.push({ from, test });
@@ -38,8 +42,11 @@ export class Backward {
       switch (node.type) {
         case 'empty': return edge(from, to);
         case 'group': return build(node.item, from, to);
-        case 'assert':
-        case 'set': return edge(from, to, node);
+        case 'assert': return edge(from, to, node);
+        case 'set': {
+          if (!this.masks.has(node.set)) this.masks.set(node.set, this.alphabet.maskOf(node.set));
+          return edge(from, to, { type: 'set', mask: this.masks.get(node.set) });
+        }
         case 'look': return edge(from, to, { ...node, graph: this.graph(node.item) });
         case 'alt':
           for (const item of node.items) build(item, from, to);
@@ -86,24 +93,26 @@ export class Backward {
   }
 
   initial() {
-    return { seeds: [], empty: true, finalLF: false, word: false, later: false };
+    return { matched: false, seeds: [], empty: true, finalLF: false, word: false };
   }
 
   key(s) {
-    return [Number(s.empty), Number(s.finalLF), Number(s.word), Number(s.later), ...s.seeds.map(v => v.id)].join(',');
+    if (s.matched) return 'M';
+    return [Number(s.empty), Number(s.finalLF), Number(s.word), ...s.seeds.map((v) => v.id)].join(',');
   }
 
   // 'left' is the character about to be prepended, or -1 at the true
   // beginning. Nothing to the left of that character can affect this cursor.
   resolve(s, left) {
     if ((this.work += this.size) > 30000000) throw new LimitReached('reverse search work limit');
+    const stamp = ++this.stamp;
     const first = left === -1;
     const boundary = Boolean(this.word[left]) !== s.word;
-    const yes = new Set(s.seeds);
+    for (const v of s.seeds) v.yes = stamp;
     const seeds = [];
     const passes = (test) => {
       if (!test) return true;
-      if (test.type === 'look') return yes.has(test.graph.start) !== test.negate;
+      if (test.type === 'look') return (test.graph.start.yes === stamp) !== test.negate;
       switch (test.kind) {
         case 'start': return first;
         case 'end': return s.empty;
@@ -113,39 +122,47 @@ export class Backward {
         default: throw new Error('Unknown reverse assertion ' + test.kind);
       }
     };
-    // Least fixed point. Only successful positions enter the queue, once
-    // each, so nullable loops terminate without assuming a match.
+    // Least fixed point. Only successful positions enter the stack, once
+    // each, so nullable loops terminate without assuming a match. Inner
+    // lookaheads come first in this.graphs, so each is settled before its parent asks.
     for (const graph of this.graphs) {
       const stack = [graph.end, ...(s.byGraph?.get(graph) ?? [])];
-      yes.add(graph.end);
+      graph.end.yes = stamp;
       while (stack.length) {
         for (const { from, test } of stack.pop().incoming) {
           if (test?.type === 'set') {
-            if (!first && test.set.has(this.alphabet.examples[left])) seeds.push(from);
-          } else if (!yes.has(from) && passes(test)) {
-            yes.add(from);
+            if (!first && test.mask[left] && from.seed !== stamp) {
+              from.seed = stamp;
+              seeds.push(from);
+            }
+          } else if (from.yes !== stamp && passes(test)) {
+            from.yes = stamp;
             stack.push(from);
           }
         }
       }
     }
-    return { seeds, later: s.later || yes.has(this.main.start) };
+    return { seeds, found: this.main.start.yes === stamp };
   }
 
   step(s, group) {
+    // A match found inside the suffix stays found whatever is put before it,
+    // so every such state is the same state.
+    if (s.matched) return s;
     const result = this.resolve(s, group);
-    const seeds = [...new Set(result.seeds)].sort((a,b) => a.id - b.id);
+    if (result.found) return MATCHED;
+    const seeds = result.seeds.sort((a, b) => a.id - b.id);
     const byGraph = new Map();
     for (const v of seeds) {
       if (!byGraph.has(v.graph)) byGraph.set(v.graph, []);
       byGraph.get(v.graph).push(v);
     }
-    return { seeds, byGraph, later: result.later, empty: false,
+    return { matched: false, seeds, byGraph, empty: false,
       finalLF: s.empty && group === this.alphabet.newline, word: Boolean(this.word[group]) };
   }
 
   acceptsAtEnd(s) {
-    return this.resolve(s, -1).later;
+    return s.matched || this.resolve(s, -1).found;
   }
 
   matches(text) {
@@ -155,3 +172,5 @@ export class Backward {
     return this.acceptsAtEnd(s);
   }
 }
+
+const MATCHED = Object.freeze({ matched: true, seeds: [], empty: false, finalLF: false, word: false });

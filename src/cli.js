@@ -16,7 +16,7 @@ import { analyze } from './analyze.js';
 import { availablePythonVersions, RULES } from './dialects.js';
 import { JavaScriptEngine, PythonEngine, findPythons } from './engines.js';
 import { checkLive } from './live.js';
-import { showString, asciiJson, codePoints, copyFormats } from './format.js';
+import { showString, asciiJson, codePoints, copyFormats, provedText } from './format.js';
 
 const USAGE = `false-friends: does this regex mean the same in Python and JavaScript?
 
@@ -185,11 +185,13 @@ function render(result, names) {
     case 'same':
       row('SAME', `${py} and JavaScript agree on every string`);
       row('proof', result.proof === 'identical-reading' ? 'both languages read the pattern identically' : `every reachable pair of states checked (${result.states.toLocaleString('en')})`);
+      if (provedText(result)) row('', provedText(result));
       break;
     case 'different': {
       const [winner, loser] = result.matchedBy === 'python' ? [py, 'JavaScript'] : ['JavaScript', py];
       row('DIFFERENT', `${winner} matches, ${loser} does not`);
       row('shortest', describe(result.witness, nameOf(result.witness)));
+      if (provedText(result)) row('', provedText(result));
       const [first, ...rest] = result.causes ?? [];
       if (first) row('why', reason(first));
       rest.forEach((cause) => {
@@ -230,11 +232,6 @@ function render(result, names) {
       break;
   }
 
-  if (result.methods?.length && ['same', 'different'].includes(result.verdict)) {
-    row('search', result.methods.length === 2
-      ? 'Forward and backward searches agree' + (result.verdict === 'different' ? ' on the shortest length' : '')
-      : result.methods[0] + ' search');
-  }
   if (result.live) {
     const live = result.live;
     if (result.verdict === 'different' && live.javascriptResults) {

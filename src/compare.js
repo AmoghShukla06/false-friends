@@ -12,6 +12,16 @@ export const DEFAULT_SEARCH_LIMITS = {
   milliseconds: 2000,
 };
 
+// Searches for extras, such as a string the other way round, can only end by
+// covering every state when there is none. They get a smaller budget, so the
+// answer stays quick; a verdict or a proof never uses it.
+export const EXTRA_STATES = 4096;
+
+/** Limits for a search whose answer is an extra, not a verdict or a proof. */
+export function extraLimits(limits) {
+  return { ...limits, states: Math.min(limits.states, EXTRA_STATES) };
+}
+
 /**
  * @param {import('./machine.js').Machine} a
  * @param {import('./machine.js').Machine} b built on the same Alphabet as `a`
@@ -24,9 +34,14 @@ export function compareMachines(a, b, limits = DEFAULT_SEARCH_LIMITS, only = und
   if (a.alphabet !== b.alphabet) throw new Error('both machines must share one alphabet');
   const groupCount = a.alphabet.size;
   const started = Date.now();
-  const first = { sa: a.initial(), sb: b.initial(), parent: null, group: -1, depth: 0 };
+  // A machine state turns up in many pairs: work out each of its steps once.
+  const nextA = stepper(a);
+  const nextB = stepper(b);
+  const sa = a.initial();
+  const sb = b.initial();
+  const first = { sa, sb, ka: a.key(sa), kb: b.key(sb), parent: null, group: -1, depth: 0 };
   const queue = [first];
-  const seen = new Set([key(a, b, first.sa, first.sb)]);
+  const seen = new Set([`${first.ka}#${first.kb}`]);
 
   for (let head = 0; head < queue.length; head++) {
     const entry = queue[head];
@@ -41,17 +56,19 @@ export function compareMachines(a, b, limits = DEFAULT_SEARCH_LIMITS, only = und
     // Both have found a match that no later character can undo.
     if (entry.sa.matched && entry.sb.matched) continue;
 
+    const rowA = nextA(entry.sa, entry.ka);
+    const rowB = nextB(entry.sb, entry.kb);
     for (let group = 0; group < groupCount; group++) {
-      const sa = a.step(entry.sa, group);
-      const sb = b.step(entry.sb, group);
-      const k = key(a, b, sa, sb);
+      const na = rowA(group);
+      const nb = rowB(group);
+      const k = `${na.k}#${nb.k}`;
       if (seen.has(k)) continue;
       if (seen.size >= limits.states) {
         const reason = `more than ${limits.states.toLocaleString('en')} states`;
         return { verdict: 'undecided', checkedLength: entry.depth - 1, reason, states: seen.size };
       }
       seen.add(k);
-      queue.push({ sa, sb, parent: entry, group, depth: entry.depth + 1 });
+      queue.push({ sa: na.s, sb: nb.s, ka: na.k, kb: nb.k, parent: entry, group, depth: entry.depth + 1 });
     }
   }
   return { verdict: 'same', states: seen.size };
@@ -59,6 +76,22 @@ export function compareMachines(a, b, limits = DEFAULT_SEARCH_LIMITS, only = und
 
 function key(a, b, sa, sb) {
   return `${a.key(sa)}#${b.key(sb)}`;
+}
+
+/** Steps of one machine, each worked out once per state and group. */
+function stepper(machine) {
+  const rows = new Map();
+  return (state, stateKey) => {
+    let row = rows.get(stateKey);
+    if (!row) rows.set(stateKey, (row = []));
+    return (group) => {
+      if (!row[group]) {
+        const s = machine.step(state, group);
+        row[group] = { s, k: machine.key(s) };
+      }
+      return row[group];
+    };
+  };
 }
 
 function pathTo(entry) {

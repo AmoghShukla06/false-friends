@@ -47,3 +47,12 @@ export function randomPatterns(count, seed = 7) {
   }
   return [...out];
 }
+
+// Lookaheads for tests 4 and 8: nested, negative, nullable and anchored ones.
+export const LOOKAHEAD_PATTERNS = [
+  '(?=a)a', '(?!)', '(?=)', 'a(?!b)', '(?=a|)b', 'a(?=^a)', 'a(?=a$)',
+  '(?=(?!a)b)b', '(?!a(?!b))a', '(?:(?=a)a?)*b', '^(?!(?:a|0)*$).*',
+  raw`(?=\b)\w+`, raw`(?=\B)`, raw`(?=a(?=\d))a`, raw`(?=(?:a?)*$)a`,
+  raw`a(?![.\n])`, raw`(?=^\d+$)(?!.*0)`, raw`^(?!.*\d)`, raw`(?=$)\n`,
+  raw`^(?=.*[A-Z])(?=.*\d).{8,}$`, raw`(?=(?:\w|$)+)\b`, raw`(?!(?=\s))`,
+];

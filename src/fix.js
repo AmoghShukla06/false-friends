@@ -17,6 +17,7 @@ import { parse } from './parse.js';
 import { python, javascript } from './dialects.js';
 import { SCALARS, MAX_CODE_POINT } from './charset.js';
 import { showString } from './format.js';
+import { extraLimits } from './compare.js';
 
 const BACKSLASH = '\\';
 
@@ -220,7 +221,7 @@ function pythonChange(original, candidate, version, limits, compareReadings) {
   const before = parse(original, py).ast;
   const after = parse(candidate, py).ast;
   const find = (only) => {
-    const outcome = compareReadings(before, py, after, py, limits, only);
+    const outcome = compareReadings(before, py, after, py, extraLimits(limits), only);
     if (outcome.verdict === 'different') return outcome.witness;
     return outcome.verdict === 'same' ? null : undefined;
   };
