@@ -95,30 +95,13 @@ test('quick start transcripts reproduce the exact calculated lines', () => {
   }
 });
 
-test('terminal and grid images show real CLI examples', () => {
-  // Normalise the optional Unicode name and Python version. Engine banners depend on the host.
-  const stable = (s) => s.replace(/Python 3\.1[2-5]/g, 'Python').replace(' ARABIC-INDIC DIGIT ZERO', '');
-  const lines = [];
-  const json = JSON.parse(cli(['--runtimes', '--no-live', '--json', '^\\d+$'], 1));
-  for (const [index, pattern] of [json.pattern, json.fix.pattern].entries()) {
-    const command = "$ node src/cli.js '" + pattern + "'";
-    const args = process.env.FALSE_FRIENDS_RECORDED === '1' ? ['--no-live', pattern] : [pattern];
-    lines.push(command, ...cli(args, index === 0 ? 1 : 0).split('\n').map(stable));
-  }
-  for (const theme of ['dark', 'light']) {
-    for (const variant of ['terminal', 'still']) {
-      const hero = read('docs/media/hero-' + variant + '-' + theme + '.svg');
-      const transcript = [...hero.matchAll(/<text [^>]*>(.*?)<\/text>/g)].slice(2);
-      assert.equal(transcript.length, 8);
-      for (const [, line] of transcript) assert.ok(lines.includes(stable(line)), line);
+test('every image in docs/media is drawn from the current tool output', () => {
+  // The generator recalculates each picture from the CLI and fails if a committed file differs.
+  const run = spawnSync(process.execPath, ['tools/make-media.mjs', '--check'], { cwd: root, encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  for (const theme of ['light', 'dark']) {
+    for (const name of ['hero', 'terminal', 'runtimes-grid', 'census']) {
+      assert.ok(readme.includes('docs/media/' + name + '-' + theme + '.svg'), name + ' ' + theme + ' is shown');
     }
-    const image = read('docs/media/runtimes-grid-' + theme + '.svg');
-    const labels = [...image.matchAll(/<text [^>]*>(.*?)<\/text>/g)].map((m) => m[1]);
-    const expected = json.runtimes.tests.flatMap((i) => {
-      const { witness, answers } = json.runtimes.behaviours[i];
-      const escaped = witness.split('').map((ch) => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0'));
-      return ['"' + escaped.join('') + '"', ...answers.map((yes) => yes ? 'Match' : 'No match')];
-    });
-    assert.deepEqual(labels.slice(8, -2), expected);
   }
 });

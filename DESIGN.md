@@ -64,7 +64,8 @@ Arrows point from a module to the modules that use it. Nothing in "Read" or "Dec
 | `src/tables/` | Generated data: each Python version's `\d`, `\w`, `\s` and case groups, written by `tools/make-tables.py` and `tools/make-case.py`. Not edited by hand. |
 | `web/` | The page. `app.js` wires the input, the address bar and the live checks; each panel (`verdict-panel.js`, `fix-panel.js`, `runtimes-panel.js`, `schema-panel.js`) builds one part of the answer. |
 | `web/workers/` | The calculation and the schema scan, off the page's main thread. |
-| `tools/` | Scripts run by hand: the table generators, the census, and `replay.mjs`, which checks an evidence file using only Node and Python. |
+| `tools/` | Scripts run by hand: the table generators, the census, `replay.mjs`, which checks an evidence file using only Node and Python, and `make-media.mjs`, which draws every README image from the CLI's own output. |
+| `docs/media/` | The README images and page screenshots. The SVGs are generated; test 17 fails if one no longer matches the tool. |
 | `test/` | `npm test`. `test/support/` holds the test corpora and the scripts that ask real Python for answer keys; `test/recorded/` holds those answers, so the suite also runs without Python. |
 
 ## Rules every module follows

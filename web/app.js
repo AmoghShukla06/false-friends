@@ -55,6 +55,7 @@ let debounce = null;
 let runtimesShown = { token: -1, report: null };
 let runtimesLive = { answers: new Map(), names: new Map() };
 let lastDrawn = null;
+let revealed = null;
 
 // ---- start up --------------------------------------------------------------
 
@@ -273,6 +274,9 @@ function showFailure(error) {
 function render(result, names = null) {
   lastDrawn = [result, names];
   const entry = verdictEntry(result, names);
+  // The verdict's reveal plays once per pattern, not again when the live checks redraw it.
+  if (revealed !== token) entry.classList.add('arrive');
+  revealed = token;
   if (runtimesShown.token === token) entry.append(runtimesPanel(runtimesShown.report, runtimesLive));
   answer.replaceChildren(entry);
 }
