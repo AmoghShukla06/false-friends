@@ -99,13 +99,51 @@ function boundaryEdge(rng) {
   return structuredExpr(rng, 0) + pick(rng, [raw`\1`, raw`\Z`, raw`\z`, ch(0x2029)]);
 }
 
-/** Generate `count` deterministic fuzz patterns mixing noise, structure and edge cases. */
+// Portable patterns use only syntax both engines load, so they reach the full comparison (SAME or
+// DIFFERENT with a witness) instead of stopping at WON'T LOAD. Quantifiers never follow an anchor or
+// a lookaround, which JavaScript's u mode rejects.
+const PORTABLE_ATOMS = [
+  'a', 'b', 'z', '0', '9', 'A', '_', '-', ' ', '.', '.', ',',
+  raw`\d`, raw`\d`, raw`\D`, raw`\w`, raw`\w`, raw`\W`, raw`\s`, raw`\s`, raw`\S`,
+  raw`\x41`, raw`\n`, raw`\r`, raw`\t`, raw`\.`,
+  '[a-z]', '[0-9]', '[a0_]', '[^a]', '[^0-9]', raw`[\d\s]`, raw`[\w-]`, raw`[^\w]`, raw`[\s\S]`, '[.]',
+  ch(0xe9), ch(0xdf), ch(0x660), ch(0x2028), ch(0xfeff), ch(0x1f600),
+];
+const PORTABLE_ANCHORS = ['^', '^', '$', '$', '$', raw`\b`, raw`\B`, raw`(?![\s\S])`];
+
+function portableSeq(rng, depth) {
+  const len = 1 + Math.floor(rng() * 5);
+  let out = '';
+  for (let i = 0; i < len; i++) {
+    const r = rng();
+    if (r < 0.15) {
+      out += pick(rng, PORTABLE_ANCHORS);
+    } else if (r < 0.2) {
+      out += pick(rng, ['(?=', '(?!']) + portableExpr(rng, depth + 1) + ')';
+    } else {
+      out += depth < 2 && r < 0.36
+        ? pick(rng, ['(', '(?:']) + portableExpr(rng, depth + 1) + ')'
+        : pick(rng, PORTABLE_ATOMS);
+      if (rng() < 0.5) out += pick(rng, QUANTS);
+    }
+  }
+  return out;
+}
+
+function portableExpr(rng, depth) {
+  const parts = [portableSeq(rng, depth)];
+  if (rng() < 0.25) parts.push(portableSeq(rng, depth));
+  return parts.join('|');
+}
+
+/** Generate `count` deterministic fuzz patterns: half portable, the rest noise, mixed structure and edges. */
 export function fuzzPatterns(count, seed = DEFAULT_SEED) {
   const rng = mulberry32(seed);
   const out = [];
   for (let i = 0; i < count; i++) {
     const r = rng();
-    if (r < 0.35) out.push(rawNoise(rng));
+    if (r < 0.5) out.push(portableExpr(rng, 0));
+    else if (r < 0.65) out.push(rawNoise(rng));
     else if (r < 0.985) out.push(structuredExpr(rng, 0));
     else out.push(boundaryEdge(rng));
   }

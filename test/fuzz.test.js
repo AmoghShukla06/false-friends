@@ -4,6 +4,7 @@
 // Every pattern must never throw, must return a known verdict, must name a reason
 // for refusals, must stay within a generous time bound, and every DIFFERENT witness
 // must match the claimed side in real JavaScript (and real Python when installed).
+// Every SAME pattern must get one answer from both real engines on a set of probe strings.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,6 +40,29 @@ with warnings.catch_warnings():
 json.dump(out, sys.stdout)
 `;
 
+// Strings that split Python and JavaScript in the census, plus their neighbours. A SAME pattern must get
+// the same answer from both real engines on every one of them.
+const cp = (...points) => String.fromCodePoint(...points);
+const PROBES = [
+  '', 'a', 'A', 'z', '_', '-', ' ', '.', '0', '9', 'aa', 'a0', '0a', 'a b', 'b', '\n', '\r', '\t', '\r\n',
+  'a\n', '0\n', '\na', 'a\n\n', cp(0xe9), cp(0xdf), cp(0x130), cp(0x660), cp(0x2028), cp(0x2029), cp(0xfeff),
+  cp(0x1f600), cp(0xaa), cp(0x85), cp(0x1c), cp(0x3000), 'a' + cp(0x660), cp(0x660) + '\n', 'A' + cp(0xe9),
+];
+
+function checkSameOnProbes(sames, t) {
+  const pairs = sames.flatMap((pattern) => PROBES.map((text) => [pattern, text]));
+  const python = checkPythonWitnesses(pairs);
+  pairs.forEach(([pattern, text], k) => {
+    const js = new RegExp(pattern, 'u').test(text);
+    if (python) {
+      const where = `seed=${SEED} pattern=${showString(pattern)} string=${showString(text)}`;
+      assert.equal(python[k], js, `${where}: SAME, but Python says ${python[k]} and JavaScript ${js}`);
+    }
+  });
+  const how = python ? `JS and Python ${VERSION} live` : 'JS only (recorded mode)';
+  t.diagnostic(`same=${sames.length} patterns x ${PROBES.length} probe strings agree in ${how}`);
+}
+
 function checkPythonWitnesses(pairs) {
   if (!LIVE || pairs.length === 0) return null;
   const install = findPythons(VERSION).next().value;
@@ -54,6 +78,7 @@ test('seeded fuzz: analyze() never throws, stays bounded, and witnesses match li
   const patterns = fuzzPatterns(COUNT, SEED);
   const counts = Object.fromEntries(VERDICTS.map((v) => [v, 0]));
   const diffs = [];
+  const sames = [];
   let maxMs = 0;
   let slowest = '';
   for (let i = 0; i < patterns.length; i++) {
@@ -69,6 +94,7 @@ test('seeded fuzz: analyze() never throws, stays bounded, and witnesses match li
     assert.ok(dt <= MAX_CALL_MS, `${where}: took ${dt}ms (limit ${MAX_CALL_MS}ms)`);
     assert.ok(VERDICTS.includes(result.verdict), `${where}: unexpected verdict ${result.verdict}`);
     counts[result.verdict]++;
+    if (result.verdict === 'same') sames.push(pattern);
     if (result.verdict === 'not-supported') assert.ok(result.feature, `${where}: missing feature`);
     if (result.verdict === 'undecided') assert.ok(result.reason, `${where}: missing reason`);
     if (result.verdict === 'different') {
@@ -85,6 +111,7 @@ test('seeded fuzz: analyze() never throws, stays bounded, and witnesses match li
       assert.equal(pyAnswers[k], expectPy, `${d.where}: Python witness ${showString(d.witness)} disagreed`);
     });
   }
+  checkSameOnProbes(sames, t);
   const pyLabel = pyAnswers ? `Python ${VERSION} live` : 'Python skipped (recorded mode)';
   t.diagnostic(`seed=${SEED} patterns=${patterns.length} verdicts=${JSON.stringify(counts)}`);
   const detail = `witnesses=${diffs.length} checked in JS live + ${pyLabel}`;
