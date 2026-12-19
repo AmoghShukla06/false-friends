@@ -344,7 +344,7 @@ The two methods build their transitions independently from a common parser, alph
 
 ## Tests
 
-`npm test` runs everything (401 tests across 25 files; [recorded scorecard](docs/scorecard.json) took 80.1 s live on commit `5ac7ca6`, `npm run verify`). For recorded Python answers, use `FALSE_FRIENDS_RECORDED=1 npm test` in Bash, or set `$env:FALSE_FRIENDS_RECORDED='1'` before `npm test` in PowerShell (clear it with `Remove-Item Env:FALSE_FRIENDS_RECORDED`). To pick one installed Python, set `FALSE_FRIENDS_PYTHON` to its version, such as `3.12`. [How Python is chosen](test/support/python.js)
+`npm test` runs everything (401 tests across 25 files; [recorded scorecard](docs/scorecard.json) took 81.0 s live on commit `6a6f860`, `npm run verify`). For recorded Python answers, use `FALSE_FRIENDS_RECORDED=1 npm test` in Bash, or set `$env:FALSE_FRIENDS_RECORDED='1'` before `npm test` in PowerShell (clear it with `Remove-Item Env:FALSE_FRIENDS_RECORDED`). To pick one installed Python, set `FALSE_FRIENDS_PYTHON` to its version, such as `3.12`. [How Python is chosen](test/support/python.js)
 
 <details>
 <summary>18 numbered tests, seven supporting suites, and what each checks</summary>

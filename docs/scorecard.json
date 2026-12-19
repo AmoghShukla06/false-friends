@@ -1,6 +1,6 @@
 {
-  "commit": "5ac7ca6",
-  "recordedAt": "2026-12-19T11:27:07.962Z",
+  "commit": "6a6f860",
+  "recordedAt": "2026-12-19T11:40:51.126Z",
   "node": "v24.15.0",
   "pythons": [
     "3.14.11",
@@ -16,7 +16,7 @@
   "passedChecks": 427,
   "failedChecks": 0,
   "skippedChecks": 2,
-  "durationSeconds": 80.1,
+  "durationSeconds": 81,
   "ok": true,
   "sections": {
     "precision": {
@@ -24,7 +24,7 @@
       "passed": 266,
       "failed": 0,
       "skipped": 1,
-      "seconds": 8.1,
+      "seconds": 8.3,
       "notes": [
         "2652 patterns x 585 strings = 1551420 cells, 0 disagreements"
       ]
@@ -34,17 +34,17 @@
       "passed": 32,
       "failed": 0,
       "skipped": 0,
-      "seconds": 10.4
+      "seconds": 9.7
     },
     "fuzz": {
       "checks": 2,
       "passed": 2,
       "failed": 0,
       "skipped": 0,
-      "seconds": 14.6,
+      "seconds": 24.4,
       "notes": [
-        "seed=20261219 patterns=2000 verdicts={\"same\":199,\"different\":164,\"wont-load\":1577,\"not-supported\":48,\"undecided\":12}",
-        "witnesses=164 checked in JS live + Python 3.14 live; maxCall=3006ms (\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\")"
+        "seed=20261219 patterns=2000 verdicts={\"same\":659,\"different\":544,\"wont-load\":757,\"not-supported\":34,\"undecided\":6}",
+        "witnesses=544 checked in JS live + Python 3.14 live; maxCall=3135ms (\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\")"
       ]
     },
     "runtimes": {
@@ -52,70 +52,70 @@
       "passed": 34,
       "failed": 0,
       "skipped": 0,
-      "seconds": 13.9
+      "seconds": 10.8
     },
     "fix": {
       "checks": 16,
       "passed": 16,
       "failed": 0,
       "skipped": 0,
-      "seconds": 6.7
+      "seconds": 5.5
     },
     "evidence": {
       "checks": 9,
       "passed": 9,
       "failed": 0,
       "skipped": 0,
-      "seconds": 16
+      "seconds": 13
     },
     "schemas": {
       "checks": 14,
       "passed": 14,
       "failed": 0,
       "skipped": 0,
-      "seconds": 1.9
+      "seconds": 2.2
     },
     "benchmark": {
       "checks": 3,
       "passed": 3,
       "failed": 0,
       "skipped": 0,
-      "seconds": 0.5
+      "seconds": 0.6
     },
     "docs": {
       "checks": 24,
       "passed": 23,
       "failed": 0,
       "skipped": 1,
-      "seconds": 3.2
+      "seconds": 3.1
     },
     "media": {
       "checks": 1,
       "passed": 1,
       "failed": 0,
       "skipped": 0,
-      "seconds": 0.9
+      "seconds": 0.6
     },
     "bench-cli": {
       "checks": 1,
       "passed": 1,
       "failed": 0,
       "skipped": 0,
-      "seconds": 0.6
+      "seconds": 0.4
     },
     "replay": {
       "checks": 15,
       "passed": 15,
       "failed": 0,
       "skipped": 0,
-      "seconds": 1
+      "seconds": 0.6
     },
     "break-it": {
       "checks": 11,
       "passed": 11,
       "failed": 0,
       "skipped": 0,
-      "seconds": 2.3
+      "seconds": 1.7
     }
   }
 }
