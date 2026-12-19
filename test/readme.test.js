@@ -85,12 +85,12 @@ function cli(args, code) {
 
 test('quick start transcripts reproduce the exact calculated lines', () => {
   const blocks = [...readme.matchAll(/```text\n\$ node src\/cli\.js (.+)\n([\s\S]+?)\n```/g)];
-  assert.equal(blocks.length, 2);
+  assert.equal(blocks.length, 3);
   for (const [, command, output] of blocks) {
-    const [, flags, pattern] = /^(.*) '([^']+)'$/.exec(command);
-    const args = flags.split(' ');
+    // Words split on spaces; a single-quoted word is one argument, exactly as a shell passes it.
+    const args = [...command.matchAll(/'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2]);
     assert.ok(args.includes('--no-live'));
-    const stdout = cli([...args, pattern], output.includes('\nDIFFERENT') ? 1 : 0);
+    const stdout = cli(args, /\n(DIFFERENT|REFUSED) /.test(output) ? 1 : 0);
     assert.equal(stdout.split('\n').slice(0, output.split('\n').length).join('\n'), output);
   }
 });

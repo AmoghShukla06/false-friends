@@ -19,7 +19,14 @@ A regex can read the same in Python and JavaScript and still accept different st
 
 **In 1,048 held-out SchemaStore schemas, 1,085 of 1,277 distinct regexes (85%) differed between Python 3.14 and JavaScript, and 1,084 had a proved portable rewrite.** [Census and method](docs/census.md)
 
-[Try it](#try-it-in-60-seconds) | [Claims and proof](#claims-and-proof) | [Not handled](#not-handled) | [Every runtime](#every-runtime-at-once) | [Whole schemas](#whole-schemas) | [How it works](#how-it-works) | [Tests](#tests) | [Design](DESIGN.md) | [AI use](#how-ai-tools-were-used)
+**Judging in five minutes**
+
+1. `npm test` prints `fail 0` in about 30 seconds. No install, no build, no dependencies.
+2. `npm start`, open [localhost:8080](http://localhost:8080/) and click **AVA timeout: a wrong fix refused**. A real SchemaStore rule, the fix most people would write, and the one string, `"0"`, that proves the fix wrong.
+3. [Claims and proof](#claims-and-proof) names a test for every correctness claim.
+4. [Against hand-written tests](#against-hand-written-tests): 48 strings a careful tester might write catch 289 of the 1,085 real differences.
+
+[Try it](#try-it-in-60-seconds) | [Your own fix](#try-your-own-fix) | [Against hand-written tests](#against-hand-written-tests) | [Claims and proof](#claims-and-proof) | [Not handled](#not-handled) | [Every runtime](#every-runtime-at-once) | [Whole schemas](#whole-schemas) | [How it works](#how-it-works) | [Tests](#tests) | [Design](DESIGN.md) | [AI use](#how-ai-tools-were-used)
 
 ## Why this matters
 
@@ -38,14 +45,14 @@ You need Node 22 or newer. There is nothing to install and no build step. Python
 
 | From the repository root | What you should see | Time on a laptop |
 |---|---|---|
-| `npm test` | A summary with `fail 0`. Without Python, one live check is skipped. | About 25 s live, 15 s recorded |
+| `npm test` | A summary with `fail 0`. Without Python, one live check is skipped. | About 30 s live, 15 s recorded |
 | `npm start` | `False Friends is running at http://localhost:8080/  (Ctrl+C to stop)` | Under a second |
 
 Open [localhost:8080](http://localhost:8080/), type a pattern, and the page answers as you type. It runs real JavaScript (your browser) and real CPython 3.14 (bundled through [Pyodide](vendor/pyodide), so it works offline). Every pattern link in this README opens that page with the pattern filled in: the links go live with [GitHub Pages](https://amoghshukla06.github.io/false-friends/) when the repository is published. Until then, `npm start` gives you the same page.
 
 <p>
-  <img width="49%" src="docs/media/page-light.png" alt="The page in light mode: ^\d+$ is Different, with U+0660 in a code-chart cell, Python matches, JavaScript no match, confirmed live.">
-  <img width="49%" src="docs/media/page-dark.png" alt="The page in dark mode, showing the portable version and the every-runtime grid for ^\d+$.">
+  <img width="49%" src="docs/media/page-light.png" alt="The page in light mode at 1366 by 768: the question on the left, and on the first screen ^\d+$ is Different, with U+0660 and 0 plus a newline, Python matches, JavaScript no match, confirmed live.">
+  <img width="49%" src="docs/media/page-dark.png" alt="The page in dark mode: the AVA timeout pattern, its proved portable version, and a hand-written fix refused because JavaScript would stop accepting 0.">
 </p>
 
 **Try [`^\d+$`](https://amoghshukla06.github.io/false-friends/#p=%5E%5Cd%2B%24&python=3.14)** from the command line. It looks like "digits only" in both languages. The output below is calculated with Python 3.14's rules and `--no-live`, so it is the same on every machine; drop `--no-live` and the tool also runs each string in the engines it finds. The exit code is 1, meaning a difference.
@@ -81,6 +88,37 @@ Each command took under 0.2 s on Windows with Node 24. Single quotes work in bot
   <img width="100%" src="docs/media/terminal-light.svg" alt="Terminal: node src/cli.js '^\d+$' prints DIFFERENT, the shortest string U+0660, why, another cause, the portable rewrite and its proof; node src/cli.js on the rewrite prints SAME.">
 </picture>
 
+## Try your own fix
+
+A tool that only shows its own rewrite asks you to trust it. Give False Friends the fix *you* would write, and it is held to the same two proofs: the two languages must agree on it for every string, and JavaScript must accept exactly the strings it accepted before. A fix that fails either is refused with the shortest string that shows why.
+
+The [AVA test runner's config schema](https://github.com/SchemaStore/schemastore/blob/b195a869342b6510a541edaddae4b863a30ce188/src/schemas/json/ava.json) validates its `timeout` setting with [`^(\d+(?:\.\d+)?)(ms|s|m)?$`](https://amoghshukla06.github.io/false-friends/#p=%5E%28%5Cd%2B%28%3F%3A%5C.%5Cd%2B%29%3F%29%28ms%7Cs%7Cm%29%3F%24&python=3.14). Python's [jsonschema](https://github.com/python-jsonschema/jsonschema) checks `pattern` with `re.search`, and [Ajv](https://ajv.js.org/) uses JavaScript's `u` flag, so the two read it differently: `3\u0660s` (an Arabic-Indic zero) and `30s` followed by a newline pass in Python only. A plausible fix keeps ASCII digits and pins the end, and it does make the two languages agree. It also stops accepting `"0"`, a timeout the original allowed, because the unit was optional:
+
+```text
+$ node src/cli.js --python 3.14 --no-live '^(\d+(?:\.\d+)?)(ms|s|m)?$' --fix-candidate '^[0-9]+s(?![\s\S])'
+pattern        ^(\d+(?:\.\d+)?)(ms|s|m)?$
+candidate      ^[0-9]+s(?![\s\S])
+REFUSED        It would change what JavaScript accepts: "0" matched before and would not now.
+proof 1        passed: Python 3.14 and JavaScript agree on the candidate, for every string
+proof 2        failed: "0" matched before and does not now
+try instead    ^([0-9]+(?:\.[0-9]+)?)(ms|s|m)?(?![\s\S])  (passes both proofs)
+```
+
+Exit code 1 means refused; 0 means the fix passes both proofs. Without `--no-live`, the CLI also runs the original and the candidate on `"0"` in real JavaScript, and the candidate in both engines. On the page, the same check sits under the portable version: [open this example with the fix already typed in](https://amoghshukla06.github.io/false-friends/#p=%5E%28%5Cd%2B%28%3F%3A%5C.%5Cd%2B%29%3F%29%28ms%7Cs%7Cm%29%3F%24&python=3.14&fix=%5E%5B0-9%5D%2Bs%28%3F%21%5B%5Cs%5CS%5D%29). [Candidate checker](src/candidate.js)
+
+## Against hand-written tests
+
+Could ordinary tests have caught these differences? [benchmark.mjs](tools/benchmark.mjs) runs three hand-written lists of test strings against every census pattern, in real Python 3.14 (`re.search`) and real JavaScript (`new RegExp(pattern, "u").test`). A list catches a pattern when one of its strings gets a different answer from the two engines.
+
+| Hand-written list | Real differences it catches | Differences it reports in patterns proved SAME |
+|---|---:|---:|
+| 16 strings of ordinary values: `""`, `"0"`, `"abc"`, `"example.com"`, `"x@y.z"`... | 0 of 1,085 | 0 of 166 |
+| 32 strings: the same, each also with a final newline | 279 of 1,085 | 0 of 166 |
+| 48 strings: plus 16 Unicode and control characters, including `\u0660` and `\u2028` | 289 of 1,085 | 0 of 166 |
+| False Friends: one shortest string per pattern, built for that pattern | 1,085 of 1,085 | 0 of 166 |
+
+The 1,085 are the patterns False Friends proved DIFFERENT, each confirmed in the real engines, so the last row is true by construction. The table measures what hand-written lists miss, not the tool's own recall. The hand lists miss most cases even with the newline: `$` is a cause in 1,019 patterns, but `"abc\n"` exposes it only where `"abc"` already matched. A pattern like `^[a-z]+-\d+$` needs `"a-0\n"`, and nobody writes that test by hand. The right-hand column checks the proofs from the other side: no hand-written string ever splits a pattern the tool called SAME. [Stored results](docs/benchmark.json) | [Test 18](test/benchmark.test.js)
+
 ## Claims and proof
 
 Every claim the README makes about correctness has a test behind it. The proof comes from the algorithm; the tests check that the implementation does what the algorithm says, against the real engines.
@@ -95,9 +133,12 @@ Every claim the README makes about correctness has a test behind it. The proof c
 | The grid matches recordings from CPython 3.12 through 3.15. | [Runtime map](src/runtimes.js#L46) | [every string shown gets the claimed answer from all five real runtimes](test/runtimes.test.js) | Node runs live. Installed Python supplements the recordings. |
 | The fewest tests distinguish all differing runtime pairs. | [Selection](src/runtimes.js#L251) | [the fewest inputs equal a brute-force search over every subset](test/runtimes.test.js) | Only a complete walk certifies minimality. |
 | An independent checker replays exported cells without importing the solver. | [Standalone checker](tools/replay.mjs) | [exported evidence passes the independent checker in every installed runtime](test/evidence.test.js) | Replay checks examples. Missing runtimes prevent a full pass. |
+| A hand-written fix must pass the same two proofs. The [AVA timeout](#try-your-own-fix) candidate is refused with `"0"`. | [Candidate checker](src/candidate.js) | [a hand-written fix is held to both proofs: the AVA timeout candidate loses "0"](test/fix.test.js) | The same limits as the tool's own rewrites. |
 | Schema traversal reads regex keywords at schema positions. | [Walker](src/schema.js#L155) | [the walk finds pattern values and patternProperties keys in every kind of subschema](test/schema.test.js) | Local declarations in supported keywords. |
+| A schema rule that neither engine loads fails the run with exit code 3, so a CI gate never passes on a broken rule. | [Exit codes](src/cli.js) | [a schema rule that neither engine can load fails the run with exit code 3](test/schema.test.js) | A difference anywhere still reports 1. |
 | An example or a property named pattern stays data. | [Walker](src/schema.js#L155) | [a property named "pattern" is a property; patterns in examples, enum, default or const are not rules](test/schema.test.js) | External references stay external. |
 | Hostile cases return a verdict or a named refusal. | [Input checks](src/analyze.js#L85) | [hostile input: analyze() never throws, whatever it is given](test/hostile-input.test.js) | Tested adversarial corpus and resource bounds below. |
+| No hand-written test string splits a pattern proved SAME, and the benchmark numbers rerun exactly. | [Benchmark](tools/benchmark.mjs) | [benchmark: run again in the real engines, it gives the stored numbers](test/benchmark.test.js) | Three fixed lists of 16, 32 and 48 strings. Needs Python 3.14 to rerun. |
 | Every image in this README is drawn from the tool's own output. | [Image generator](tools/make-media.mjs) | [every image in docs/media is drawn from the current tool output](test/readme.test.js) | Calculated answers with Python 3.14 rules; the live runs are tested separately. |
 | Project text uses printable ASCII, tabs and LF. | [File selection](test/plain-source.test.js) | [every source, test, table and recorded file is plain ASCII with no invisible characters](test/plain-source.test.js) | Vendored files and binary assets excluded. |
 | Modules explain their role and stay within line and function budgets. | [Style rules](test/style.test.js) | [every module opens with a comment that says what it is for](test/style.test.js) | JS and MJS scope in test 16. |
@@ -120,7 +161,7 @@ False Friends never guesses. When it cannot give a proved answer, it says which 
 | Functionality | The [CLI](src/cli.js), the [offline page](index.html) and the [take-away tests](#take-away-tests) that replay anywhere. |
 | Discipline Mastery | [Hostile input](test/hostile-input.test.js), [checks in five real runtimes](test/runtimes.test.js), and [rules broken on purpose](test/break-it.test.js) that the answer key must catch. |
 | Code Quality | The [module guide](DESIGN.md), [source rules](test/style.test.js) and [README checks](test/readme.test.js). |
-| Innovation | The [fewest distinguishing inputs](src/runtimes.js#L251), [meaning-preserving rewrites](src/fix.js#L142) and the [held-out census](docs/census.md). |
+| Innovation | The [fewest distinguishing inputs](src/runtimes.js#L251), [meaning-preserving rewrites](src/fix.js#L142), [checking your own fix](#try-your-own-fix), the [held-out census](docs/census.md) and the [benchmark against hand-written tests](#against-hand-written-tests). |
 
 ## Every runtime at once
 
@@ -272,7 +313,7 @@ The two methods build their transitions independently from a common parser, alph
 `npm test` runs everything. For recorded Python answers, use `FALSE_FRIENDS_RECORDED=1 npm test` in Bash, or set `$env:FALSE_FRIENDS_RECORDED='1'` before `npm test` in PowerShell (clear it with `Remove-Item Env:FALSE_FRIENDS_RECORDED`). To pick one installed Python, set `FALSE_FRIENDS_PYTHON` to its version, such as `3.12`. [How Python is chosen](test/support/python.js)
 
 <details>
-<summary>17 numbered tests, four supporting suites, and what each checks</summary>
+<summary>18 numbered tests, four supporting suites, and what each checks</summary>
 
 | Test | File | What it checks |
 |---|---|---|
@@ -285,7 +326,7 @@ The two methods build their transitions independently from a common parser, alph
 | 7. Reading | [`test/reading.test.js`](test/reading.test.js) | Load status, parsed shape and behaviour against Python and JavaScript. |
 | 8. Two methods | [`test/two-methods.test.js`](test/two-methods.test.js) | Reverse search, nested assertions, and agreement wherever both searches finish. |
 | 9. Shortest | [`test/small-world.test.js`](test/small-world.test.js) | Exhaustive comparisons of shorter strings confirm the witness length. |
-| 10. Fix | [`test/fix.test.js`](test/fix.test.js) | Both rewrite proofs, changed spans, class membership and copy round trips. |
+| 10. Fix | [`test/fix.test.js`](test/fix.test.js) | Both rewrite proofs, hand-written candidates, changed spans, class membership and copy round trips. |
 | 11. Plain source | [`test/plain-source.test.js`](test/plain-source.test.js) | ASCII source, tests, documentation and recorded answers. |
 | 12. Upgrades | [`test/upgrades.test.js`](test/upgrades.test.js) | Adjacent Python versions against stored engine answers and installed Python. |
 | 13. Every runtime | [`test/runtimes.test.js`](test/runtimes.test.js) | The fewest inputs against brute force, pairwise comparison and native cells. |
@@ -293,6 +334,7 @@ The two methods build their transitions independently from a common parser, alph
 | 15. Whole schemas | [`test/schema.test.js`](test/schema.test.js) | Keyword locations, duplicate keys, limits, CLI output and census consistency. |
 | 16. Readable code | [`test/style.test.js`](test/style.test.js) | Module purpose comments, line lengths and function lengths. |
 | 17. README claims are real | [`test/readme.test.js`](test/readme.test.js) | Relative links, cited tests, census totals, CLI excerpts and images drawn from the tool. |
+| 18. Against hand-written tests | [`test/benchmark.test.js`](test/benchmark.test.js) | The stored benchmark adds up, quotes match, and a rerun in the real engines gives the same numbers. |
 | Options | [`test/options.test.js`](test/options.test.js) | Flags, match modes and case folding against native engines. |
 | Without the u flag | [`test/legacy.test.js`](test/legacy.test.js) | Legacy syntax, UTF-16 case mapping, astral partitions and both search directions. |
 | Versions | [`test/versions.test.js`](test/versions.test.js) | Recording coverage and differences across Python profiles. |

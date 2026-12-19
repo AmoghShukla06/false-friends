@@ -20,9 +20,14 @@ const WORDS = {
  */
 export function setUpSchemaPanel({ drop, input, output, python, open }) {
   let worker = null;
+  // Each scan takes a number; anything that finishes for an older scan is dropped, so a slow file
+  // read can never replace the answer for a file chosen after it.
+  let generation = 0;
 
   const scan = async (file) => {
+    const mine = ++generation;
     worker?.terminate();
+    worker = null;
     output.replaceChildren(el('p', 'summary', `Reading ${file.name}...`));
     if (file.size > MAX_BYTES) {
       output.replaceChildren(el('p', 'summary', `${file.name} is larger than 20 MB, so it was not read.`));
@@ -30,27 +35,32 @@ export function setUpSchemaPanel({ drop, input, output, python, open }) {
     }
     let text;
     try {
-      text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+      const bytes = await file.arrayBuffer();
+      if (mine !== generation) return;
+      text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     } catch {
+      if (mine !== generation) return;
       const message = `${file.name} is not UTF-8 text, so it is not a JSON Schema this page can read.`;
       output.replaceChildren(el('p', 'summary', message));
       return;
     }
     const version = python();
-    worker = new Worker(new URL('./workers/schema.js', import.meta.url), { type: 'module' });
-    worker.onmessage = ({ data }) => {
+    const own = new Worker(new URL('./workers/schema.js', import.meta.url), { type: 'module' });
+    worker = own;
+    own.onmessage = ({ data }) => {
+      if (mine !== generation) return own.terminate();
       if (data.progress) {
         const progress = `Comparing ${data.progress} of ${data.of} distinct patterns in ${file.name}...`;
         output.replaceChildren(el('p', 'summary', progress));
       } else if (data.error) {
         output.replaceChildren(el('p', 'summary', `${file.name}: ${data.error}`));
-        worker.terminate();
+        own.terminate();
       } else if (data.report) {
         output.replaceChildren(...render(file.name, version, data.report, open));
-        worker.terminate();
+        own.terminate();
       }
     };
-    worker.postMessage({ text, python: version });
+    own.postMessage({ text, python: version });
   };
 
   input.addEventListener('change', () => input.files[0] && scan(input.files[0]));
@@ -83,7 +93,7 @@ function render(name, version, report, open) {
   const thead = el('thead');
   thead.append(head);
   const body = el('tbody');
-  for (const row of rows) body.append(resultRow(row, open));
+  for (const row of rows) body.append(resultRow(row, open, version));
   const table = el('table', 'schema-table');
   table.append(thead, body);
   const scroller = el('div', 'grid-scroll');
@@ -96,14 +106,15 @@ function render(name, version, report, open) {
 
 // One distinct regex: its verdict, the pattern as a button that loads it into
 // the main box, where it is used, and the shortest difference with the fix.
-function resultRow(row, open) {
+function resultRow(row, open, version) {
   const tr = el('tr');
   tr.append(el('td', `verdict-word verdict-${row.verdict}`, WORDS[row.verdict] ?? row.verdict));
   const where = el('td');
   const link = el('button', 'pattern-link', row.pattern.length > 120 ? `${row.pattern.slice(0, 117)}...` : row.pattern);
   link.type = 'button';
   link.title = 'Check this pattern above, live in both engines';
-  link.addEventListener('click', () => open(row.pattern));
+  // Open the pattern with the Python version this table was calculated for, so the answer matches the row.
+  link.addEventListener('click', () => open(row.pattern, version));
   const more = row.paths.length > 1 ? ` and ${row.paths.length - 1} more` : '';
   where.append(link, el('span', 'how', `${row.paths[0]}${more}`));
   const detail = el('td');

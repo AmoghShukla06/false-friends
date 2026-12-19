@@ -1,0 +1,29 @@
+{
+  "census": {
+    "commit": "b195a869342b6510a541edaddae4b863a30ce188",
+    "python": "3.14"
+  },
+  "compared": "re.search(pattern, text) against new RegExp(pattern, \"u\").test(text)",
+  "different": 1085,
+  "same": 166,
+  "lists": {
+    "ordinary": {
+      "strings": 16,
+      "caught": 0,
+      "missed": 1085,
+      "flagged": 0
+    },
+    "ordinary + newline": {
+      "strings": 32,
+      "caught": 279,
+      "missed": 806,
+      "flagged": 0
+    },
+    "ordinary + newline + Unicode": {
+      "strings": 48,
+      "caught": 289,
+      "missed": 796,
+      "flagged": 0
+    }
+  }
+}

@@ -60,11 +60,11 @@ Arrows point from a module to the modules that use it. Nothing in "Read" or "Dec
 
 | Folder | What is there |
 |---|---|
-| `src/` | The calculation, shared by the command line, the page and the tools. |
+| `src/` | The calculation, shared by the command line, the page and the tools. `candidate.js` holds a hand-written fix to the two proofs in `fix.js`, so the CLI's `--fix-candidate` and the page's fix box give the same answer. |
 | `src/tables/` | Generated data: each Python version's `\d`, `\w`, `\s` and case groups, written by `tools/make-tables.py` and `tools/make-case.py`. Not edited by hand. |
-| `web/` | The page. `app.js` wires the input, the address bar and the live checks; each panel (`verdict-panel.js`, `fix-panel.js`, `runtimes-panel.js`, `schema-panel.js`) builds one part of the answer. |
-| `web/workers/` | The calculation and the schema scan, off the page's main thread. |
-| `tools/` | Scripts run by hand: the table generators, the census, `replay.mjs`, which checks an evidence file using only Node and Python, and `make-media.mjs`, which draws every README image from the CLI's own output. |
+| `web/` | The page. `app.js` wires the input, the address bar and the live checks; each panel (`verdict-panel.js`, `fix-panel.js`, `runtimes-panel.js`, `schema-panel.js`) builds one part of the answer. `candidate-box.js` is the "try your own fix" box; it is built once per pattern so live redraws keep what you typed. |
+| `web/workers/` | The calculation, the schema scan and the fix check, off the page's main thread. A schema scan carries a generation number, so a slow file read never replaces a newer answer. |
+| `tools/` | Scripts run by hand: the table generators, the census, `replay.mjs`, which checks an evidence file using only Node and Python, `make-media.mjs`, which draws every README image from the CLI's own output, and `benchmark.mjs`, which runs hand-written test lists over the census in the real engines. |
 | `docs/media/` | The README images and page screenshots. The SVGs are generated; test 17 fails if one no longer matches the tool. |
 | `test/` | `npm test`. `test/support/` holds the test corpora and the scripts that ask real Python for answer keys; `test/recorded/` holds those answers, so the suite also runs without Python. |
 

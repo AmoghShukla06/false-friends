@@ -6,6 +6,7 @@
 import { nonDefault, pythonCall, javascriptCall } from './options.js';
 import { whyOf } from './dialects.js';
 import { showString, codePoints, provedText } from './format.js';
+import { describeProofs } from './candidate.js';
 
 export const VERDICT_WORDS = {
   same: 'SAME', different: 'DIFFERENT', 'wont-load': "WON'T LOAD",
@@ -144,6 +145,31 @@ function renderFix(result, row, nameOf) {
 }
 
 /** The folders --tests wrote, one per row. */
+// ---- your own fix ----------------------------------------------------------------
+
+/** The verdict on a hand-written portable version, proof by proof (src/candidate.js). */
+export function renderCandidate(report) {
+  const out = rows();
+  out.row('pattern', shorten(report.original));
+  out.row('candidate', shorten(report.candidate));
+  if (report.refusal) {
+    out.row('REFUSED', report.refusal);
+    return out.text();
+  }
+  const verdict = report.ok ? 'it passes both proofs: a safe portable version' : report.reason;
+  out.row(report.ok ? 'ACCEPTED' : 'REFUSED', verdict);
+  const proofs = describeProofs(report);
+  out.row('proof 1', proofs.agree);
+  out.row('proof 2', proofs.unchanged);
+  for (const line of report.live?.lines ?? []) out.row('run live', line);
+  for (const note of report.live?.notes ?? []) out.row('note', note);
+  if (report.live?.engines) out.row('engines', report.live.engines);
+  if (!report.ok && report.suggested && report.suggested !== report.candidate) {
+    out.row('try instead', `${report.suggested}  (passes both proofs)`);
+  }
+  return out.text();
+}
+
 export function renderTestsWritten(paths) {
   return `${'tests written'.padEnd(LABEL_WIDTH)}${paths.join(`\n${' '.repeat(LABEL_WIDTH)}`)}`;
 }

@@ -1,0 +1,72 @@
+// "Try your own fix": checks a portable version someone wrote by hand, with the same two proofs the
+// tool demands of its own rewrites (src/fix.js). Proof 1: Python and JavaScript agree on the candidate
+// for every string. Proof 2: JavaScript accepts exactly the strings it accepted with the original.
+// A candidate that fails either is refused with the shortest string that shows why.
+//
+// The CLI (--fix-candidate) and the page both call judgeCandidate, so they give the same answer.
+
+import { analyze, compareReadings } from './analyze.js';
+import { checkFix } from './fix.js';
+import { DEFAULT_SEARCH_LIMITS } from './compare.js';
+import { showString } from './format.js';
+
+/**
+ * @param {string} original the pattern as it is now
+ * @param {string} candidate the proposed portable version
+ * @param {{python: string, config?: object, limits?: object}} options
+ * @returns {{ok: boolean, original: string, candidate: string, python: string, reason?: string,
+ *   failed?: 'agree' | 'unchanged', proofs?: object, suggested: string | null, refusal?: string}}
+ */
+export function judgeCandidate(original, candidate, { python, config = {}, limits = DEFAULT_SEARCH_LIMITS }) {
+  const base = { original, candidate, python };
+  const before = analyze(original, { ...config, python });
+  const suggested = before.fix?.pattern ?? null;
+  if (!before.javascriptLoads) {
+    // Proof 2 keeps JavaScript's meaning; with no meaning to keep, there is nothing to prove.
+    return { ...base, ok: false, suggested, refusal: 'JavaScript does not load the original pattern, so there is'
+      + ' no meaning for a fix to keep. Make the original load in JavaScript first.' };
+  }
+  const proofs = checkFix(original, candidate, python, limits, { analyze, compareReadings, config });
+  const agreeVerdict = proofs.agree.verdict;
+  if (agreeVerdict === 'not-supported' || agreeVerdict === 'wont-load') {
+    const what = agreeVerdict === 'wont-load' ? 'does not load in both languages'
+      : `uses ${featureOf(candidate, python, config)}, which cannot be compared yet`;
+    return { ...base, ok: false, suggested, proofs, failed: 'agree', reason: `The candidate ${what}.` };
+  }
+  const failed = proofs.ok ? undefined : agreeVerdict === 'same' ? 'unchanged' : 'agree';
+  return { ...base, ok: proofs.ok, suggested, proofs, failed, reason: proofs.reason };
+}
+
+function featureOf(candidate, python, config) {
+  return analyze(candidate, { ...config, python, explain: false, fix: false }).feature ?? 'a feature';
+}
+
+/** One line for each proof, in the words the CLI and the page both show. */
+export function describeProofs(report) {
+  const { agree, javascriptUnchanged: unchanged } = report.proofs;
+  return { agree: agreeLine(agree, report.python), unchanged: unchangedLine(unchanged) };
+}
+
+function agreeLine(agree, python) {
+  const goal = `Python ${python} and JavaScript agree on the candidate, for every string`;
+  if (agree.verdict === 'same') return `passed: ${goal}`;
+  if (agree.verdict === 'different') {
+    const side = agree.matchedBy === 'python' ? `Python ${python}` : 'JavaScript';
+    return `failed: they split on ${showString(agree.witness)} (only ${side} matches it)`;
+  }
+  if (agree.verdict === 'undecided') return 'did not finish: the search ran out of budget';
+  const words = { 'wont-load': "it won't load in both", 'not-supported': 'it uses a feature not supported yet' };
+  return `not reached: ${words[agree.verdict] ?? agree.verdict}`;
+}
+
+function unchangedLine(unchanged) {
+  if (unchanged.verdict === 'same') return 'passed: JavaScript accepts exactly the strings it accepted before';
+  if (unchanged.verdict === 'different') {
+    const when = unchanged.acceptedBy === 'original'
+      ? 'matched before and does not now'
+      : 'matches now and did not before';
+    return `failed: ${showString(unchanged.witness)} ${when}`;
+  }
+  if (unchanged.verdict === 'undecided') return 'did not finish: the search ran out of budget';
+  return 'not reached: the candidate could not be read as JavaScript';
+}

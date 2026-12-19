@@ -14,6 +14,8 @@
 <script type="module" src="web/app.js"></script>
 </head>
 <body>
+<main>
+<div class="side">
 <header class="masthead">
   <h1>False Friends</h1>
   <p class="definition"><b>false friend</b>, <i>n.</i> a word that looks the same in two languages but means something different.</p>
@@ -21,7 +23,6 @@
   <p class="inks" aria-hidden="true"><span class="python">Python</span><span class="javascript">JavaScript</span><span class="different">false friend</span><span class="same">same meaning</span></p>
 </header>
 
-<main>
   <form class="ask" onsubmit="return false">
     <label for="pattern">Regular expression</label>
     <textarea id="pattern" rows="1" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="compares"></textarea>
@@ -30,6 +31,8 @@
       <select id="python" aria-label="Python version"></select>
       <code id="python-call">re.search(pattern, text)</code> against JavaScript&rsquo;s <code id="js-call">new RegExp(pattern, "u").test(text)</code>, for every possible string.
     </p>
+    <details class="options-box" id="options-box">
+    <summary>Options <span id="options-summary">none</span></summary>
     <div class="options" aria-label="Comparison options">
       <label><input type="checkbox" id="ignore-case"> Ignore case (i)</label>
       <label><input type="checkbox" id="multiline"> Multiline (m)</label>
@@ -38,16 +41,18 @@
       <label><input type="checkbox" id="legacy"> JavaScript without u</label>
       <label>Python operation <select id="match-mode"><option value="search">search</option><option value="match">match</option><option value="fullmatch">fullmatch</option></select></label>
     </div>
+    </details>
+    <nav class="quick" aria-label="Examples">
+      <h2 class="small-heading">Try</h2>
+      <ul id="examples" class="examples"></ul>
+    </nav>
   </form>
+</div>
 
+<div class="results">
   <section id="answer" class="answer" aria-live="polite"></section>
 
   <p class="semver">The official SemVer regex has the same problem. <a href="#" id="see-semver">See it.</a></p>
-
-  <nav aria-label="Examples">
-    <h2 class="small-heading">Try an example</h2>
-    <ul id="examples" class="examples"></ul>
-  </nav>
 
   <section class="schema" aria-labelledby="schema-heading">
     <h2 class="small-heading" id="schema-heading">Check a whole schema</h2>
@@ -77,6 +82,7 @@
     <p>The selected Python operation is compared with JavaScript test. Captured groups, positions and speed are outside the comparison. Strings with broken half-characters (lone surrogates) are left out. The same checks run from the command line: <code>node src/cli.js '^\d+$'</code>.</p>
   </section>
   <p class="colophon"><a href="https://github.com/AmoghShukla06/false-friends">Source code, tests and the proof method on GitHub</a></p>
+</div>
 </main>
 </body>
 </html>

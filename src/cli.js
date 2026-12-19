@@ -5,6 +5,7 @@
 //   node src/cli.js --file pattern.txt
 //   echo '^\d+$' | node src/cli.js -
 //   node src/cli.js --schema my.schema.json
+//   node src/cli.js '^\d+$' --fix-candidate '^[0-9]+(?![\s\S])'
 //
 // Exit codes, so scripts and CI can use the answer:
 //   0 SAME   1 DIFFERENT, or only one language loads it   2 NOT SUPPORTED or UNDECIDED
@@ -27,8 +28,11 @@ import { availablePythonVersions } from './dialects.js';
 import { findPythons } from './engines.js';
 import { asciiJson, copyFormats } from './format.js';
 import { checkPatternLive, unicodeNames, checkVersionsLive, checkRuntimesLive, checkSchemaLive } from './cli-live.js';
+import { judgeCandidate } from './candidate.js';
+import { jsFlags } from './options.js';
+import { showString } from './format.js';
 import {
-  renderResult, renderVersions, renderRuntimes, renderSchema, renderTestsWritten, SCHEMA_ORDER,
+  renderResult, renderVersions, renderRuntimes, renderSchema, renderTestsWritten, renderCandidate, SCHEMA_ORDER,
 } from './render-text.js';
 
 const USAGE = `false-friends: does this regex mean the same in Python and JavaScript?
@@ -57,6 +61,9 @@ Options
                        real runtimes with: node tools/replay.mjs <folder>/evidence.json
   --schema <file>      check every regex in a JSON Schema: each "pattern" value
                        and "patternProperties" key, as validators use them
+  --fix-candidate <p>  check your own portable version of the pattern: it must
+                       mean the same in both languages and keep JavaScript's
+                       meaning. Exit 0 if it passes both proofs, 1 if not
   --json               print the result as JSON
   --no-live            skip the check in the real engines
   --help               show this help
@@ -80,6 +87,7 @@ const OPTIONS = {
   runtimes: { type: 'boolean', default: false },
   tests: { type: 'string' },
   schema: { type: 'string' },
+  'fix-candidate': { type: 'string' },
   json: { type: 'boolean', default: false },
   'no-live': { type: 'boolean', default: false },
   file: { type: 'string' },
@@ -122,6 +130,7 @@ async function checkPattern(options) {
     ignoreCase: options['ignore-case'], multiline: options.multiline, dotAll: options.dotall,
     ascii: options.ascii, legacy: options['no-u'], mode: options.mode,
   };
+  if (options['fix-candidate'] !== undefined) return checkCandidate(pattern, options, version, config);
 
   let result = analyze(pattern, { python: version.version, ...config });
   result.notes = [...notes, ...(result.notes ?? [])];
@@ -191,7 +200,7 @@ function exitCode(result) {
 
 // ---- whole schemas -------------------------------------------------------------
 
-const PATTERN_ONLY = ['ignore-case', 'multiline', 'dotall', 'ascii', 'no-u', 'runtimes', 'versions'];
+const PATTERN_ONLY = ['ignore-case', 'multiline', 'dotall', 'ascii', 'no-u', 'runtimes', 'versions', 'fix-candidate'];
 
 async function checkSchema(options) {
   if (options.positionals.length || options.file) {
@@ -237,11 +246,69 @@ function pick(result) {
 
 // The worst answer decides: a difference, then an internal error, then a regex
 // that could not be decided.
+// A schema passes (0) only if every rule means the same in both languages. A rule neither engine can
+// load is broken, not portable, so it fails the run with 3, the single-pattern code for "both reject it".
 function schemaExitCode(results) {
   const loadsInOne = (r) => r.verdict === 'wont-load' && (r.pythonLoads || r.javascriptLoads);
   if (results.some((r) => r.verdict === 'different' || loadsInOne(r))) return 1;
   if (results.some((r) => r.verdict === 'error')) return 4;
-  return results.some((r) => r.verdict !== 'same' && r.verdict !== 'wont-load') ? 2 : 0;
+  if (results.some((r) => r.verdict === 'wont-load')) return 3;
+  return results.some((r) => r.verdict !== 'same') ? 2 : 0;
+}
+
+// ---- your own fix ----------------------------------------------------------------
+
+// Exit 0 if the candidate passes both proofs, 1 if a proof fails, 2 if a proof did not finish,
+// 3 if there is nothing to prove (JavaScript cannot load the original), 4 if a real engine
+// contradicts the calculation.
+async function checkCandidate(pattern, options, version, config) {
+  if (options.versions || options.runtimes || options.tests) {
+    throw new InputError('--fix-candidate goes with one pattern, not with --versions, --runtimes or --tests.');
+  }
+  const report = judgeCandidate(pattern, options['fix-candidate'], { python: version.version, config });
+  if (!options['no-live'] && report.proofs) report.live = await candidateLive(report, version, config);
+  if (options.json) process.stdout.write(asciiJson(report, 2) + '\n');
+  else process.stdout.write(renderCandidate(report) + '\n');
+  if (report.live?.disagree) return 4;
+  if (report.refusal) return 3;
+  if (report.ok) return 0;
+  const undecided = [report.proofs.agree, report.proofs.javascriptUnchanged].some((p) => p.verdict === 'undecided');
+  return undecided ? 2 : 1;
+}
+
+// The strings behind each proof, run in the real engines: the original and the candidate in
+// JavaScript on proof 2's string, and the candidate in both languages as for any pattern.
+async function candidateLive(report, version, config) {
+  const lines = [];
+  const unchanged = report.proofs.javascriptUnchanged;
+  if (unchanged.verdict === 'different') {
+    const said = (p) => {
+      try {
+        return new RegExp(p, jsFlags(config)).test(unchanged.witness) ? 'matches' : 'no match';
+      } catch {
+        return 'does not load';
+      }
+    };
+    lines.push(`JavaScript on ${showString(unchanged.witness)}: original ${said(report.original)},`
+      + ` candidate ${said(report.candidate)}`);
+  }
+  const analysis = analyze(report.candidate, { ...config, python: version.version, explain: false });
+  if (analysis.verdict !== 'same' && analysis.verdict !== 'different') return { lines };
+  const engines = await checkPatternLive(analysis, version);
+  engines.stop();
+  const { live } = engines.result;
+  const disagree = engines.result.verdict === 'error';
+  if (disagree) lines.push(`THE ENGINES DISAGREE WITH THE CALCULATION: ${engines.result.error}`);
+  else if (analysis.verdict === 'different' && live.javascriptResults) {
+    const said = (answer) => (answer ? 'match' : 'no match');
+    const python = live.pythonResults ? said(live.pythonResults[0]) : 'not run';
+    lines.push(`candidate on ${showString(analysis.witness)}: JavaScript ${said(live.javascriptResults[0])},`
+      + ` Python ${python}`);
+  } else if (live.checked) {
+    lines.push(`candidate on ${live.checked} strings built from it: `
+      + (live.samplesAgree ? 'both engines agree' : 'checked in JavaScript only'));
+  }
+  return { lines, notes: live.notes, engines: [live.python, live.javascript].filter(Boolean).join(', '), disagree };
 }
 
 // ---- reading input -------------------------------------------------------------

@@ -1,11 +1,13 @@
 // The portable version of a DIFFERENT pattern: before and after with the changed
 // parts marked, the two proofs, the shortest strings Python stops or starts
-// matching, and buttons that copy it as JSON, JavaScript or a Python string.
+// matching, and buttons that copy it as JSON, JavaScript or a Python string. Under it, a box to
+// check a portable version you wrote yourself (candidate-box.js).
 
 import { nonDefault } from '../src/options.js';
 import { escapeChar, copyFormats } from '../src/format.js';
 import { cellsFor, namesLine } from './characters.js';
 import { el } from './dom.js';
+import { candidateBox } from './candidate-box.js';
 
 export function fixSection(result, names) {
   const section = el('section', 'fix');
@@ -13,6 +15,7 @@ export function fixSection(result, names) {
   const { fix } = result;
   if (!fix) {
     section.append(el('p', null, `None is offered. ${result.noFix ?? ''}`.trim()));
+    if (result.javascriptLoads) section.append(candidateBox(result));
     return section;
   }
   const py = `Python ${result.python}`;
@@ -60,6 +63,7 @@ export function fixSection(result, names) {
       ? `Confirmed live on ${live.checked} strings: both engines agree, and JavaScript answers as before.`
       : `Checked live in JavaScript on ${live.checked} strings; Python is still to come.`));
   }
+  section.append(candidateBox(result));
   return section;
 }
 

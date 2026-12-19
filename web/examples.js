@@ -14,6 +14,13 @@ export const FIRST = raw`^\d+$`;
 export const EXAMPLES = [
   { label: 'Digits only?', pattern: FIRST },
   { label: 'SemVer: two causes', pattern: SEMVER },
+  // SchemaStore's AVA config schema, "timeout". The unit is optional, so "0" is valid; the
+  // candidate is the fix a person might write, and the fix box refuses it with "0".
+  {
+    label: 'AVA timeout: a wrong fix refused',
+    pattern: raw`^(\d+(?:\.\d+)?)(ms|s|m)?$`,
+    candidate: raw`^[0-9]+s(?![\s\S])`,
+  },
   // The pattern CSAF 2.0 uses for document tracking IDs.
   { label: 'CSAF document ID: splits both ways', pattern: raw`^[\S](.*[\S])?$` },
   { label: 'A word boundary after a letter', pattern: raw`\bcaf` + String.fromCodePoint(0xe9) + raw`\b` },

@@ -11,6 +11,7 @@ import { runtimesPanel } from './runtimes-panel.js';
 import { verdictEntry, rowsOf } from './verdict-panel.js';
 import { el } from './dom.js';
 import { setUpSchemaPanel } from './schema-panel.js';
+import { presetCandidate } from './candidate-box.js';
 
 const $ = (selector) => document.querySelector(selector);
 const input = $('#pattern');
@@ -32,10 +33,17 @@ function setOptions(options) {
   for (const [name, el] of Object.entries(optionInputs)) el.checked = options[name] === true;
   modeInput.value = ['search', 'match', 'fullmatch'].includes(options.mode) ? options.mode : 'search';
 }
+// The options stay folded away until one is in use; the summary always says which are on.
 function showOptions() {
   const options = getOptions();
   $('#python-call').textContent = pythonCall(options);
   $('#js-call').textContent = javascriptCall(options);
+  const on = Object.values(optionInputs)
+    .filter((box) => box.checked)
+    .map((box) => box.parentElement.textContent.trim());
+  if (options.mode !== 'search') on.push(`Python ${options.mode}`);
+  $('#options-summary').textContent = on.length ? on.join(', ') : 'none';
+  if (on.length) $('#options-box').open = true;
 }
 const engineStatus = $('#engines');
 const PYODIDE_VERSION = '3.14';
@@ -71,7 +79,10 @@ for (const example of EXAMPLES) {
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = example.label;
-  button.addEventListener('click', () => setPattern(example.pattern, example.options));
+  button.addEventListener('click', () => {
+    if (example.candidate) presetCandidate(example.pattern, example.candidate);
+    setPattern(example.pattern, example.options);
+  });
   const item = document.createElement('li');
   item.append(button);
   examples.append(item);
@@ -86,7 +97,8 @@ setUpSchemaPanel({
   input: $('#schema-file'),
   output: $('#schema-result'),
   python: () => versionSelect.value,
-  open: (pattern) => {
+  open: (pattern, version) => {
+    if (availablePythonVersions().includes(version)) versionSelect.value = version;
     setPattern(pattern);
     input.scrollIntoView({ behavior: 'smooth', block: 'center' });
   },
@@ -111,6 +123,8 @@ function readAddress() {
   else versionSelect.value = availablePythonVersions().includes('3.14') ? '3.14' : availablePythonVersions()[0];
   const flags = Object.fromEntries(Object.keys(optionInputs).map((name) => [name, params.get(name) === '1']));
   setOptions({ ...flags, mode: params.get('mode') });
+  // A shared link can carry a candidate fix: it goes in the fix box and is checked at once.
+  if (params.has('fix')) presetCandidate(pattern, params.get('fix'));
   input.value = pattern;
   autoGrow();
   changed({ now: true, keepAddress: true });

@@ -177,6 +177,21 @@ test('--schema on the command line: text, JSON, exit codes and bad files', async
   }
 });
 
+test('a schema rule that neither engine can load fails the run with exit code 3', async () => {
+  // A CI gate must not pass on a broken rule. Exit 3 is the single-pattern code for "both reject it".
+  const broken = file('both-reject.json', JSON.stringify({ properties: { a: { pattern: '(' } } }));
+  const mixedSchema = { properties: { a: { pattern: '^[a-z]' }, b: { pattern: '(' } } };
+  const mixed = file('mixed-reject.json', JSON.stringify(mixedSchema));
+  for (const schema of [broken, mixed]) {
+    const run = await cli(['--schema', schema, '--no-live']);
+    assert.equal(run.code, 3, run.stdout);
+    assert.match(run.stdout, /loads in neither/);
+  }
+  const both = { properties: { a: { pattern: '^\\d$' }, b: { pattern: '(' } } };
+  const differs = file('differs-and-broken.json', JSON.stringify(both));
+  assert.equal((await cli(['--schema', differs, '--no-live'])).code, 1, 'a difference still reports 1');
+});
+
 test('schema refusals name the unsupported feature in the report', async () => {
   const schema = file('lookbehind.json', JSON.stringify({ pattern: '(?<=a)b' }));
   const run = await cli(['--schema', schema, '--no-live']);

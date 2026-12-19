@@ -7,6 +7,8 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { analyze, compareReadings } from '../src/analyze.js';
 import { checkFix, rewrite, FIXABLE } from '../src/fix.js';
+import { judgeCandidate } from '../src/candidate.js';
+import { spawnSync } from 'node:child_process';
 import { DEFAULT_SEARCH_LIMITS } from '../src/compare.js';
 import { CharSet, SCALARS } from '../src/charset.js';
 import { availablePythonVersions } from '../src/dialects.js';
@@ -40,6 +42,42 @@ test('both proofs are required: ^0(?![\\s\\S]) is portable, but it is no fix for
   assert.match(half.reason, /still disagree/);
 
   assert.equal(checkFix(raw`^\d$`, raw`^[0-9](?![\s\S])`, VERSION, DEFAULT_SEARCH_LIMITS, tools).ok, true);
+});
+
+// SchemaStore's AVA schema (ava.json, "timeout"): the unit is optional, so "0" is a valid timeout.
+const AVA = raw`^(\d+(?:\.\d+)?)(ms|s|m)?$`;
+
+test('a hand-written fix is held to both proofs: the AVA timeout candidate loses "0"', () => {
+  const plausible = judgeCandidate(AVA, raw`^[0-9]+s(?![\s\S])`, { python: VERSION });
+  assert.equal(plausible.ok, false);
+  assert.equal(plausible.failed, 'unchanged', 'both languages agree on it, so only proof 2 catches it');
+  assert.equal(plausible.proofs.javascriptUnchanged.witness, '0');
+  assert.equal(plausible.proofs.javascriptUnchanged.acceptedBy, 'original');
+  assert.ok(new RegExp(AVA, 'u').test('0') && !new RegExp(raw`^[0-9]+s(?![\s\S])`, 'u').test('0'), 'native JS');
+  assert.equal(plausible.suggested, raw`^([0-9]+(?:\.[0-9]+)?)(ms|s|m)?(?![\s\S])`);
+  assert.equal(judgeCandidate(AVA, plausible.suggested, { python: VERSION }).ok, true, 'the tool passes its own fix');
+
+  const keepsDigit = judgeCandidate(AVA, raw`^(\d+(?:\.\d+)?)(ms|s|m)?(?![\s\S])`, { python: VERSION });
+  assert.equal(keepsDigit.failed, 'agree');
+  assert.match(keepsDigit.reason, /still disagree/);
+
+  assert.match(judgeCandidate(AVA, '(?<=a)b', { python: VERSION }).reason, /uses lookbehind/);
+  assert.match(judgeCandidate(AVA, '(', { python: VERSION }).reason, /does not load in both/);
+  assert.match(judgeCandidate('(', 'a', { python: VERSION }).refusal, /JavaScript does not load the original/);
+});
+
+test('--fix-candidate exits 0 for a proved fix, 1 for a refused one, 3 when there is nothing to keep', () => {
+  const run = (...args) => spawnSync(process.execPath, ['src/cli.js', '--no-live', '--python', VERSION, ...args],
+    { cwd: new URL('../', import.meta.url), encoding: 'utf8' });
+  const refused = run(AVA, '--fix-candidate', raw`^[0-9]+s(?![\s\S])`);
+  assert.equal(refused.status, 1, refused.stderr);
+  assert.match(refused.stdout, /^REFUSED {8}It would change what JavaScript accepts: "0"/m);
+  assert.match(refused.stdout, /^proof 2 {8}failed: "0" matched before and does not now$/m);
+  assert.match(refused.stdout, /^try instead {4}\^\(\[0-9\]/m);
+  assert.equal(run(AVA, '--fix-candidate', raw`^([0-9]+(?:\.[0-9]+)?)(ms|s|m)?(?![\s\S])`).status, 0);
+  assert.equal(run('(', '--fix-candidate', 'a').status, 3);
+  const json = JSON.parse(run(AVA, '--json', '--fix-candidate', raw`^[0-9]+s(?![\s\S])`).stdout);
+  assert.equal(json.ok, false);
 });
 
 test('a portable pattern is left alone: no SAME pattern is offered a fix', () => {
