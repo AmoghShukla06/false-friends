@@ -254,7 +254,9 @@ function schemaEntry({ pattern, paths, result, live }, version, row) {
   } else if (result.verdict === 'wont-load') {
     const where = result.pythonLoads ? 'Python only' : result.javascriptLoads ? 'JavaScript only' : 'neither';
     row('', `loads in ${where}`);
-  } else if (result.verdict !== 'same' && result.reason) row('', result.reason);
+  } else if (result.reason ?? result.feature) {
+    row('', result.reason ?? result.feature);
+  }
 }
 
 // ---- small helpers -------------------------------------------------------------

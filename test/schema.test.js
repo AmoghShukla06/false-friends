@@ -177,6 +177,13 @@ test('--schema on the command line: text, JSON, exit codes and bad files', async
   }
 });
 
+test('schema refusals name the unsupported feature in the report', async () => {
+  const schema = file('lookbehind.json', JSON.stringify({ pattern: '(?<=a)b' }));
+  const run = await cli(['--schema', schema, '--no-live']);
+  assert.equal(run.code, 2);
+  assert.match(run.stdout, /NOT SUPPORTED.*\n\s+at \/pattern\n\s+lookbehind/m);
+});
+
 // The census (tools/census.mjs, docs/) needs a SchemaStore checkout, so it is not
 // rerun here. These checks keep what is committed honest without it.
 const CENSUS = JSON.parse(readFileSync(new URL('../docs/census.json', import.meta.url), 'utf8'));

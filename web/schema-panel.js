@@ -114,8 +114,8 @@ function resultRow(row, open) {
   } else if (row.verdict === 'wont-load') {
     const side = row.pythonLoads ? 'Python only' : row.javascriptLoads ? 'JavaScript only' : 'neither';
     detail.append(`Loads in ${side}`);
-  } else if (row.verdict !== 'same' && row.reason) {
-    detail.append(row.reason);
+  } else if (row.verdict !== 'same') {
+    detail.append(row.reason ?? row.feature ?? '');
   }
   tr.append(where, detail);
   return tr;
