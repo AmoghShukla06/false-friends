@@ -7,13 +7,18 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { translate } from '../src/translate.js';
+import { translate, pickBestAttempt, refused } from '../src/translate.js';
+import { evaluateTranslationLive, applyTranslationLive } from '../src/cli-live.js';
 import { analyzePair } from '../src/pair.js';
 import { PROBES } from '../src/probes.js';
 import { jsFlags } from '../src/options.js';
 import { showString } from '../src/format.js';
-import { readFileSync } from 'node:fs';
+import { renderTranslation } from '../src/render-text.js';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { VERSION, NOTICE, LIVE, python, stopPython } from './support/python.js';
+import { findPythons } from '../src/engines.js';
 import { fuzzPatterns, mulberry32, DEFAULT_SEED } from './support/fuzz.js';
 
 const raw = String.raw;
@@ -232,7 +237,8 @@ test('the command line: --translate prints the proved text and exits 0, 2 or 3',
   const ok = cli('--python', '3.15', '--no-live', '--translate', 'js-to-python', raw`^\d+$`);
   assert.equal(ok.status, 0, ok.stderr);
   assert.match(ok.stdout, /TRANSLATED/);
-  assert.match(ok.stdout, /translation {4}\^\[0-9\]\+\\Z/);
+  assert.match(ok.stdout, /translation {4}r"\^\[0-9\]\+\\Z"/);
+  assert.match(ok.stdout, /Python literal/);
   const json = JSON.parse(cli('--python', '3.15', '--no-live', '--json', '--translate', 'python-to-js', 'a.b').stdout);
   assert.equal(json.translation, raw`a[^\n]b`);
   assert.equal(cli('--python', '3.15', '--translate', 'python-to-js', raw`(a)\1`).status, 2);
@@ -241,4 +247,139 @@ test('the command line: --translate prints the proved text and exits 0, 2 or 3',
   assert.equal(bad.status, 3);
   assert.match(bad.stderr, /python-to-js or --translate js-to-python/);
   assert.equal(cli('--translate', 'python-to-js', '--js', 'a', 'a').status, 3);
+});
+
+test('A1 (D01, Q04): live contradictions suppress translations and proof errors survive retries', async () => {
+  const base = translate('', { from: 'python', python: '3.14' });
+  assert.equal(base.ok, true);
+  const stub = (answers) => ({ name: 'StubEngine', check: async () => answers });
+
+  // Empty-string disagreement (falsy witness "").
+  const emptyLive = await evaluateTranslationLive({ ...base, samples: [''] }, { version: '3.14' }, {
+    python: stub({ loads: true, results: Array(PROBES.length + 1).fill(true) }),
+    javascript: stub({ loads: true, results: [false, ...Array(PROBES.length).fill(true)] }),
+  });
+  assert.equal(emptyLive.disagree, true);
+  assert.equal(emptyLive.witness, '');
+  const emptyFinal = applyTranslationLive(base, emptyLive);
+  assert.equal(emptyFinal.ok, false);
+  assert.equal(emptyFinal.verdict, 'error');
+  assert.equal('translation' in emptyFinal, false);
+  const emptyText = renderTranslation(emptyFinal);
+  assert.match(emptyText, /^ERROR/m);
+  assert.doesNotMatch(emptyText, /^translation /m);
+  assert.match(emptyText, /""/);
+  assert.match(emptyText, /match.*no match/);
+
+  // Non-empty disagreement.
+  const nonEmptyLive = await evaluateTranslationLive({ ...base, samples: ['abc'] }, { version: '3.14' }, {
+    python: stub({ loads: true, results: Array(PROBES.length + 1).fill(false) }),
+    javascript: stub({ loads: true, results: [true, ...Array(PROBES.length).fill(false)] }),
+  });
+  assert.equal(nonEmptyLive.disagree, true);
+  assert.equal(nonEmptyLive.witness, 'abc');
+  const nonEmptyFinal = applyTranslationLive(base, nonEmptyLive);
+  assert.equal(nonEmptyFinal.verdict, 'error');
+  assert.equal('translation' in nonEmptyFinal, false);
+
+  // Present engine rejection contradicts the proof.
+  const rejLive = await evaluateTranslationLive(base, { version: '3.14' }, {
+    python: stub({ loads: true, results: [] }),
+    javascript: stub({ loads: false, error: 'bad syntax' }),
+  });
+  assert.equal(rejLive.rejected, true);
+  const rejFinal = applyTranslationLive(base, rejLive);
+  assert.equal(rejFinal.ok, false);
+  assert.equal(rejFinal.verdict, 'error');
+  assert.equal('translation' in rejFinal, false);
+  assert.match(renderTranslation(rejFinal), /contradicted/);
+
+  // Python absent is not a contradiction: keep translated status and note.
+  const absLive = await evaluateTranslationLive(base, { version: '3.14' }, {
+    python: null,
+    javascript: stub({ loads: true, results: Array(PROBES.length).fill(true) }),
+  });
+  assert.equal(absLive.checked, 0);
+  assert.equal(absLive.rejected, undefined);
+  assert.equal(absLive.disagree, undefined);
+  assert.match(absLive.note, /not installed/);
+  const absFinal = applyTranslationLive(base, absLive);
+  assert.equal(absFinal.ok, true);
+  assert.equal(absFinal.verdict, 'translated');
+
+  // Q04: a proof error from an earlier attempt is never replaced by undecided or different.
+  const errAttempt = { text: 'x', proof: { verdict: 'error', reason: 'methods disagree' } };
+  const undAttempt = { text: 'y', proof: { verdict: 'undecided', reason: 'too many states' } };
+  const diffAttempt = { text: 'z', proof: { verdict: 'different', witness: 'a', matchedBy: 'source' } };
+  assert.equal(pickBestAttempt(errAttempt, undAttempt), errAttempt);
+  assert.equal(pickBestAttempt(errAttempt, diffAttempt), errAttempt);
+  const err = refused({ pattern: 'a', from: 'python', to: 'javascript', python: '3.14' }, errAttempt);
+  assert.equal(err.verdict, 'error');
+});
+
+test('A2 (F01, F02, F14): bad directions, empty incompatible options and --ascii on JS exit 3', () => {
+  for (const dir of ['constructor', 'toString', '__proto__']) {
+    const r = cli('--python', '3.14', '--no-live', '--translate', dir, 'a');
+    assert.equal(r.status, 3, dir);
+    assert.match(r.stderr, /python-to-js or --translate js-to-python/);
+  }
+  const badAscii = cli('--python', '3.14', '--no-live', '--translate', 'js-to-python', '--ascii', raw`\s`);
+  assert.equal(badAscii.status, 3);
+  assert.match(badAscii.stderr, /--ascii/);
+  assert.equal(cli('--python', '3.14', '--no-live', '--translate', 'python-to-js', '--js=', 'a').status, 3);
+  assert.equal(cli('--python', '3.14', '--no-live', '--translate', 'js-to-python', '--fix-candidate=', 'a').status, 3);
+  assert.equal(cli('--python', '3.14', '--no-live', '--fix-candidate=', '--js', 'a', 'a').status, 3);
+  const dir = mkdtempSync(join(tmpdir(), 'ff-schema-empty-'));
+  try {
+    const file = join(dir, 'ok.schema.json');
+    writeFileSync(file, '{"pattern":"a"}');
+    assert.equal(cli('--python', '3.14', '--no-live', '--schema', file, '--js=').status, 3);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  // Standalone --js= remains valid (compares against empty pattern).
+  assert.equal(cli('--python', '3.14', '--no-live', '--js=', 'a').status, 1);
+});
+
+test('A3 (F13, F10, F05): Python literal output, scalar length gate and no refused attempt in JSON', (t) => {
+  const smiley = String.fromCodePoint(0x1f600);
+  const probeA = cli('--python', '3.14', '--no-live', '--translate', 'js-to-python', smiley);
+  assert.equal(probeA.status, 0, probeA.stderr);
+  const literalMatch = /^translation {4}(.+)$/m.exec(probeA.stdout);
+  assert.ok(literalMatch, probeA.stdout);
+  assert.match(literalMatch[1], /\\U0001f600/);
+  assert.match(probeA.stdout, /Python literal/);
+  if (LIVE) {
+    const install = findPythons('3.14').next().value;
+    const py = spawnSync(install.command, [...install.args, '-I', '-X', 'utf8', '-c',
+      `import re; p=${literalMatch[1]}; print(bool(re.search(p, chr(0x1f600))), len(p))`], { encoding: 'utf8' });
+    assert.equal(py.status, 0, py.stderr);
+    assert.equal(py.stdout.trim(), 'True 1');
+  } else {
+    t.diagnostic('skipping live CPython literal round-trip (recorded mode)');
+  }
+
+  // F10: 2,049 astral scalars pass the 4,096 scalar cap; 4,097 refuse.
+  const ok2049 = translate(smiley.repeat(2049), { from: 'python', python: '3.14' });
+  assert.equal(ok2049.ok, true, ok2049.refusal);
+  const bad4097 = translate(smiley.repeat(4097), { from: 'python', python: '3.14' });
+  assert.equal(bad4097.ok, false);
+  assert.equal(bad4097.verdict, 'undecided');
+  assert.match(bad4097.refusal, /4,096/);
+
+  // F05: refused JSON omits attempt and translation while keeping witness/refusal.
+  const legacyRefused = JSON.parse(
+    cli('--python', '3.14', '--json', '--no-live', '--translate', 'js-to-python', '--no-u', raw`^.$`).stdout,
+  );
+  assert.equal(legacyRefused.ok, false);
+  assert.equal('attempt' in legacyRefused, false);
+  assert.equal('translation' in legacyRefused, false);
+  assert.ok(legacyRefused.refusal);
+  const propRefused = JSON.parse(
+    cli('--python', '3.14', '--json', '--no-live', '--translate', 'js-to-python', raw`\p{L}`).stdout,
+  );
+  assert.equal(propRefused.ok, false);
+  assert.equal('attempt' in propRefused, false);
+  assert.equal('translation' in propRefused, false);
+  assert.ok(propRefused.refusal);
 });

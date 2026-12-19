@@ -29,7 +29,8 @@ import { availablePythonVersions } from './dialects.js';
 import { findPythons } from './engines.js';
 import { asciiJson, copyFormats } from './format.js';
 import {
-  checkPatternLive, unicodeNames, checkVersionsLive, checkRuntimesLive, checkSchemaLive, checkTranslationLive,
+  checkPatternLive, unicodeNames, checkVersionsLive, checkRuntimesLive, checkSchemaLive,
+  checkTranslationLive, applyTranslationLive,
 } from './cli-live.js';
 import { translate } from './translate.js';
 import { judgeCandidate } from './candidate.js';
@@ -186,28 +187,37 @@ async function checkPattern(options) {
 
 // ---- translation -------------------------------------------------------------------
 
-const WAYS = { 'python-to-js': 'python', 'js-to-python': 'javascript' };
-const TRANSLATE_EXIT = { translated: 0, refused: 1, 'not-supported': 2, undecided: 2, 'wont-load': 3 };
+function hasOption(options, name) {
+  return OPTIONS[name]?.type === 'boolean' ? Boolean(options[name]) : options[name] !== undefined;
+}
+
+const WAYS = new Map([['python-to-js', 'python'], ['js-to-python', 'javascript']]);
+const TRANSLATE_EXIT = { translated: 0, refused: 1, 'not-supported': 2, undecided: 2, 'wont-load': 3, error: 4 };
 
 // Exit 0 translated and proved, 1 refused with a string the best attempt gets wrong, 2 a feature
 // not supported or a proof that did not finish, 3 the source does not load, 4 the real engines
 // contradict the proof.
 async function checkTranslate(pattern, options, version, config) {
-  const from = WAYS[options.translate];
+  const from = WAYS.get(options.translate);
   if (!from) throw new InputError('Use --translate python-to-js or --translate js-to-python.');
-  const other = ['js', 'fix-candidate', 'versions', 'runtimes', 'tests'].find((o) => options[o]);
+  const other = ['js', 'fix-candidate', 'versions', 'runtimes', 'tests'].find((o) => hasOption(options, o));
   if (other) throw new InputError(`--translate takes one pattern; it does not go with --${other}.`);
   if (from === 'javascript' && config.mode !== 'search') {
     throw new InputError('--mode is the Python operation, so it goes with python-to-js only.');
   }
+  if (from === 'javascript' && config.ascii) {
+    throw new InputError('--ascii is a Python flag, so it goes with python-to-js only.');
+  }
   if (from === 'python' && config.legacy) {
     throw new InputError('--no-u is JavaScript syntax; it goes with js-to-python.');
   }
-  const report = translate(pattern, { from, python: version.version, ...config });
-  if (report.ok && !options['no-live']) report.live = await checkTranslationLive(report, version);
+  let report = translate(pattern, { from, python: version.version, ...config });
+  if (report.ok && !options['no-live']) {
+    const live = await checkTranslationLive(report, version);
+    report = applyTranslationLive(report, live);
+  }
   if (options.json) process.stdout.write(asciiJson(report, 2) + '\n');
   else process.stdout.write(renderTranslation(report) + '\n');
-  if (report.live?.disagree) return 4;
   return TRANSLATE_EXIT[report.verdict] ?? 4;
 }
 
@@ -216,7 +226,7 @@ async function checkTranslate(pattern, options, version, config) {
 // The pattern argument is the Python text and --js the JavaScript text. The exit codes are those
 // of one pattern.
 async function checkPair(pattern, options, version, config) {
-  const other = ['fix-candidate', 'versions', 'runtimes', 'tests'].find((o) => options[o]);
+  const other = ['fix-candidate', 'versions', 'runtimes', 'tests'].find((o) => hasOption(options, o));
   if (other) throw new InputError(`--js compares two texts; it does not go with --${other}.`);
   let result = analyzePair(pattern, options.js, { python: version.version, ...config });
   let engines = null;
@@ -313,7 +323,7 @@ async function checkSchema(options) {
   if (options.positionals.length || options.file) {
     throw new InputError('Give --schema on its own, not with a pattern or --file.');
   }
-  if (PATTERN_ONLY.some((o) => options[o]) || options.mode !== 'search' || options.tests) {
+  if (PATTERN_ONLY.some((o) => hasOption(options, o)) || options.mode !== 'search' || hasOption(options, 'tests')) {
     throw new InputError('A JSON Schema fixes how its patterns are used: re.search(pattern, text) against '
       + 'new RegExp(pattern, "u").test(text). Only --python, --json and --no-live go with --schema.');
   }
@@ -370,7 +380,7 @@ function schemaExitCode(results) {
 // to prove (JavaScript cannot load the original), 4 if a real engine
 // contradicts the calculation.
 async function checkCandidate(pattern, options, version, config) {
-  if (options.versions || options.runtimes || options.tests) {
+  if (['versions', 'runtimes', 'tests'].some((o) => hasOption(options, o))) {
     throw new InputError('--fix-candidate goes with one pattern, not with --versions, --runtimes or --tests.');
   }
   const report = judgeCandidate(pattern, options['fix-candidate'], { python: version.version, config });

@@ -69,23 +69,34 @@ function attempt(base, options) {
         call: target.call(text),
         changes: printer.changes, proof, samples: proof.samples, notes, config, targetConfig: target.config };
     }
-    if (!best || proof.verdict === 'different') best = { text, proof, target };
+    best = pickBestAttempt(best, { text, proof, target });
   }
   return refused(base, best);
 }
 
-function refused(base, best) {
+/** Keep the most informative failed attempt; never overwrite an internal proof error. */
+export function pickBestAttempt(best, candidate) {
+  if (!best) return candidate;
+  if (best.proof.verdict === 'error') return best;
+  if (candidate.proof.verdict === 'error' || candidate.proof.verdict === 'different') return candidate;
+  return best;
+}
+
+export function refused(base, best) {
   const { proof } = best;
   if (proof.verdict === 'wont-load') {
     const refusal = `The ${base.to} engine rejects every form: ${proof.error}`;
     return { ...base, ok: false, verdict: 'refused', refusal };
   }
+  if (proof.verdict === 'error') {
+    return { ...base, ok: false, verdict: 'error', refusal: `The proof failed internally: ${proof.reason}.` };
+  }
   if (proof.verdict === 'different') {
     const side = proof.matchedBy === 'source' ? `only the ${base.from} pattern` : 'only the translation';
     return { ...base, ok: false, verdict: 'refused', witness: proof.witness, matchedBy: proof.matchedBy,
-      attempt: best.text, refusal: `No form keeps the meaning: on this string ${side} matches.` };
+      refusal: `No form keeps the meaning: on this string ${side} matches.` };
   }
-  return { ...base, ok: false, verdict: 'undecided', attempt: best.text,
+  return { ...base, ok: false, verdict: 'undecided',
     refusal: `The proof did not finish: ${proof.reason ?? proof.feature}.` };
 }
 
@@ -133,8 +144,9 @@ function targetConfigs(base, config) {
 const MAX_TEXT = 4096;
 
 function prove(source, text, target, limits) {
-  if (text.length > MAX_TEXT) {
-    return { verdict: 'too-long', reason: `the exact translation is ${text.length.toLocaleString('en')} characters, `
+  const length = Array.from(text).length;
+  if (length > MAX_TEXT) {
+    return { verdict: 'too-long', reason: `the exact translation is ${length.toLocaleString('en')} characters, `
       + `over the ${MAX_TEXT.toLocaleString('en')} this tool can prove` };
   }
   let ast;

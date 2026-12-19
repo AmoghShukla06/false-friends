@@ -7,6 +7,7 @@ import { jsFlags } from './options.js';
 import { JavaScriptEngine, PythonEngine, findPythons } from './engines.js';
 import { checkLive } from './live.js';
 import { PROBES } from './probes.js';
+import { showString } from './format.js';
 
 /** Start the Python for a version, or null if it is not installed or will not start. */
 async function startPython(install) {
@@ -126,31 +127,73 @@ export async function checkSchemaLive(report, version) {
 }
 
 /**
+ * Run a proved translation against injected engine instances. Separates three outcomes:
+ *   - a present engine rejects either pattern: `rejected: true` (contradicts the proof)
+ *   - Python is absent: `checked: 0` with a `note` (not a contradiction)
+ *   - both engines run: `disagree: true` with `witness` (possibly `""`) or `disagree: false`
+ */
+export async function evaluateTranslationLive(report, version, { javascript, python }) {
+  const strings = [...new Set([...(report.samples ?? []), ...PROBES])];
+  const fromPython = report.from === 'python';
+  const [pySource, jsSource] = fromPython ? [report.pattern, report.translation] : [report.translation, report.pattern];
+  const pyOptions = fromPython ? report.config : report.targetConfig;
+  const jsOptions = fromPython ? report.flags : jsFlags(report.config);
+  const [py, js] = await Promise.all([
+    python ? python.check(pySource, strings, pyOptions) : null,
+    javascript.check(jsSource, strings, jsOptions),
+  ]);
+  if (!js.loads || (py && !py.loads)) {
+    const errors = [];
+    if (!js.loads) errors.push(`${javascript.name} rejected the JavaScript pattern: ${js.error}`);
+    if (py && !py.loads) errors.push(`${python.name} rejected the Python pattern: ${py.error}`);
+    return { checked: 0, rejected: true, python: python?.name ?? null, javascript: javascript.name,
+      error: errors.join('; ') };
+  }
+  if (!python) {
+    const note = `Python ${version.version} is not installed here, so the translation was not run live.`;
+    return { checked: 0, note };
+  }
+  const k = strings.findIndex((_, i) => py.results[i] !== js.results[i]);
+  if (k < 0) {
+    return {
+      checked: strings.length, python: python.name, javascript: javascript.name,
+      disagree: false, witness: null,
+    };
+  }
+  return {
+    checked: strings.length, python: python.name, javascript: javascript.name,
+    disagree: true, witness: strings[k], pythonAnswer: py.results[k], javascriptAnswer: js.results[k],
+  };
+}
+
+/**
+ * Apply a live-check outcome to a translation report before printing or exiting.
+ * On any contradiction (engine rejection or disagreement, including `""`), strips the
+ * translation and sets `ok: false`, `verdict: 'error'`.
+ */
+export function applyTranslationLive(report, live) {
+  const contradicted = Boolean(live?.rejected) || Boolean(live?.disagree)
+    || (live?.witness !== null && live?.witness !== undefined);
+  if (!contradicted) return { ...report, live };
+  const { translation, flags, call, changes, samples, ...rest } = report;
+  const refusal = live.rejected
+    ? `The proof is contradicted: ${live.error}. Do not use this translation.`
+    : `The real engines disagree on ${showString(live.witness)}`
+      + ` (${live.python}: ${live.pythonAnswer ? 'match' : 'no match'},`
+      + ` ${live.javascript}: ${live.javascriptAnswer ? 'match' : 'no match'}):`
+      + ' the proof is wrong; do not use this translation.';
+  return { ...rest, ok: false, verdict: 'error', refusal, live };
+}
+
+/**
  * A proved translation, run in the real engines: the source in its own engine and the translation
- * in the other, on the strings built from both and on the probe strings. Any string they answer
- * differently makes `disagree` that string; null means every string agreed.
+ * in the other, on the strings built from both and on the probe strings.
  */
 export async function checkTranslationLive(report, version) {
-  const strings = [...new Set([...(report.samples ?? []), ...PROBES])];
   const javascript = new JavaScriptEngine();
   const python = await startPython(version.install);
   try {
-    const fromPython = report.from === 'python';
-    const both = [report.pattern, report.translation];
-    const [pySource, jsSource] = fromPython ? both : both.reverse();
-    const pyOptions = fromPython ? report.config : report.targetConfig;
-    const jsOptions = fromPython ? report.flags : jsFlags(report.config);
-    const [py, js] = await Promise.all([
-      python ? python.check(pySource, strings, pyOptions) : null,
-      javascript.check(jsSource, strings, jsOptions),
-    ]);
-    if (!py || !py.loads || !js.loads) {
-      const missing = !py ? `Python ${version.version} is not installed here` : 'an engine rejected a pattern';
-      return { checked: 0, note: `${missing}, so the translation was not run live.` };
-    }
-    const k = strings.findIndex((_, i) => py.results[i] !== js.results[i]);
-    return { checked: strings.length, python: python.name, javascript: javascript.name,
-      disagree: k < 0 ? null : strings[k] };
+    return await evaluateTranslationLive(report, version, { javascript, python });
   } finally {
     python?.stop();
     javascript.stop();

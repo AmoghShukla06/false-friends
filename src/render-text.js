@@ -5,7 +5,7 @@
 
 import { nonDefault, pythonCall, javascriptCall } from './options.js';
 import { whyOf } from './dialects.js';
-import { showString, codePoints, provedText } from './format.js';
+import { showString, codePoints, provedText, pythonString } from './format.js';
 import { describeProofs } from './candidate.js';
 
 export const VERDICT_WORDS = {
@@ -164,7 +164,9 @@ export function renderTranslation(report) {
   const target = report.to === 'python' ? `Python ${report.python}` : 'JavaScript';
   out.row('pattern', `${shorten(report.pattern)}  (${source})`);
   if (!report.ok) {
-    const label = { 'wont-load': "WON'T LOAD", 'not-supported': 'NOT SUPPORTED', undecided: 'UNDECIDED' };
+    const label = {
+      'wont-load': "WON'T LOAD", 'not-supported': 'NOT SUPPORTED', undecided: 'UNDECIDED', error: 'ERROR',
+    };
     out.row(label[report.verdict] ?? 'REFUSED', report.refusal);
     if (report.witness !== undefined) {
       const who = report.matchedBy === 'source' ? `${source} only` : `the attempt in ${target} only`;
@@ -173,10 +175,12 @@ export function renderTranslation(report) {
     return out.text();
   }
   out.row('TRANSLATED', `${LANGUAGE[report.to]}, keeping ${source}'s meaning`);
-  // In full, to copy: a translation is plain ASCII, so it is shown exactly as typed.
+  // Python targets print as Python string literals so astral escapes round-trip cleanly.
   const plain = (text) => (/^[\x20-\x7e]*$/.test(text) ? text : showString(text));
-  out.row('translation', plain(report.translation));
-  out.row('use', report.call);
+  const shown = report.to === 'python' ? pythonString(report.translation) : plain(report.translation);
+  out.row('translation', shown);
+  const useSuffix = report.to === 'python' ? '  (translation above is a Python literal)' : '';
+  out.row('use', `${report.call}${useSuffix}`);
   report.changes.forEach((c, k) => {
     out.row(k === 0 ? 'changed' : '', `${shorten(c.before)} -> ${shorten(c.after)}`);
     out.row('', `  ${c.why}`);
@@ -184,10 +188,8 @@ export function renderTranslation(report) {
   out.row('proof', `the pattern in ${source} and the translation in ${target} agree on every string`);
   if (provedText(report.proof)) out.row('', provedText(report.proof));
   if (report.live) {
-    if (report.live.disagree !== undefined) {
-      out.row('run live', report.live.disagree === null
-        ? `${report.live.checked} strings: ${report.live.python} and ${report.live.javascript} agree`
-        : `DISAGREE on ${showString(report.live.disagree)}: the proof is wrong; do not use this translation`);
+    if (report.live.disagree === false) {
+      out.row('run live', `${report.live.checked} strings: ${report.live.python} and ${report.live.javascript} agree`);
     } else if (report.live.note) {
       out.row('run live', report.live.note);
     }
