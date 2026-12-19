@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 416" width="1000" height="416" xml:space="preserve">
 <title>False Friends: Python matches U+0660, JavaScript rejects it. The rewrite is SAME.</title>
 <rect width="1000" height="416" rx="20" fill="#f5f8fb"/>
+<style>text { white-space: pre; }</style>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="22" fill="#142b44">
 
 <path d="M0 58H1000M32 293H968" stroke="#cfdce8"/>
