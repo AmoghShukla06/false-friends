@@ -30,7 +30,7 @@ import { findPythons } from './engines.js';
 import { asciiJson, copyFormats } from './format.js';
 import {
   checkPatternLive, unicodeNames, checkVersionsLive, checkRuntimesLive, checkSchemaLive,
-  checkTranslationLive, applyTranslationLive,
+  checkTranslationLive, applyTranslationLive, checkPairInJavaScript,
 } from './cli-live.js';
 import { translate } from './translate.js';
 import { judgeCandidate } from './candidate.js';
@@ -402,15 +402,10 @@ async function candidateLive(report, version, config) {
   const lines = [];
   const unchanged = report.proofs.javascriptUnchanged;
   if (unchanged.verdict === 'different') {
-    const said = (p) => {
-      try {
-        return new RegExp(p, jsFlags(config)).test(unchanged.witness) ? 'matches' : 'no match';
-      } catch {
-        return 'does not load';
-      }
-    };
-    lines.push(`JavaScript on ${showString(unchanged.witness)}: original ${said(report.original)},`
-      + ` candidate ${said(report.candidate)}`);
+    const { original: before, candidate: after } = await checkPairInJavaScript(
+      report.original, report.candidate, unchanged.witness, jsFlags(config),
+    );
+    lines.push(`JavaScript on ${showString(unchanged.witness)}: original ${before}, candidate ${after}`);
   }
   const analysis = analyze(report.candidate, { ...config, python: version.version, explain: false });
   if (analysis.verdict !== 'same' && analysis.verdict !== 'different') return { lines };
@@ -446,7 +441,15 @@ async function readPattern(options) {
   if (positionals.length === 1 && positionals[0] !== '-') return { pattern: positionals[0], notes };
   if (positionals[0] === '-' || !process.stdin.isTTY) {
     const chunks = [];
-    for await (const chunk of process.stdin) chunks.push(chunk);
+    let total = 0;
+    for await (const chunk of process.stdin) {
+      total += chunk.length;
+      if (total > MAX_PATTERN_FILE) {
+        throw new InputError(`standard input is more than ${MAX_PATTERN_FILE.toLocaleString('en-US')} bytes;`
+          + ` the limit is ${MAX_PATTERN_FILE.toLocaleString('en-US')}.`);
+      }
+      chunks.push(chunk);
+    }
     return stripFinalNewline(decode(Buffer.concat(chunks), 'standard input'), notes);
   }
   const rl = createInterface({ input: process.stdin, output: process.stderr });

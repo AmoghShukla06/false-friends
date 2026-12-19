@@ -50,6 +50,7 @@ When a pattern uses a feature the prover does not model, False Friends names it 
 | Reverse matcher graph | 12,000 vertices; 30,000,000 work steps | [src/backward.js](../src/backward.js#L40) |
 | Whole JSON Schema | 20 MiB, depth 256, 20,000 pattern occurrences | [src/schema.js](../src/schema.js#L19) |
 | Live engine call | 1,500 ms per check | [src/engine-timeout.js](../src/engine-timeout.js#L5) |
+| Browser proof workers (candidate, translate) | 15 s outer budget | [web/candidate-box.js](../web/candidate-box.js#L12), [web/translate-box.js](../web/translate-box.js#L13) |
 | Evidence replay (`replay.mjs`) | 10,000 cases; 10 s JS timeout; 30 s Python timeout | [tools/replay.mjs](../tools/replay.mjs#L25) |
 
 ## Rewrite limits

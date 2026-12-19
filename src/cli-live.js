@@ -4,7 +4,7 @@
 // or fails to start is recorded as null (not run), never as agreement.
 
 import { jsFlags } from './options.js';
-import { JavaScriptEngine, PythonEngine, findPythons } from './engines.js';
+import { JavaScriptEngine, PythonEngine, EngineTimeout, findPythons } from './engines.js';
 import { checkLive } from './live.js';
 import { PROBES } from './probes.js';
 import { showString } from './format.js';
@@ -183,6 +183,33 @@ export function applyTranslationLive(report, live) {
       + ` ${live.javascript}: ${live.javascriptAnswer ? 'match' : 'no match'}):`
       + ' the proof is wrong; do not use this translation.';
   return { ...rest, ok: false, verdict: 'error', refusal, live };
+}
+
+/**
+ * Check proof 2's witness in Node's isolated JavaScript worker for both original and candidate.
+ * Stops the worker in `finally`. A timeout is reported as 'timed out', never as a mismatch.
+ */
+export async function checkPairInJavaScript(original, candidate, witness, flags) {
+  const javascript = new JavaScriptEngine();
+  const describe = (reply) => {
+    if (!reply.loads) return 'does not load';
+    return reply.results[0] ? 'matches' : 'no match';
+  };
+  const runOne = async (pattern) => {
+    try {
+      return describe(await javascript.check(pattern, [witness], flags));
+    } catch (error) {
+      if (error instanceof EngineTimeout) return 'timed out';
+      throw error;
+    }
+  };
+  try {
+    const before = await runOne(original);
+    const after = await runOne(candidate);
+    return { original: before, candidate: after };
+  } finally {
+    javascript.stop();
+  }
 }
 
 /**

@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { analyze } from '../src/analyze.js';
+import { checkPairInJavaScript } from '../src/cli-live.js';
 
 const CLI = fileURLToPath(new URL('../src/cli.js', import.meta.url));
 const raw = String.raw;
@@ -57,7 +58,8 @@ const CASES = [
   ['--tests onto an existing file', ['--tests', 'package.json', '^[0-9]+$'], undefined, 3, 'already there'],
   ['--tests through a file', ['--tests', 'package.json/out', '^[0-9]+$'], undefined, 3, 'part of that path is a file'],
   // Huge
-  ['100,000 characters', ['-'], 'a'.repeat(100000), 2, 'longer than 4,096'],
+  ['5,000 characters', ['-'], 'a'.repeat(5000), 2, 'longer than 4,096'],
+  ['100,000 characters', ['-'], 'a'.repeat(100000), 3, 'limit is 65,536'],
   // Real Python gives up with a RecursionError, so live it is WON'T LOAD;
   // without Python the tool stops at its nesting limit and says UNDECIDED.
   ['10,000 nested groups', ['-'], nested(10000), null, ["WON'T LOAD", 'UNDECIDED']],
@@ -155,4 +157,51 @@ test('hostile input: a lone surrogate in the pattern is refused by name', () => 
   const result = analyze('a' + lone);
   assert.equal(result.verdict, 'not-supported');
   assert.match(result.feature, /surrogate/);
+});
+
+test('D05: proof-2 JS replay runs in a killable worker and recovers after a timeout', async () => {
+  const stalled = await checkPairInJavaScript(raw`(a+)+$`, 'a', 'a'.repeat(40) + 'b', 'u');
+  assert.equal(stalled.original, 'timed out');
+  assert.equal(stalled.candidate, 'matches');
+  const healthy = await checkPairInJavaScript('a', 'b', 'a', 'u');
+  assert.deepEqual(healthy, { original: 'matches', candidate: 'no match' });
+});
+
+test('D12: pipe and --file share the 65,536-byte limit and decode split UTF-8 chunks', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ff-bytes-'));
+  try {
+    const exact = Buffer.alloc(65536, 0x61);
+    const over = Buffer.alloc(65537, 0x61);
+    const exactFile = join(dir, 'exact.txt');
+    const overFile = join(dir, 'over.txt');
+    writeFileSync(exactFile, exact);
+    writeFileSync(overFile, over);
+
+    const pipeExact = await cli(['--no-live', '-'], { input: exact });
+    const fileExact = await cli(['--no-live', '--file', exactFile]);
+    assert.equal(pipeExact.code, 2, pipeExact.stderr);
+    assert.equal(fileExact.code, 2, fileExact.stderr);
+    assert.match(pipeExact.stdout, /longer than 4,096/);
+    assert.match(fileExact.stdout, /longer than 4,096/);
+
+    const pipeOver = await cli(['--no-live', '-'], { input: over });
+    const fileOver = await cli(['--no-live', '--file', overFile]);
+    assert.equal(pipeOver.code, 3, pipeOver.stderr);
+    assert.equal(fileOver.code, 3, fileOver.stderr);
+    assert.match(pipeOver.stderr, /65,536/);
+    assert.match(fileOver.stderr, /65,536/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+
+  // Split a 4-byte UTF-8 character across two separate stdin writes.
+  const smiley = Buffer.from(String.fromCodePoint(0x1f600), 'utf8');
+  const split = await new Promise((resolve) => {
+    const child = execFile(process.execPath, [CLI, '--no-live', '-'], { encoding: 'utf8', timeout: 10000 },
+      (error, stdout, stderr) => resolve({ code: error ? error.code : 0, stdout, stderr }));
+    child.stdin.write(smiley.subarray(0, 2));
+    setTimeout(() => child.stdin.end(smiley.subarray(2)), 20);
+  });
+  assert.equal(split.code, 0, split.stderr);
+  assert.match(split.stdout, /^SAME\b/m);
 });
