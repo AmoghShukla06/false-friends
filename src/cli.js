@@ -15,6 +15,7 @@ import { createInterface } from 'node:readline';
 import { nonDefault, jsFlags, pythonCall, javascriptCall } from './options.js';
 import { analyze } from './analyze.js';
 import { acrossVersions } from './versions.js';
+import { runtimeMap } from './runtimes.js';
 import { availablePythonVersions, whyOf } from './dialects.js';
 import { JavaScriptEngine, PythonEngine, findPythons } from './engines.js';
 import { checkLive } from './live.js';
@@ -39,6 +40,8 @@ Options
   --mode <operation>   Python search (default), match or fullmatch
   --versions           also answer for every Python version, and show what
                        changes on each upgrade
+  --runtimes           also compare JavaScript and every Python at once, and
+                       give the fewest inputs that tell them all apart
   --json               print the result as JSON
   --no-live            skip the check in the real engines
   --help               show this help
@@ -73,6 +76,7 @@ async function main(argv) {
         'no-u': { type: 'boolean' },
         mode: { type: 'string', default: 'search' },
         versions: { type: 'boolean', default: false },
+        runtimes: { type: 'boolean', default: false },
         json: { type: 'boolean', default: false },
         'no-live': { type: 'boolean', default: false },
         file: { type: 'string' },
@@ -99,6 +103,10 @@ async function main(argv) {
     result.versions = acrossVersions(pattern, config);
     if (!options['no-live']) await checkVersionsLive(pattern, result.versions, config);
   }
+  if (options.runtimes) {
+    result.runtimes = runtimeMap(pattern, config);
+    if (!options['no-live']) await checkRuntimesLive(pattern, result.runtimes, config);
+  }
 
   let python = null;
   let javascript = null;
@@ -118,7 +126,8 @@ async function main(argv) {
     process.stdout.write(asciiJson(forJson(result), 2) + '\n');
   } else {
     const names = python && result.verdict === 'different' ? await safeNames(python, result) : null;
-    process.stdout.write(render(result, names) + (result.versions ? '\n' + renderVersions(result.versions) : '') + '\n');
+    const extra = (result.versions ? '\n' + renderVersions(result.versions) : '') + (result.runtimes ? '\n' + renderRuntimes(result.runtimes) : '');
+    process.stdout.write(render(result, names) + extra + '\n');
   }
   python?.stop();
   javascript?.stop();
@@ -224,6 +233,69 @@ async function checkVersionsLive(pattern, report, config) {
     }
   }
   for (const engine of engines.values()) engine?.stop();
+}
+
+// Every input in the grid is run in Node and in each Python installed here.
+// live[k][i] is runtime k's real answer on input i, or null if not run.
+async function checkRuntimesLive(pattern, report, config) {
+  if (!report.behaviours.length) return;
+  const texts = report.behaviours.map((b) => b.witness);
+  report.live = report.runtimes.map(() => null);
+  const javascript = new JavaScriptEngine();
+  try {
+    report.live[0] = (await javascript.check(pattern, texts, jsFlags(config))).results ?? null;
+  } finally {
+    javascript.stop();
+  }
+  for (let k = 1; k < report.runtimes.length; k++) {
+    const [install] = findPythons(report.runtimes[k].id);
+    if (!install) continue;
+    const engine = new PythonEngine(install);
+    try {
+      await engine.ready();
+      report.live[k] = (await engine.check(pattern, texts, config)).results ?? null;
+    } catch {
+      report.live[k] = null;
+    } finally {
+      engine.stop();
+    }
+  }
+}
+
+const RUNTIME_WORDS = { 'wont-load': "WON'T LOAD", 'not-supported': 'NOT SUPPORTED', undecided: 'UNDECIDED', error: 'ERROR' };
+
+/** One column per runtime, one row per input from the fewest set. */
+function renderRuntimes(report) {
+  const lines = [];
+  const row = (label, text) => lines.push(`${label.padEnd(15)}${text}`);
+  const short = (r) => (r.id === 'javascript' ? 'JS' : r.id);
+  if (report.status !== 'complete' && report.status !== 'partial') {
+    row('every runtime', `${RUNTIME_WORDS[report.status] ?? report.status}${report.reason ? `: ${report.reason}` : ''}`);
+    return lines.join('\n');
+  }
+  const differing = report.pairs.filter((p) => p.differ === true).length;
+  if (differing === 0 && report.status === 'complete') {
+    row('every runtime', `${report.runtimes.map(short).join(', ')}: the same answer for every string, proved`);
+    return lines.join('\n');
+  }
+  row('every runtime', report.fewest
+    ? `${report.tests.length} input${report.tests.length === 1 ? '' : 's'} tell apart all ${differing} pairs of runtimes that differ (of ${report.pairs.length}); no fewer can`
+    : `stopped (${report.reason}): this list may be incomplete, and is not claimed to be the fewest`);
+  row('', `${'input'.padEnd(28)}${report.runtimes.map((r) => short(r).padEnd(6)).join('')}`);
+  for (const i of report.tests) {
+    const b = report.behaviours[i];
+    const cells = b.answers.map((a, k) => {
+      const real = report.live?.[k]?.[i];
+      const mark = real === undefined || real === null ? ' ' : real === a ? '*' : '!';
+      return `${a ? 'yes' : 'no'}${mark}`.padEnd(6);
+    }).join('');
+    const shown = showString(b.witness);
+    row('', `${(shown.length > 26 ? `${shown.slice(0, 23)}...` : shown).padEnd(28)}${cells}`);
+  }
+  if (report.live) row('', '* run live here and agreed    ! run live here and DISAGREED');
+  const same = report.pairs.filter((p) => p.differ === false).map((p) => `${short(report.runtimes[p.a])} = ${short(report.runtimes[p.b])}`);
+  if (same.length) row('same always', same.join(', '));
+  return lines.join('\n');
 }
 
 const VERSION_WORDS = { same: 'SAME', different: 'DIFFERENT', 'wont-load': "WON'T LOAD", 'not-supported': 'NOT SUPPORTED', undecided: 'UNDECIDED', error: 'ERROR' };

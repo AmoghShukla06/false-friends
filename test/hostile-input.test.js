@@ -112,6 +112,21 @@ test('hostile input: --versions on the command line, text and JSON', async () =>
   for (const bad of ['(', '(?<=a)b', 'a'.repeat(5000)]) assertNoCrash(await cli(['--versions', '--no-live', bad]), `--versions ${bad.slice(0, 10)}`);
 });
 
+test('hostile input: --runtimes on the command line, text and JSON', async () => {
+  const json = await cli(['--runtimes', '--no-live', '--json', raw`^\d+$`]);
+  assertNoCrash(json, '--runtimes --json');
+  const report = JSON.parse(json.stdout).runtimes;
+  assert.equal(report.status, 'complete');
+  assert.deepEqual(report.tests.map((i) => report.behaviours[i].answers.map(Number).join('')), ['00001', '00011', '01111']);
+  const text = await cli(['--runtimes', '--no-live', raw`^\d+$`]);
+  assertNoCrash(text, '--runtimes');
+  assert.match(text.stdout, /every runtime  3 inputs tell apart all 9 pairs of runtimes that differ \(of 10\); no fewer can/);
+  assert.match(text.stdout, /same always    3\.12 = 3\.13/);
+  const refused = await cli(['--runtimes', '--no-live', '(?<=a)b']);
+  assert.match(refused.stdout, /every runtime  NOT SUPPORTED: lookbehind/);
+  for (const bad of ['(', '\\', '[', 'a'.repeat(5000), '']) assertNoCrash(await cli(['--runtimes', '--no-live', bad]), `--runtimes ${bad.slice(0, 10)}`);
+});
+
 test('hostile input: analyze() never throws, whatever it is given', () => {
   const inputs = [undefined, null, 42, {}, [], 'a'.repeat(5000), nested(100), raw`\u{110000}`, String.fromCharCode(0xdc00) + 'a'];
   for (const input of inputs) {

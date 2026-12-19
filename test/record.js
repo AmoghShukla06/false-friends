@@ -14,7 +14,8 @@ import { VERSION, LIVE, python, stopPython } from './support/python.js';
 import { allStrings, encodeBits, SMALL_WORLD_CHARS } from './support/text.js';
 import { smallWorldPatterns, randomPatterns, LOOKAHEAD_PATTERNS } from './support/patterns.js';
 import { longStringCases } from './support/long-strings.js';
-import { UPGRADE_PATTERNS, upgradeStrings, upgradeWitnesses } from './support/upgrade-cases.js';
+import { UPGRADE_PATTERNS, upgradeStrings, upgradeWitnesses, RUNTIME_PATTERNS } from './support/upgrade-cases.js';
+import { runtimeMap } from '../src/runtimes.js';
 import { SYNTAX_ROWS, READING_PATTERNS } from './support/reading-patterns.js';
 import { CLASS_CASES, LITERAL_TEXTS } from './support/fix-cases.js';
 import { asciiJson } from '../src/format.js';
@@ -86,4 +87,12 @@ for (const pattern of UPGRADE_PATTERNS) {
   texts.forEach((text, k) => { changed[pattern][text] = results[k]; });
 }
 save('upgrade-strings', changed);
+// For test/runtimes.test.js: every string the five-runtime grid shows.
+const grid = {};
+for (const pattern of RUNTIME_PATTERNS) {
+  const texts = runtimeMap(pattern).behaviours.map((b) => b.witness);
+  const results = texts.length ? (await py.check(pattern, texts)).results : [];
+  grid[pattern] = Object.fromEntries(texts.map((text, k) => [text, results[k]]));
+}
+save('runtimes', grid);
 await stopPython();

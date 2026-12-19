@@ -3,9 +3,9 @@
 // a new one whenever the pattern changes before an answer arrives.
 //
 // Two messages per pattern: the answer for the chosen Python first, then the
-// answer for every Python version, so the main answer never waits for the rest.
+// answer for every runtime at once, so the main answer never waits for the rest.
 import { analyze } from '../../src/analyze.js';
-import { acrossVersions } from '../../src/versions.js';
+import { runtimeMap } from '../../src/runtimes.js';
 
 self.onmessage = ({ data: { id, pattern, python, options } }) => {
   try {
@@ -15,8 +15,8 @@ self.onmessage = ({ data: { id, pattern, python, options } }) => {
     return;
   }
   try {
-    self.postMessage({ id, versions: acrossVersions(pattern, options) });
+    self.postMessage({ id, runtimes: runtimeMap(pattern, options) });
   } catch (error) {
-    self.postMessage({ id, versions: null, versionsError: String(error?.message ?? error) });
+    self.postMessage({ id, runtimes: null, runtimesError: String(error?.message ?? error) });
   }
 };

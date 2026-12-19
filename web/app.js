@@ -9,6 +9,7 @@ import { showString, escapeChar, copyFormats, provedText } from '../src/format.j
 import { BrowserJavaScriptEngine, PyodideEngine } from './engines.js';
 import { cellsFor, namesLine } from './characters.js';
 import { EXAMPLES, FIRST, SEMVER } from './examples.js';
+import { runtimesPanel } from './runtimes-panel.js';
 
 const $ = (selector) => document.querySelector(selector);
 const input = $('#pattern');
@@ -43,7 +44,8 @@ let busyAnalysis = null;
 let debounce = null;
 // The every-version report for the current token, and the last answer drawn, so
 // the report can be added under it when it arrives.
-let versionsShown = { token: -1, report: null };
+let runtimesShown = { token: -1, report: null };
+let runtimesLive = { answers: new Map(), names: new Map() };
 let lastDrawn = null;
 
 // ---- start up --------------------------------------------------------------
@@ -128,7 +130,7 @@ function changed({ now = false, keepAddress = false } = {}) {
   debounce = setTimeout(() => calculate(mine), now ? 0 : 150);
 }
 
-function analyse(pattern, version, onVersions) {
+function analyse(pattern, version, onRuntimes) {
   // A calculation still running for an older pattern is stopped, not waited for.
   if (busyAnalysis) {
     analysisWorker.terminate();
@@ -150,7 +152,7 @@ function analyse(pattern, version, onVersions) {
         resolve(data.result);
       } else {
         busyAnalysis = null;
-        onVersions(data.versions);
+        onRuntimes(data.runtimes);
       }
     };
     worker.onerror = (event) => {
@@ -171,9 +173,10 @@ async function calculate(mine) {
   try {
     result = await analyse(pattern, version, (report) => {
       if (mine !== token || !report) return;
-      versionsShown = { token: mine, report };
+      runtimesShown = { token: mine, report };
+      runtimesLive = { answers: new Map(), names: new Map() };
       if (lastDrawn) render(...lastDrawn);
-      checkVersionsLive(report, pattern, mine);
+      checkRuntimesLive(report, pattern, mine);
     });
   } catch (error) {
     clearTimeout(slow);
@@ -309,7 +312,7 @@ function render(result, names = null) {
 
   for (const note of [...(result.notes ?? []), ...(result.live?.notes ?? [])]) entry.append(el('p', 'note', note));
   entry.append(liveLine(result));
-  if (versionsShown.token === token) entry.append(versionsSection(versionsShown.report));
+  if (runtimesShown.token === token) entry.append(runtimesPanel(runtimesShown.report, runtimesLive));
   answer.replaceChildren(entry);
 }
 
@@ -419,68 +422,33 @@ function docsLink(url) {
   return link;
 }
 
-// ---- every Python version ----------------------------------------------------------
+// ---- every runtime -----------------------------------------------------------------
 
-// Python 3.14 runs in this page, so a string that changes meaning on an upgrade
-// to or from 3.14 is run in it. The other versions are calculated only.
-async function checkVersionsLive(report, pattern, mine) {
+// Every string in the grid is run in this browser's JavaScript, and in Python
+// 3.14 once Pyodide is ready. A cell whose live answer differs from the
+// calculated one says so in the grid: nothing is hidden.
+async function checkRuntimesLive(report, pattern, mine) {
+  if (report.status !== 'complete' && report.status !== 'partial') return;
+  const texts = report.behaviours.map((b) => b.witness);
+  const column = (id) => report.runtimes.findIndex((r) => r.id === id);
+  const store = (index, results) => results?.forEach((answer, i) => {
+    const row = runtimesLive.answers.get(i) ?? report.runtimes.map(() => null);
+    row[index] = answer;
+    runtimesLive.answers.set(i, row);
+  });
+  try {
+    store(column('javascript'), (await javascript.check(pattern, texts, jsFlags(report.options))).results);
+  } catch {}
+  if (mine === token && lastDrawn) render(...lastDrawn);
   startPython();
   try {
     await python.ready();
+    store(column(PYODIDE_VERSION), (await python.check(pattern, texts, report.options)).results);
+    for (const i of report.tests) runtimesLive.names.set(texts[i], await python.names(texts[i]).catch(() => undefined));
   } catch {
     return;
   }
-  const live = PYODIDE_VERSION;
-  let any = false;
-  for (const change of report.changes) {
-    if (change.verdict !== 'different' || (change.from !== live && change.to !== live)) continue;
-    const [answer] = (await python.check(pattern, [change.witness], report.options)).results ?? [];
-    change.live = { version: live, matches: answer };
-    if (change.to === live) change.names = await python.names(change.witness).catch(() => undefined);
-    any = true;
-  }
-  if (any && mine === token && lastDrawn) render(...lastDrawn);
-}
-
-const VERSION_VERDICTS = { same: 'Same', different: 'Different', 'wont-load': "Won't load", 'not-supported': 'Not supported', undecided: 'Undecided', error: 'Error' };
-
-function versionsSection(report) {
-  const section = el('section', 'versions');
-  section.append(el('h3', null, 'Every Python version'));
-  const table = el('table', 'version-table');
-  const head = el('tr');
-  head.append(el('th', null, 'Python'), el('th', null, 'Unicode'), el('th', null, 'Against JavaScript'));
-  const thead = el('thead');
-  thead.append(head);
-  const body = el('tbody');
-  for (const v of report.versions) {
-    const tr = el('tr');
-    const verdict = el('td', `verdict-word verdict-${v.verdict}`, VERSION_VERDICTS[v.verdict] ?? v.verdict);
-    if (v.verdict === 'different') verdict.append(' ', el('span', 'how', `${showString(v.witness)}, ${v.matchedBy === 'python' ? 'Python' : 'JavaScript'} only`));
-    tr.append(el('td', null, v.python), el('td', null, v.unicode.replace(/\.0$/, '')), verdict);
-    body.append(tr);
-  }
-  table.append(thead, body);
-  section.append(table);
-
-  const list = el('ul', 'upgrades');
-  for (const c of report.changes) {
-    const item = el('li');
-    const step = el('strong', null, `${c.from} to ${c.to}: `);
-    item.append(step);
-    if (c.verdict === 'same') item.append('the same meaning, proved for every string.');
-    else if (c.verdict === 'different') {
-      item.append(`the meaning changes. Only ${c.matchedBy} matches `, cellsFor(c.witness, c.names ?? null));
-      const line = namesLine(c.witness, c.names ?? null);
-      if (line) item.append(line);
-      if (c.live) item.append(el('span', 'how', `Python ${c.live.version} here: ${c.live.matches ? 'matches' : 'no match'}, confirmed live.`));
-    } else if (c.verdict === 'wont-load') item.append(c.loadsIn ? `loads only in ${c.loadsIn}.` : 'neither loads it.');
-    else item.append(`${VERSION_VERDICTS[c.verdict] ?? c.verdict}${c.reason ? `: ${c.reason}` : ''}.`);
-    list.append(item);
-  }
-  section.append(list);
-  section.append(el('p', 'note', 'Each Python release brings a newer Unicode, so \\d and \\w accept more characters. Only Python 3.14 runs in this page. The other versions are calculated from character tables made by that version of Python.'));
-  return section;
+  if (mine === token && lastDrawn) render(...lastDrawn);
 }
 
 // ---- the portable version ------------------------------------------------------

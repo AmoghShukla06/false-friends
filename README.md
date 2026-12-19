@@ -58,27 +58,28 @@ npm test                         # the whole test suite, one command
 
 Exit codes, for scripts and CI: `0` SAME, `1` DIFFERENT (or only one language loads it), `2` NOT SUPPORTED or UNDECIDED, `3` neither language loads it or the input is unusable, `4` internal error.
 
-## Every Python version
+## Every runtime at once
 
-Each Python release brings a newer Unicode: 3.12 uses Unicode 15.0, 3.13 uses 15.1, 3.14 uses 16.0 and 3.15 uses 17.0. With every release `\w` gains letters (622, then 4,382, then 4,657) and `\d` gains digits (80 in 3.14, 10 in 3.15). So a regex can change meaning when you upgrade Python, with no change to the regex. Add `--versions` to see the answer for every version, and what changes on each upgrade:
+Each Python release brings a newer Unicode: 3.12 uses Unicode 15.0, 3.13 uses 15.1, 3.14 uses 16.0 and 3.15 uses 17.0. With every release `\w` gains letters (622, then 4,382, then 4,657) and `\d` gains digits (80 in 3.14, 10 in 3.15). So one regex can mean different things in JavaScript and in each Python. Add `--runtimes` to compare all five at once:
 
 ```text
-$ node src/cli.js --versions '\b\w+\b'
-every version  Python 3.12 (Unicode 15.0)  DIFFERENT  "\u00aa", Python only
-               Python 3.13 (Unicode 15.1)  DIFFERENT  "\u00aa", Python only
-               Python 3.14 (Unicode 16.0)  DIFFERENT  "\u00aa", Python only
-               Python 3.15 (Unicode 17.0)  DIFFERENT  "\u00aa", Python only
-upgrades       3.12 to 3.13: changes. "\ud87a\udff0"  U+2EBF0 CJK UNIFIED IDEOGRAPH-2EBF0 matches only in 3.13
-               run live: Python 3.12: no match    Python 3.13: match
-               3.13 to 3.14: changes. "\u1c89"  U+1C89 CYRILLIC CAPITAL LETTER TJE matches only in 3.14
-               run live: Python 3.13: no match    Python 3.14: match
-               3.14 to 3.15: changes. "\u088f"  U+088F ARABIC LETTER NOON WITH RING ABOVE matches only in 3.15
-               run live: Python 3.14: no match    Python 3.15: match
+$ node src/cli.js --runtimes '^\d+$'
+every runtime  3 inputs tell apart all 9 pairs of runtimes that differ (of 10); no fewer can
+               input                       JS    3.12  3.13  3.14  3.15
+               "\ud807\udde0"              no*   no*   no*   no*   yes*
+               "\ud803\udd40"              no*   no*   no*   yes*  yes*
+               "\u0660"                    no*   yes*  yes*  yes*  yes*
+               * run live here and agreed    ! run live here and DISAGREED
+same always    3.12 = 3.13
 ```
 
-Each upgrade is compared the way Python is compared with JavaScript: the two versions' readings are walked side by side over every string ([`src/versions.js`](src/versions.js)), so "same meaning" is proved, and a change comes with the shortest string that shows it. When both Pythons are installed, that string is run in both. The page shows the same report under every answer. There, Python 3.14 runs live, so a string that changes on an upgrade to or from 3.14 is confirmed in it.
+The three inputs are U+11DE0 (a digit new in Unicode 17), U+10D40 GARAY DIGIT ZERO (new in Unicode 16) and U+0660 ARABIC-INDIC DIGIT ZERO. Put them in a regression test and it fails on any change of runtime that changes this regex's meaning.
 
-7 of the 50 real schema patterns in test 4 change meaning on at least one upgrade (from `codecov.json`, `github-workflow.json`, `package.json` and `pubspec.json`). The count comes from `acrossVersions` over [`test/support/real-patterns.js`](test/support/real-patterns.js), and test 12 checks every one of those verdicts against real Python.
+[`src/runtimes.js`](src/runtimes.js) walks all five readings together over every string, shortest first, and records each pattern of yes and no answers the first time it appears, so each comes with its shortest string. The walk does not stop at the first difference: only once no new state appears is the list complete, and only then are the inputs called the fewest. Picking them is an exact search over every subset (at most 32 patterns of answers and 10 pairs). Before the grid is shown, every pair of runtimes is also compared by the ordinary two-way comparison: both must agree on whether the pair differs, and on the length of the shortest string that tells them apart. If they disagree, no grid is shown.
+
+On the 50 real schema patterns in test 4, 49 walks finish (the 5,067-character one from `tsconfig.json` stops at its limit), and 35 patterns need at least one input: 28 need 1, one needs 2, five need 3, and `codecov.json`'s `^[\w\-.]+$` needs 4, one per Unicode version plus JavaScript. The page shows the same grid under every answer, with a switch per input: switch one off and it names the pairs of runtimes that no remaining input tells apart. JavaScript and Python 3.14 run live in the page.
+
+`--versions` still prints the older report: each Python against JavaScript, and what changes on each upgrade.
 
 ## Comparison options
 
@@ -177,6 +178,7 @@ Each method is small where the other is huge. For `(?:a|b)*a(?:a|b){20}$`, left 
 | 10. Fix | [`test/fix.test.js`](test/fix.test.js) | Both proofs are required (the bad fix `^0(?![\s\S])` is rejected); a portable pattern is left alone; every answer-key DIFFERENT row gets a proved portable version, or the reason `\b` or `\B` has none; every class the fix writes means exactly its set on all 1,112,064 characters in both real engines; all three copy formats give back the exact pattern, read by real Python and Node |
 | 11. Plain source | [`test/plain-source.test.js`](test/plain-source.test.js) | No file contains a non-ASCII or invisible character |
 | 12. Upgrades | [`test/upgrades.test.js`](test/upgrades.test.js) | For each upgrade, 3.12 to 3.13 to 3.14 to 3.15, and 66 patterns (the 50 real ones among them): a SAME is backed by real Python on both sides agreeing on all 19,322 strings made from the characters an upgrade adds, and every string the tool shows splits the two real Pythons the way it says. Answers are recorded from all four Pythons, and the installed one is run live |
+| 13. Every runtime | [`test/runtimes.test.js`](test/runtimes.test.js) | For 75 patterns (the 50 real ones among them), every input the grid shows gets exactly the claimed answer from all five real runtimes: Node live, each Python recorded from that real Python and the installed one live; the fewest inputs equal a brute-force search over every subset; each pair differs exactly when the two-way comparison says so |
 | Versions | [`test/versions.test.js`](test/versions.test.js) | The answers recorded from Python 3.12 to 3.15 differ only where the two version rules say they should |
 | Vendored Pyodide | [`test/vendor.test.js`](test/vendor.test.js) | Every file in `vendor/pyodide` matches the checksum recorded when it was fetched, and it is Python 3.14.2 |
 | Answer key in the browser | [`test/browser.html`](test/browser.html) | Open it after `npm start`: every answer-key row for Python 3.14, run live in Pyodide and the browser (58 checks, including each portable version), plus a frozen JavaScript regex and a frozen Python regex, each stopped after 1.5 seconds with the next check still answered |

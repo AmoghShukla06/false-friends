@@ -46,3 +46,10 @@ export function upgradeWitnesses(pattern) {
   }
   return [...texts];
 }
+
+/** Patterns for test/runtimes.test.js: the upgrade set, plus lookaheads and anchors. */
+export const RUNTIME_PATTERNS = [...new Set([
+  ...UPGRADE_PATTERNS,
+  raw`^(?=.*[A-Z])(?=.*\d).{8,}$`, raw`^(?!.*\d)`, raw`(?=\w)\D`, raw`^\s*$`, raw`a$`, raw`^.$`,
+  raw`\bcaf\u00e9\b`, raw`[^\W\d]+`, raw`^$`, raw`^\d{1,3}(?:,\d{3})*$`,
+])];
