@@ -45,6 +45,11 @@ const JS_LINE_TERMINATORS = CharSet.of(0x0a, 0x0d, 0x2028, 0x2029);
  * means finding which of these switches makes the two languages agree.
  * Each test in test/break-it.test.js turns one rule off and expects a named failure.
  */
+/** Why a rule makes the languages differ, worded for the options in use. */
+export function whyOf(rule, options = {}) {
+  return (options.multiline && RULES[rule].multilineWhy) || RULES[rule].why;
+}
+
 export const RULES = {
   surrogateEscape: {
     label: 'surrogate escapes',
@@ -78,7 +83,8 @@ export const RULES = {
   },
   dollar: {
     label: '$',
-    why: "Python and JavaScript use different end anchors. Without multiline, Python also accepts before a final LF. With multiline, JavaScript recognizes CR, LF, U+2028 and U+2029 while Python recognizes LF.",
+    why: "Python's $ also matches just before a newline at the very end. JavaScript's $ matches only at the end.",
+    multilineWhy: "With multi-line on, Python's $ matches before LF or at the end. JavaScript's also matches before CR, U+2028 and U+2029.",
     docs: 'https://docs.python.org/3/library/re.html#regular-expression-syntax',
   },
   digit: {

@@ -28,6 +28,11 @@ export const FIXABLE = ['dollar', 'digit', 'word', 'space', 'dot'];
 const NO_REPLACEMENT = {
   boundary: '\\b and \\B have no simple replacement that means the same in both languages.',
   emptyNonBoundary: '\\B on an empty string has no simple replacement that means the same in both languages.',
+  case: 'Ignoring case, the two languages treat different letters as equal, and no rewrite changes which letters a language folds together.',
+  lineStart: "With multi-line on, JavaScript's ^ also matches after CR, U+2028 and U+2029. Matching that in Python would need a lookbehind, which this tool does not write.",
+  matchMode: "The difference comes from the Python operation chosen (match or fullmatch), which a rewrite of the pattern can't change for JavaScript's test().",
+  legacy: 'Without the u flag, JavaScript reads the pattern by UTF-16 code units. No rewrite was attempted for that.',
+  surrogateEscape: 'Without the u flag, JavaScript joins escaped surrogate halves into one character. No rewrite was attempted for that.',
 };
 
 /** "Nothing may follow": the true end of the string, read the same way by both. */

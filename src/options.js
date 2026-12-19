@@ -19,3 +19,16 @@ export function anchorMode(ast, mode) {
   if (mode === 'fullmatch') items.push({ type: 'assert', kind: 'end' });
   return { type: 'seq', items };
 }
+
+const PYTHON_FLAGS = { ignoreCase: 're.I', multiline: 're.M', dotAll: 're.S', ascii: 're.ASCII' };
+
+/** The Python call being compared, such as re.fullmatch(pattern, text, re.I). */
+export function pythonCall(options = {}) {
+  const flags = Object.keys(PYTHON_FLAGS).filter((name) => options[name]).map((name) => PYTHON_FLAGS[name]);
+  return `re.${options.mode ?? 'search'}(pattern, text${flags.length ? `, ${flags.join(' | ')}` : ''})`;
+}
+
+/** The JavaScript call being compared, such as new RegExp(pattern, "ui").test(text). */
+export function javascriptCall(options = {}) {
+  return `new RegExp(pattern, "${jsFlags(options)}").test(text)`;
+}

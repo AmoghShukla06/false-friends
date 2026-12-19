@@ -62,6 +62,18 @@ Exit codes, for scripts and CI: `0` SAME, `1` DIFFERENT (or only one language lo
 
 The browser controls and CLI switches select matching semantics before parsing. Use `-i` or `--ignore-case` for case-insensitive matching, `-m` or `--multiline` for line anchors, and `-s` or `--dotall` for dot-all. `--ascii` applies Python's ASCII flag. `--mode match` and `--mode fullmatch` constrain Python's operation while JavaScript continues to use RegExp.test. Flags can be combined and are included in the shareable browser URL and JSON response.
 
+```text
+$ node src/cli.js -m '^a$'
+pattern        ^a$
+compared       re.search(pattern, text, re.M) against new RegExp(pattern, "um").test(text)
+DIFFERENT      JavaScript matches, Python 3.14 does not
+shortest       "a\r"
+why            With multi-line on, Python's $ matches before LF or at the end. JavaScript's also matches before CR, U+2028 and U+2029.
+portable       none. With multi-line on, JavaScript's ^ also matches after CR, U+2028 and U+2029. Matching that in Python would need a lookbehind, which this tool does not write.
+```
+
+When no portable version exists, the output names the option behind the difference: case folding, multi-line `^`, the Python operation, or JavaScript's legacy mode.
+
 The case tables in src/tables are generated from each CPython's own case mapping and checked using native re. JavaScript casing candidates come from the running engine and are confirmed through Unicode RegExp. Negated classes are complemented after case expansion. The native checks include all scalar values for selected classes in Unicode and ASCII ignore-case mode.
 
 The portable rewrite proofs use the selected options. Copies include the relevant JavaScript flags and Python call when options differ from the default. JSON copies contain the pattern string alone, so external schema configurations must provide any necessary matching semantics separately.

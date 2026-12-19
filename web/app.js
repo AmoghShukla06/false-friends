@@ -2,8 +2,8 @@
 // confirm it. Every piece of user text is put on the page with textContent, never
 // as HTML, so a pattern can't inject markup.
 
-import { jsFlags, nonDefault } from '../src/options.js';
-import { RULES, availablePythonVersions } from '../src/dialects.js';
+import { jsFlags, nonDefault, pythonCall, javascriptCall } from '../src/options.js';
+import { RULES, whyOf, availablePythonVersions } from '../src/dialects.js';
 import { checkLive } from '../src/live.js';
 import { showString, escapeChar, copyFormats, provedText } from '../src/format.js';
 import { BrowserJavaScriptEngine, PyodideEngine } from './engines.js';
@@ -25,9 +25,8 @@ function setOptions(options) {
 }
 function showOptions() {
   const options = getOptions();
-  const flags = ['ignoreCase', 'multiline', 'dotAll', 'ascii'].filter(name => options[name]).map(name => ({ ignoreCase: 're.I', multiline: 're.M', dotAll: 're.S', ascii: 're.ASCII' })[name]);
-  $('#python-call').textContent = 're.' + options.mode + '(pattern, text' + (flags.length ? ', ' + flags.join(' | ') : '') + ')';
-  $('#js-call').textContent = 'new RegExp(pattern, "' + jsFlags(options) + '").test(text)';
+  $('#python-call').textContent = pythonCall(options);
+  $('#js-call').textContent = javascriptCall(options);
 }
 const engineStatus = $('#engines');
 
@@ -355,7 +354,7 @@ function stringsTable(result, names) {
       const td = el('td', null);
       td.colSpan = 3;
       if (row.cause.rules.length) {
-        for (const rule of row.cause.rules) td.append(`${RULES[rule].why} `, docsLink(RULES[rule].docs), ' ');
+        for (const rule of row.cause.rules) td.append(`${whyOf(rule, result.options)} `, docsLink(RULES[rule].docs), ' ');
       } else {
         td.textContent = 'Several rules together cause this; no single rule or pair explains it.';
       }

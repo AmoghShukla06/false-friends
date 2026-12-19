@@ -12,9 +12,9 @@
 import { parseArgs } from 'node:util';
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
-import { nonDefault, jsFlags } from './options.js';
+import { nonDefault, jsFlags, pythonCall, javascriptCall } from './options.js';
 import { analyze } from './analyze.js';
-import { availablePythonVersions, RULES } from './dialects.js';
+import { availablePythonVersions, whyOf } from './dialects.js';
 import { JavaScriptEngine, PythonEngine, findPythons } from './engines.js';
 import { checkLive } from './live.js';
 import { showString, asciiJson, codePoints, copyFormats, provedText } from './format.js';
@@ -198,7 +198,7 @@ function render(result, names) {
 
   if (nonDefault(result.options)) {
     const o = result.options;
-    row('options', 'Python re.' + o.mode + (o.ascii ? ' (ASCII)' : '') + ', JavaScript flags ' + (jsFlags(o) || '(none)'));
+    row('compared', `${pythonCall(o)} against ${javascriptCall(o)}`);
   }
   switch (result.verdict) {
     case 'same':
@@ -212,12 +212,12 @@ function render(result, names) {
       row('shortest', describe(result.witness, nameOf(result.witness)));
       if (provedText(result)) row('', provedText(result));
       const [first, ...rest] = result.causes ?? [];
-      if (first) row('why', reason(first));
+      if (first) row('why', reason(first, result.options));
       rest.forEach((cause) => {
         const real = cause.python !== cause.javascript;
         const who = cause.python ? py : 'JavaScript';
         row('also', `${describe(cause.witness, nameOf(cause.witness))}  (${real ? `${who} only` : 'with the rules above switched'})`);
-        row('', reason(cause));
+        row('', reason(cause, result.options));
       });
       if (result.otherWay) {
         const who = result.otherWay.matchedBy === 'python' ? py : 'JavaScript';
@@ -315,9 +315,9 @@ function shorten(pattern) {
   return `${show(chars.slice(0, 60).join(''))}... (${chars.length.toLocaleString('en')} characters)`;
 }
 
-function reason(cause) {
+function reason(cause, options) {
   if (!cause.rules.length) return 'Several rules together cause this; no single rule or pair explains it.';
-  return cause.rules.map((rule) => RULES[rule].why).join(' ');
+  return cause.rules.map((rule) => whyOf(rule, options)).join(' ');
 }
 
 function capitalise(text) {
