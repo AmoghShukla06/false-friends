@@ -18,6 +18,7 @@ const $ = (selector) => document.querySelector(selector);
 const input = $('#pattern');
 // The JavaScript text of the same rule, when a project writes it twice: then the pattern box is
 // read only as Python, and the answer compares the two texts (src/pair.js).
+const pairNote = $('#pair-note');
 const jsInput = $('#js-pattern');
 const versionSelect = $('#python');
 const answer = $('#answer');
@@ -56,9 +57,29 @@ function showOptions() {
 const engineStatus = $('#engines');
 const PYODIDE_VERSION = '3.14';
 
+function showPairNote(message) {
+  pairNote.textContent = message;
+  pairNote.hidden = !message;
+  if (message) $('#pair-box').open = true;
+}
+
 const javascript = new BrowserJavaScriptEngine();
 let python = null;
 let pythonState = { state: 'waiting' };
+const pythonWaiters = new Set();
+
+function waitForPython(callback) {
+  if (pythonState.state === 'ready') {
+    callback(python);
+    return () => {};
+  }
+  if (pythonState.state === 'failed') {
+    callback(null);
+    return () => {};
+  }
+  pythonWaiters.add(callback);
+  return () => pythonWaiters.delete(callback);
+}
 
 // Every change of pattern or version gets a new token; late answers for an old
 // token are dropped, so an old answer can never overwrite a new one.
@@ -131,7 +152,10 @@ setUpSchemaPanel({
 });
 
 input.addEventListener('input', () => changed());
-jsInput.addEventListener('input', () => changed());
+jsInput.addEventListener('input', () => {
+  showPairNote('');
+  changed();
+});
 $('#pair-box').addEventListener('toggle', autoGrow);
 versionSelect.addEventListener('change', () => changed({ now: true }));
 for (const control of [...Object.values(optionInputs), modeInput]) {
@@ -154,7 +178,9 @@ function readAddress() {
   // A shared link can carry a candidate fix: it goes in the fix box and is checked at once.
   if (params.has('fix')) presetCandidate(pattern, params.get('fix'));
   input.value = pattern;
+  const emptyJsHash = params.has('js') && params.get('js') === '';
   jsInput.value = params.get('js') ?? '';
+  showPairNote(emptyJsHash ? 'The JavaScript box is empty, so pair mode is off.' : '');
   autoGrow();
   changed({ now: true, keepAddress: true });
 }
@@ -173,6 +199,7 @@ function setPattern(pattern, options = {}, js = '') {
   setOptions(options);
   input.value = pattern;
   jsInput.value = js;
+  showPairNote('');
   autoGrow();
   changed({ now: true });
   input.focus();
@@ -299,6 +326,13 @@ function startPython() {
   python = new PyodideEngine((state) => {
     pythonState = state;
     showEngines();
+    if (state.state === 'ready' || state.state === 'failed') {
+      const value = state.state === 'ready' ? python : null;
+      for (const cb of [...pythonWaiters]) {
+        pythonWaiters.delete(cb);
+        cb(value);
+      }
+    }
   });
 }
 
@@ -326,7 +360,8 @@ function render(result, names = null) {
   if (revealed !== token) entry.classList.add('arrive');
   revealed = token;
   if (!result.pair && result.verdict !== 'error') {
-    entry.append(translateBox(result, () => (pythonState.state === 'ready' ? python : null)));
+    const getPython = () => (pythonState.state === 'ready' ? python : null);
+    entry.append(translateBox(result, getPython, { waitForPython }));
   }
   if (runtimesShown.token === token) entry.append(runtimesPanel(runtimesShown.report, runtimesLive));
   answer.replaceChildren(entry);

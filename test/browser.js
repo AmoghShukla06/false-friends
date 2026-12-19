@@ -11,6 +11,7 @@ import { showString } from '../src/format.js';
 import { EngineTimeout } from '../src/engine-timeout.js';
 import { BrowserJavaScriptEngine, PyodideEngine } from '../web/engines.js';
 import { setUpSchemaPanel } from '../web/schema-panel.js';
+import { translateBox } from '../web/translate-box.js';
 import { legacyRows } from './support/legacy-cases.js';
 import { jsFlags } from '../src/options.js';
 import { rows as optionRows } from './support/option-cases.js';
@@ -202,6 +203,151 @@ await check('a frozen Python regex is stopped after 1.5 seconds, and the spare P
   const after = await python.check('a', ['a']);
   assert(after.results[0] === true, 'no answer after restart');
   report(`  (the spare answered ${Math.round(performance.now() - started)} ms after the freeze was stopped)`, true);
+});
+
+const fakeReport = (overrides = {}) => ({
+  ok: true, verdict: 'translated', from: 'python', to: 'javascript', python: '3.14', pattern: 'a',
+  translation: 'a', call: 'new RegExp(translation, "u").test(text)', changes: [], notes: [],
+  proof: { verdict: 'same', methods: ['forward'] }, strings: ['', 'a'], jsAnswers: [true, true],
+  config: { mode: 'search' }, targetConfig: {}, ...overrides,
+});
+
+function fakeWorker(handler) {
+  const w = { onmessage: null, terminated: false, terminate() { w.terminated = true; } };
+  w.postMessage = (msg) => handler(msg, (data) => {
+    if (!w.terminated && w.onmessage) w.onmessage({ data });
+  });
+  return w;
+}
+
+const waitForText = (node, pattern) => new Promise((resolve, reject) => {
+  const done = () => pattern.test(node.textContent);
+  if (done()) return resolve();
+  const timer = setTimeout(() => { obs.disconnect(); reject(new Error(node.textContent || 'timeout')); }, 4000);
+  const obs = new MutationObserver(() => {
+    if (!done()) return;
+    clearTimeout(timer);
+    obs.disconnect();
+    resolve();
+  });
+  obs.observe(node, { childList: true, subtree: true, characterData: true });
+});
+
+await check('F03: delayed Pyodide runs the translation check once automatically when ready', async () => {
+  let readyCb = null;
+  let calls = 0;
+  const stubPy = { check: async () => { calls++; return { loads: true, results: [true, true] }; } };
+  const box = translateBox(
+    { pattern: 'a', python: '3.14', options: { mode: 'search' }, pythonLoads: true, javascriptLoads: true },
+    () => null,
+    {
+      fresh: true,
+      makeWorker: () => fakeWorker((_, reply) => setTimeout(() => reply({ report: fakeReport() }), 10)),
+      waitForPython: (cb) => { readyCb = cb; return () => { readyCb = null; }; },
+    },
+  );
+  box.querySelector('button.check').click();
+  await waitForText(box, /Python check starts when Python is ready/);
+  assert(!box.querySelector('button.copy'), 'no Copy button before Python settles');
+  readyCb(stubPy);
+  await waitForText(box, /Translated/);
+  assert(calls === 1, `expected 1 Python check, got ${calls}`);
+  assert(Boolean(box.querySelector('button.copy')), 'Copy button shown after live check agrees');
+});
+
+await check('F03: non-bundled Python version says calculated only, not a pending check', async () => {
+  const box = translateBox(
+    { pattern: 'a', python: '3.12', options: { mode: 'search' }, pythonLoads: true, javascriptLoads: true },
+    () => null,
+    {
+      fresh: true,
+      makeWorker: () => fakeWorker((_, reply) => setTimeout(() => reply({
+        report: fakeReport({ python: '3.12' }),
+      }), 5)),
+    },
+  );
+  box.querySelector('button.check').click();
+  await waitForText(box, /Python 3\.12 cannot run in this page; the translation is proved, not run/);
+  assert(!/when Python is ready/.test(box.textContent), 'must not promise a Python check');
+});
+
+await check('D02: empty-string contradiction suppresses Copy button and translation text', async () => {
+  const badPy = { check: async () => ({ loads: true, results: [false, true] }) };
+  const box = translateBox(
+    { pattern: 'a', python: '3.14', options: { mode: 'search' }, pythonLoads: true, javascriptLoads: true },
+    () => badPy,
+    {
+      fresh: true,
+      makeWorker: () => fakeWorker((_, reply) => setTimeout(() => reply({
+        report: fakeReport({ translation: 'UNIQUE_BAD_TRANSLATION' }),
+      }), 5)),
+    },
+  );
+  box.querySelector('button.check').click();
+  await waitForText(box, /disagree on ""/);
+  assert(!box.querySelector('button.copy'), 'Copy button must not appear on contradiction');
+  assert(!box.textContent.includes('UNIQUE_BAD_TRANSLATION'), 'translation text must be hidden');
+});
+
+await check('translate box keeps only the latest response after switching direction', async () => {
+  const workers = [];
+  const box = translateBox(
+    { pattern: 'a', python: '3.14', options: { mode: 'search' }, pythonLoads: true, javascriptLoads: true },
+    () => ({ check: async () => ({ loads: true, results: [true, true] }) }),
+    {
+      fresh: true,
+      makeWorker: () => {
+        const w = fakeWorker((msg, reply) => { w.reply = reply; w.msg = msg; });
+        workers.push(w);
+        return w;
+      },
+    },
+  );
+  const [pyBtn, jsBtn] = box.querySelectorAll('button.check');
+  pyBtn.click();
+  jsBtn.click();
+  workers[1].reply({ report: fakeReport({ from: 'javascript', to: 'python', translation: 'SECOND_OK' }) });
+  await waitForText(box, /SECOND_OK/);
+  workers[0].reply({ report: fakeReport({ translation: 'STALE_FIRST' }) });
+  await new Promise((r) => setTimeout(r, 30));
+  assert(!box.textContent.includes('STALE_FIRST'), 'stale response overwrote latest');
+  assert(box.textContent.includes('SECOND_OK'), 'latest response missing');
+});
+
+await check('translate box recovers cleanly after a proof timeout', async () => {
+  let n = 0;
+  const box = translateBox(
+    { pattern: 'a', python: '3.14', options: { mode: 'search' }, pythonLoads: true, javascriptLoads: true },
+    () => ({ check: async () => ({ loads: true, results: [true, true] }) }),
+    {
+      fresh: true,
+      limitMs: 60,
+      makeWorker: () => fakeWorker((_, reply) => {
+        if (n++ > 0) setTimeout(() => reply({ report: fakeReport({ translation: 'RECOVERED' }) }), 5);
+      }),
+    },
+  );
+  box.querySelector('button.check').click();
+  await waitForText(box, /took longer than 15 seconds/);
+  box.querySelector('button.check').click();
+  await waitForText(box, /RECOVERED/);
+});
+
+await check('F06: explicit empty #js= hash shows the pair-mode-off note', async () => {
+  const frame = document.createElement('iframe');
+  frame.src = '/#p=a&js=';
+  document.body.append(frame);
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('iframe timeout')), 8000);
+      frame.addEventListener('load', () => { clearTimeout(timer); resolve(); });
+    });
+    const note = frame.contentDocument.querySelector('#pair-note');
+    assert(note && !note.hidden, 'pair note should be visible');
+    assert(/empty, so pair mode is off/.test(note.textContent), note.textContent);
+  } finally {
+    frame.remove();
+  }
 });
 
 const failed = results.filter((r) => !r.ok).length;

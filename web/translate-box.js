@@ -17,18 +17,22 @@ const WAYS = [
 ];
 let current = null;
 
+const defaultWorker = () => new Worker(new URL('./workers/translate.js', import.meta.url), { type: 'module' });
+
 /**
  * The block for this answer. pythonEngine() returns Pyodide's engine once it is ready, else null.
+ * hooks.waitForPython registers a one-shot callback when Pyodide becomes ready (or fails).
  */
-export function translateBox(result, pythonEngine) {
+export function translateBox(result, pythonEngine, hooks = {}) {
   const key = JSON.stringify([result.pattern, result.python, result.options]);
-  if (current?.key === key) return current.node;
-  current?.stop();
-  current = { key, ...build(result, pythonEngine) };
-  return current.node;
+  if (!hooks.fresh && current?.key === key) return current.node;
+  if (!hooks.fresh) current?.stop();
+  const built = build(result, pythonEngine, hooks);
+  if (!hooks.fresh) current = { key, ...built };
+  return built.node;
 }
 
-function build(result, pythonEngine) {
+function build(result, pythonEngine, hooks) {
   const box = el('section', 'translate');
   box.append(el('h3', null, 'Translate'));
   box.append(el('p', 'translate-intro', 'The same meaning in the other language, shown only once it is proved'
@@ -38,37 +42,20 @@ function build(result, pythonEngine) {
   out.setAttribute('aria-live', 'polite');
   box.append(row, out);
 
+  const makeWorker = hooks.makeWorker ?? defaultWorker;
+  const limitMs = hooks.limitMs ?? LIMIT_MS;
   let worker = null;
+  let cancelWait = null;
   let generation = 0;
   const stop = () => {
     worker?.terminate();
     worker = null;
+    cancelWait?.();
+    cancelWait = null;
   };
-  const run = (way) => {
-    stop();
-    const mine = ++generation;
-    out.replaceChildren(el('p', 'note', 'Translating and proving...'));
-    const own = new Worker(new URL('./workers/translate.js', import.meta.url), { type: 'module' });
-    worker = own;
-    const timer = setTimeout(() => {
-      if (mine !== generation) return;
-      stop();
-      out.replaceChildren(el('p', 'note', 'The proof took longer than 15 seconds, so it was stopped.'));
-    }, LIMIT_MS);
-    own.onmessage = async ({ data }) => {
-      clearTimeout(timer);
-      if (mine !== generation) return;
-      stop();
-      if (data.error) return out.replaceChildren(el('p', 'note', data.error));
-      out.replaceChildren(...answer(data.report, way));
-      const live = await checkPython(data.report, pythonEngine());
-      if (live && mine === generation) out.replaceChildren(...answer({ ...data.report, live }, way));
-    };
-    const config = { ...result.options };
-    if (way.from === 'javascript') config.mode = 'search';
-    if (way.from === 'python') delete config.legacy;
-    own.postMessage({ pattern: result.pattern, from: way.from, python: result.python, config });
-  };
+  const run = (way) => startRun(way, result, { out, pythonEngine, hooks, makeWorker, limitMs, stop,
+    next: () => ++generation, current: () => generation, setWorker: (w) => { worker = w; },
+    setCancel: (fn) => { cancelWait = fn; } });
   for (const way of WAYS) {
     const button = el('button', 'check', way.label);
     button.type = 'button';
@@ -81,16 +68,64 @@ function build(result, pythonEngine) {
   return { node: box, stop };
 }
 
+function startRun(way, result, ctx) {
+  ctx.stop();
+  const mine = ctx.next();
+  ctx.out.replaceChildren(el('p', 'note', 'Translating and proving...'));
+  const own = ctx.makeWorker();
+  ctx.setWorker(own);
+  const timer = setTimeout(() => {
+    if (mine !== ctx.current()) return;
+    ctx.stop();
+    ctx.out.replaceChildren(el('p', 'note', 'The proof took longer than 15 seconds, so it was stopped.'));
+  }, ctx.limitMs);
+  own.onmessage = async ({ data }) => {
+    clearTimeout(timer);
+    if (mine !== ctx.current()) return;
+    ctx.stop();
+    if (data.error) return ctx.out.replaceChildren(el('p', 'note', data.error));
+    if (!data.report.ok) return ctx.out.replaceChildren(...answer(data.report, way));
+    await settleLive(data.report, way, mine, ctx);
+  };
+  const config = { ...result.options };
+  if (way.from === 'javascript') config.mode = 'search';
+  if (way.from === 'python') delete config.legacy;
+  own.postMessage({ pattern: result.pattern, from: way.from, python: result.python, config });
+}
+
+async function settleLive(report, way, mine, ctx) {
+  if (report.python !== '3.14') {
+    const live = { unsupportedVersion: report.python };
+    return ctx.out.replaceChildren(...answer({ ...report, live }, way));
+  }
+  const py = ctx.pythonEngine();
+  if (py) {
+    const live = await checkPython(report, py);
+    if (mine === ctx.current()) ctx.out.replaceChildren(...answer({ ...report, live }, way));
+    return;
+  }
+  if (!ctx.hooks.waitForPython) {
+    return ctx.out.replaceChildren(...answer({ ...report, live: { unavailable: true } }, way));
+  }
+  ctx.out.replaceChildren(el('p', 'note', 'Python check starts when Python is ready.'));
+  const cancel = ctx.hooks.waitForPython(async (readyPy) => {
+    if (mine !== ctx.current()) return;
+    ctx.setCancel(null);
+    const live = readyPy ? await checkPython(report, readyPy) : { unavailable: true };
+    if (mine === ctx.current()) ctx.out.replaceChildren(...answer({ ...report, live }, way));
+  });
+  ctx.setCancel(cancel);
+}
+
 // Python's answers on the same strings, from Pyodide, when it is running and the translation's
 // Python side is the version it runs.
 async function checkPython(report, python) {
-  if (!report.ok || !python || report.python !== '3.14') return null;
   const fromPython = report.from === 'python';
   const source = fromPython ? report.pattern : report.translation;
   const options = fromPython ? report.config : report.targetConfig;
   try {
     const reply = await python.check(source, report.strings, options);
-    if (!reply.loads) return { problem: reply.error };
+    if (!reply.loads) return { rejected: true, problem: reply.error };
     const k = report.strings.findIndex((_, i) => reply.results[i] !== report.jsAnswers[i]);
     return { checked: report.strings.length, disagree: k < 0 ? null : report.strings[k] };
   } catch (error) {
@@ -98,10 +133,15 @@ async function checkPython(report, python) {
   }
 }
 
-const WORDS = { 'wont-load': "Won't load", 'not-supported': 'Not supported', undecided: 'Undecided' };
+const WORDS = { 'wont-load': "Won't load", 'not-supported': 'Not supported', undecided: 'Undecided', error: 'Error' };
+
+function isContradiction(live) {
+  if (!live) return false;
+  return Boolean(live.rejected) || (live.disagree !== null && live.disagree !== undefined);
+}
 
 function answer(report, way) {
-  const head = el('p', `translate-verdict ${report.ok ? 'accepted' : 'refused'}`);
+  const head = el('p', `translate-verdict ${report.ok && !isContradiction(report.live) ? 'accepted' : 'refused'}`);
   if (!report.ok) {
     head.append(el('strong', null, WORDS[report.verdict] ?? 'Refused'), ' ', report.refusal);
     const nodes = [head];
@@ -111,6 +151,13 @@ function answer(report, way) {
       nodes.push(el('p', 'note', line));
     }
     return nodes;
+  }
+  if (isContradiction(report.live)) {
+    const why = report.live.rejected
+      ? `Python rejected the translation: ${report.live.problem}. Do not use this translation.`
+      : `The real engines disagree on ${showString(report.live.disagree)}: the proof is wrong, so do not use this.`;
+    head.append(el('strong', null, 'Error'), ' ', why);
+    return [head];
   }
   head.append(el('strong', null, 'Translated'), ` ${way.label}.`);
   const value = el('div', 'translate-text');
@@ -137,13 +184,12 @@ function answer(report, way) {
 }
 
 function liveLine(report) {
-  const n = report.strings.length;
   const { live } = report;
-  if (!live) return `Run in this browser's JavaScript on ${n} strings; Python's answers come when it has loaded.`;
-  if (live.problem) return `Python could not check it: ${live.problem}`;
-  if (live.disagree !== null) {
-    return `The real engines disagree on ${showString(live.disagree)}: the proof is wrong, so do not use this.`;
+  if (live.unsupportedVersion) {
+    return `Python ${live.unsupportedVersion} cannot run in this page; the translation is proved, not run.`;
   }
+  if (live.unavailable) return 'Python could not run in this page; JavaScript ran, the translation is proved.';
+  if (live.problem) return `Python could not check it: ${live.problem}`;
   return `Run live on ${live.checked} strings: this browser's JavaScript and Python 3.14 agree.`;
 }
 
