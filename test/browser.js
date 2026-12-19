@@ -10,6 +10,7 @@ import { checkLive } from '../src/live.js';
 import { showString } from '../src/format.js';
 import { EngineTimeout } from '../src/engine-timeout.js';
 import { BrowserJavaScriptEngine, PyodideEngine } from '../web/engines.js';
+import { setUpSchemaPanel } from '../web/schema-panel.js';
 import { legacyRows } from './support/legacy-cases.js';
 import { jsFlags } from '../src/options.js';
 import { rows as optionRows } from './support/option-cases.js';
@@ -144,6 +145,34 @@ for (const row of legacyRows) {
     }
   });
 }
+
+await check('the schema panel names lookbehind in an unsupported row', async () => {
+  const drop = document.createElement('div');
+  const input = document.createElement('input');
+  input.type = 'file';
+  const output = document.createElement('section');
+  setUpSchemaPanel({ drop, input, output, python: () => VERSION, open: () => {} });
+  const transfer = new DataTransfer();
+  transfer.items.add(new File(['{"pattern":"(?<=a)b"}'], 'lookbehind.json'));
+  input.files = transfer.files;
+  await new Promise((resolve, reject) => {
+    const observer = new MutationObserver(() => {
+      if (!output.querySelector('tbody tr')) return;
+      clearTimeout(timer);
+      observer.disconnect();
+      resolve();
+    });
+    const timer = setTimeout(() => {
+      observer.disconnect();
+      reject(new Error(output.textContent || 'No schema result'));
+    }, 5000);
+    observer.observe(output, { childList: true });
+    input.dispatchEvent(new Event('change'));
+  });
+  const row = output.querySelector('tbody tr');
+  assert(row.cells[0].textContent === 'Not supported', row.textContent);
+  assert(row.cells[2].textContent === 'lookbehind', row.textContent);
+});
 
 // A pattern that backtracks for ages on this string, in both engines.
 const FREEZER = String.raw`(a+)+$`;

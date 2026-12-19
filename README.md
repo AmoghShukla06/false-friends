@@ -8,7 +8,7 @@ Does a regex accept the same strings in Python and JavaScript? Get a proof or th
 ![Node 22 or newer](docs/media/node.svg)
 ![Zero npm dependencies](docs/media/packages.svg)
 ![ASCII source](docs/media/ascii.svg)
-![17 test groups](docs/media/tests.svg)
+![378 tests](docs/media/tests.svg)
 
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/media/hero-still-dark.svg">
@@ -27,7 +27,7 @@ From a clean checkout, use Node 22 or newer. No install or build step. The [inte
 
 | From the repository root | What to expect | Local time |
 |---|---|---|
-| `npm test` | The full suite ends with `fail 0`. Recorded mode skips checks requiring a local Python. | About a minute live |
+| `npm test` | Live summary includes `tests 378`, `pass 378`, `fail 0`. Recorded mode skips one live Python check. | 18 s live, 15 s recorded |
 | `npm start` | `False Friends is running at http://localhost:8080/  (Ctrl+C to stop)` | Under a second |
 
 Open [localhost:8080](http://localhost:8080/) and switch off a row under **Every runtime**. The page names the differences the remaining tests miss. Use another terminal for the commands below. On a busy port, set `PORT` before starting. If PowerShell blocks npm scripts, use `npm.cmd`.
@@ -257,6 +257,8 @@ Run `npm test`. For recorded Python answers use `FALSE_FRIENDS_RECORDED=1 npm te
 | 17. README claims are real | [`test/readme.test.js`](test/readme.test.js) | Relative links, cited tests, census totals, live conflicts and CLI excerpts. |
 
 </details>
+
+For a browser check after `npm start`, open [the live answer key](http://localhost:8080/test/browser.html). It exercises Pyodide, schema rendering and worker recovery after a timeout.
 
 ## Edge cases
 
