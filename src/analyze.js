@@ -81,21 +81,28 @@ function calculate(pattern, options) {
  *   large. Otherwise both readings, each with its dialect.
  */
 function readBoth(pattern, version, config, options, base) {
-  if (typeof pattern !== 'string') {
-    return { refusal: { ...base, verdict: 'wont-load', input: 'the pattern must be a string' } };
-  }
-  if (hasLoneSurrogate(pattern)) {
-    return { refusal: { ...base, verdict: 'not-supported', feature: 'lone surrogate characters in the pattern' } };
+  return readEach(pattern, pattern, version, config, options, base);
+}
+
+/** readBoth for two patterns: `pyPattern` read as Python, `jsPattern` as JavaScript (see pair.js). */
+export function readEach(pyPattern, jsPattern, version, config, options, base) {
+  for (const pattern of [pyPattern, jsPattern]) {
+    if (typeof pattern !== 'string') {
+      return { refusal: { ...base, verdict: 'wont-load', input: 'the pattern must be a string' } };
+    }
+    if (hasLoneSurrogate(pattern)) {
+      return { refusal: { ...base, verdict: 'not-supported', feature: 'lone surrogate characters in the pattern' } };
+    }
   }
   const pyDialect = python(version, config);
   const jsDialect = javascript(config);
-  const py = { ...read(pattern, pyDialect), dialect: pyDialect };
-  const js = { ...read(pattern, jsDialect), dialect: jsDialect };
+  const py = { ...read(pyPattern, pyDialect), dialect: pyDialect };
+  const js = { ...read(jsPattern, jsDialect), dialect: jsDialect };
 
   // JavaScript's answer to "does it load?" comes from the real engine, always.
   // If the engine loads a pattern our reader rejects, our model of JavaScript is
   // wrong for it, so the tool refuses to guess.
-  const jsEngineError = (options.javaScriptLoads ?? realJavaScriptLoads)(pattern, jsFlags(config));
+  const jsEngineError = (options.javaScriptLoads ?? realJavaScriptLoads)(jsPattern, jsFlags(config));
   if (jsEngineError !== null) {
     Object.assign(js, { status: 'error', message: jsEngineError });
   } else if (js.status === 'error') {
@@ -242,7 +249,7 @@ export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits, only
 }
 
 // Strings for the real engines to confirm a SAME verdict (see engines.js).
-function samplesFor(pyAst, pyDialect, jsAst, jsDialect) {
+export function samplesFor(pyAst, pyDialect, jsAst, jsDialect) {
   try {
     const alphabet = new Alphabet([...setsOf(pyAst, pyDialect), ...setsOf(jsAst, jsDialect)]);
     const Type = hasLook(pyAst) || hasLook(jsAst) ? Backward : Machine;

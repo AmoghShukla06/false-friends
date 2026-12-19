@@ -1,0 +1,99 @@
+// Test 20: two texts of one rule. A Python text and a JavaScript text are compared with the same
+// proof as one pattern (src/pair.js). The Home Assistant entity-id rule, written once in Python for
+// the backend and once in TypeScript for the frontend, is the real case: each side accepts a
+// string the other rejects, and both strings are checked in the real engines.
+
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { analyzePair } from '../src/pair.js';
+import { analyze } from '../src/analyze.js';
+import { showString } from '../src/format.js';
+import { VERSION, NOTICE, LIVE, python, stopPython } from './support/python.js';
+import { DIFFERENT, SAME, WONT_LOAD } from './answer-key.js';
+
+const raw = String.raw;
+after(stopPython);
+
+// homeassistant/core.py at 8b4af9a7 (VALID_ENTITY_ID, used with .match) and the frontend's
+// src/common/entity/valid_entity_id.ts at 0d515e23 (a literal with no flags, used with .test).
+export const HOME_ASSISTANT = {
+  python: raw`^(?!.+__)(?!_)[\da-z_]+(?<!_)\.(?!_)[\da-z_]+(?<!_)\Z`,
+  javascript: raw`^(\w+)\.(\w+)$`,
+  options: { mode: 'match', legacy: true },
+};
+
+test(NOTICE, () => {});
+
+test('Home Assistant: the frontend accepts "A.0", the backend accepts an Arabic-Indic zero', async () => {
+  const { python: py, javascript: js, options } = HOME_ASSISTANT;
+  const result = analyzePair(py, js, { python: VERSION, ...options });
+  assert.equal(result.verdict, 'different');
+  assert.equal(result.witness, 'A.0');
+  assert.equal(result.matchedBy, 'javascript');
+  assert.deepEqual(result.otherWay, { witness: String.fromCodePoint(0x660) + '.0', matchedBy: 'python' });
+  // The real engines, on both strings and on an ordinary id both accept.
+  assert.equal(new RegExp(js).test('A.0'), true);
+  assert.equal(new RegExp(js).test(result.otherWay.witness), false);
+  if (!LIVE) return;
+  const reply = await (await python()).check(py, ['A.0', result.otherWay.witness, 'light.kitchen'], { mode: 'match' });
+  assert.deepEqual(reply.results, [false, true, true]);
+});
+
+test('a pair of texts that mean the same is SAME, proved', () => {
+  const cases = [
+    [raw`^[0-9]+\Z`, raw`^[0-9]+$`],
+    [raw`^(?P<year>[0-9]{4})-[0-9]{2}\Z`, raw`^(?<year>[0-9]{4})-[0-9]{2}$`],
+  ];
+  for (const [py, js] of cases) {
+    const result = analyzePair(py, js, { python: '3.15' });
+    const why = result.reason ?? result.feature ?? '';
+    assert.equal(result.verdict, 'same', `${showString(py)} / ${showString(js)}: ${why}`);
+  }
+});
+
+test('one text given to both sides gets the single-pattern verdict and shortest length', () => {
+  for (const row of [...DIFFERENT, ...SAME.map((pattern) => ({ pattern }))]) {
+    if (row.versions && !row.versions.includes(VERSION)) continue;
+    const one = analyze(row.pattern, { python: VERSION, verdictOnly: true });
+    const two = analyzePair(row.pattern, row.pattern, { python: VERSION });
+    const name = showString(row.pattern);
+    assert.equal(two.verdict, one.verdict, name);
+    if (one.verdict === 'different') {
+      assert.equal([...two.witness].length, [...one.witness].length, name);
+      assert.equal(two.matchedBy, one.matchedBy, name);
+    }
+  }
+});
+
+test('each text is read only by its own language', () => {
+  // (?P<n>) and \Z are Python syntax, (?<n>) is JavaScript syntax: each loads where it is read.
+  assert.equal(analyzePair(raw`(?P<n>a)\Z`, raw`(?<n>a)$`, { python: VERSION }).verdict, 'same');
+  for (const row of WONT_LOAD.filter((r) => !r.versions)) {
+    const asPython = analyzePair(row.pattern, 'a', { python: VERSION });
+    const asJavaScript = analyzePair('a', row.pattern, { python: VERSION });
+    assert.equal(asPython.verdict === 'wont-load', !row.python, `as Python: ${showString(row.pattern)}`);
+    assert.equal(asJavaScript.verdict === 'wont-load', !row.javascript, `as JavaScript: ${showString(row.pattern)}`);
+  }
+});
+
+test('--js on the command line: verdict, exit codes, and what it refuses to combine with', () => {
+  const run = (...args) => spawnSync(process.execPath, ['src/cli.js', '--no-live', '--python', VERSION, ...args],
+    { cwd: new URL('../', import.meta.url), encoding: 'utf8' });
+  const { python: py, javascript: js } = HOME_ASSISTANT;
+  const ha = run('--mode', 'match', '--no-u', '--js', js, py);
+  assert.equal(ha.status, 1, ha.stderr);
+  assert.match(ha.stdout, /^for Python {5}\^\(\?!\.\+__\)/m);
+  assert.match(ha.stdout, /^for JavaScript \^\(\\w\+\)/m);
+  assert.match(ha.stdout, /^shortest {7}"A\.0"$/m);
+  assert.match(ha.stdout, /^other way {6}"\\u0660\.0" {2}U\+0660 {2}\(Python \d\.\d+ only\)$/m);
+  assert.equal(run('--js', raw`^[0-9]+$`, raw`^[0-9]+\Z`).status, 0);
+  assert.equal(run('--js', '(', 'a').status, 1); // only Python loads it
+  assert.equal(JSON.parse(run('--json', '--js', 'b', 'a').stdout).pair, true);
+  for (const extra of [['--runtimes'], ['--versions'], ['--tests', 'out'], ['--fix-candidate', 'a']]) {
+    const refused = run(...extra, '--js', 'a', 'a');
+    assert.equal(refused.status, 3, extra.join(' '));
+    assert.match(refused.stderr, /--js compares two texts/);
+  }
+  assert.equal(run('--schema', 'docs/examples/broken.schema.json', '--js', 'a').status, 3);
+});

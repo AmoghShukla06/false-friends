@@ -20,6 +20,7 @@ import { readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { analyze } from './analyze.js';
+import { analyzePair } from './pair.js';
 import { acrossVersions } from './versions.js';
 import { runtimeMap } from './runtimes.js';
 import { evidenceFiles, cannotExport } from './evidence.js';
@@ -64,6 +65,8 @@ Options
   --fix-candidate <p>  check your own portable version of the pattern: it must
                        mean the same in both languages and keep JavaScript's
                        meaning. Exit 0 if it passes both proofs, 1 if not
+  --js <pattern>       compare two texts of one rule: the pattern argument is
+                       read as Python, this one as JavaScript
   --json               print the result as JSON
   --no-live            skip the check in the real engines
   --help               show this help
@@ -88,6 +91,7 @@ const OPTIONS = {
   tests: { type: 'string' },
   schema: { type: 'string' },
   'fix-candidate': { type: 'string' },
+  js: { type: 'string' },
   json: { type: 'boolean', default: false },
   'no-live': { type: 'boolean', default: false },
   file: { type: 'string' },
@@ -130,6 +134,7 @@ async function checkPattern(options) {
     ignoreCase: options['ignore-case'], multiline: options.multiline, dotAll: options.dotall,
     ascii: options.ascii, legacy: options['no-u'], mode: options.mode,
   };
+  if (options.js !== undefined) return checkPair(pattern, options, version, config);
   if (options['fix-candidate'] !== undefined) return checkCandidate(pattern, options, version, config);
 
   let result = analyze(pattern, { python: version.version, ...config });
@@ -166,6 +171,29 @@ async function checkPattern(options) {
     if (result.runtimes) parts.push(renderRuntimes(result.runtimes));
     if (result.testsWritten) parts.push(renderTestsWritten(result.testsWritten));
     process.stdout.write(parts.join('\n') + '\n');
+  }
+  engines?.stop();
+  return exitCode(result);
+}
+
+// ---- two texts of one rule -------------------------------------------------------
+
+// The pattern argument is the Python text and --js the JavaScript text. The exit codes are those
+// of one pattern.
+async function checkPair(pattern, options, version, config) {
+  const other = ['fix-candidate', 'versions', 'runtimes', 'tests'].find((o) => options[o]);
+  if (other) throw new InputError(`--js compares two texts; it does not go with --${other}.`);
+  let result = analyzePair(pattern, options.js, { python: version.version, ...config });
+  let engines = null;
+  if (!options['no-live']) {
+    engines = await checkPatternLive(result, version);
+    result = engines.result;
+  }
+  if (options.json) {
+    process.stdout.write(asciiJson(forJson(result), 2) + '\n');
+  } else {
+    const names = engines?.python && result.verdict === 'different' ? await unicodeNames(engines.python, result) : null;
+    process.stdout.write(renderResult(result, names) + '\n');
   }
   engines?.stop();
   return exitCode(result);
@@ -242,7 +270,9 @@ function exitCode(result) {
 
 // ---- whole schemas -------------------------------------------------------------
 
-const PATTERN_ONLY = ['ignore-case', 'multiline', 'dotall', 'ascii', 'no-u', 'runtimes', 'versions', 'fix-candidate'];
+const PATTERN_ONLY = [
+  'ignore-case', 'multiline', 'dotall', 'ascii', 'no-u', 'runtimes', 'versions', 'fix-candidate', 'js',
+];
 
 async function checkSchema(options) {
   if (options.positionals.length || options.file) {

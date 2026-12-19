@@ -32,7 +32,13 @@ function rows() {
 export function renderResult(result, names) {
   const nameOf = (text) => names?.get(text);
   const out = rows();
-  out.row('pattern', typeof result.pattern === 'string' ? shorten(result.pattern) : '(none)');
+  if (result.pair) {
+    // Two texts, one for each language (src/pair.js).
+    out.row('for Python', shorten(result.pythonPattern));
+    out.row('for JavaScript', shorten(result.javascriptPattern));
+  } else {
+    out.row('pattern', typeof result.pattern === 'string' ? shorten(result.pattern) : '(none)');
+  }
   if (nonDefault(result.options)) {
     out.row('compared', `${pythonCall(result.options)} against ${javascriptCall(result.options)}`);
   }

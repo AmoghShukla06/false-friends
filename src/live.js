@@ -28,8 +28,9 @@ export async function checkLive(result, { javascript, python }) {
 
   const strings = stringsToCheck(result);
   const [py, js] = await Promise.all([
-    python ? attempt(() => python.check(result.pattern, strings, result.options)) : null,
-    attempt(() => javascript.check(result.pattern, strings, jsFlags(result.options))),
+    // A pair (src/pair.js) has a pattern for each language; otherwise both run the same one.
+    python ? attempt(() => python.check(result.pythonPattern ?? result.pattern, strings, result.options)) : null,
+    attempt(() => javascript.check(result.javascriptPattern ?? result.pattern, strings, jsFlags(result.options))),
   ]);
 
   for (const [name, reply] of [['Python', py], ['JavaScript', js]]) {

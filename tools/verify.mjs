@@ -50,6 +50,7 @@ export const SECTIONS = [
     files: ['runtimes.test.js', 'upgrades.test.js', 'versions.test.js', 'options.test.js', 'legacy.test.js'],
   },
   { name: 'fix', files: ['fix.test.js'] },
+  { name: 'pairs', files: ['pairs.test.js'] },
   { name: 'evidence', files: ['evidence.test.js'] },
   { name: 'schemas', files: ['schema.test.js'] },
   { name: 'benchmark', files: ['benchmark.test.js'] },
