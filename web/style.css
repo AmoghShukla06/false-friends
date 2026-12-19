@@ -267,3 +267,10 @@ a.docs { font-size: 0.92rem; white-space: nowrap; }
 .runtime-grid tr.off td:not(.keep) { opacity: 0.35; }
 .hidden-pairs { font-weight: 600; min-height: 1.5em; }
 .all-behaviours ul { padding-left: 1.2rem; }
+.downloads { margin: 0.75rem 0; }
+.downloads .download { margin-left: 0; }
+.grid-scroll { overflow-x: auto; }
+@media (max-width: 600px) {
+  .runtime-grid td, .runtime-grid th { padding-right: 0.45rem; }
+  .runtime-grid td.answer .how { display: none; }
+}

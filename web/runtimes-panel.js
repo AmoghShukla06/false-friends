@@ -7,6 +7,7 @@
 
 import { showString } from '../src/format.js';
 import { pairBits } from '../src/runtimes.js';
+import { evidenceFiles } from '../src/evidence.js';
 import { cellsFor, namesLine } from './characters.js';
 
 function el(tag, className, text) {
@@ -38,6 +39,7 @@ export function runtimesPanel(report, live = { answers: new Map(), names: new Ma
   const differing = pairs.filter((p) => p.differ === true);
   if (differing.length === 0 && report.status === 'complete') {
     section.append(el('p', 'summary', `All ${runtimes.length} runtimes give the same answer for every string. Proved by walking all of them together.`));
+    section.append(downloads(report));
     return section;
   }
   const countWord = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -101,11 +103,15 @@ export function runtimesPanel(report, live = { answers: new Map(), names: new Ma
     body.append(tr);
   });
   table.append(thead, body);
-  section.append(table, message);
+  // Seven columns are wider than a phone: the grid scrolls on its own, not the page.
+  const scroller = el('div', 'grid-scroll');
+  scroller.append(table);
+  section.append(scroller, message);
   update();
 
   const same = pairs.filter((p) => p.differ === false).map((p) => `${SHORT(runtimes[p.a])} and ${SHORT(runtimes[p.b])}`);
   if (same.length) section.append(el('p', 'note', `Same answer for every string: ${same.join(', ')}.`));
+  section.append(downloads(report));
   const all = el('details', 'all-behaviours');
   all.append(el('summary', null, `All ${behaviours.length} behaviours, with the shortest string for each`));
   const list = el('ul');
@@ -118,4 +124,26 @@ export function runtimesPanel(report, live = { answers: new Map(), names: new Ma
   section.append(all);
   section.append(el('p', 'note', `Columns: ${runtimes.map((r) => r.label).join(', ')}. JavaScript and Python 3.14 run live in this page; the other Pythons are calculated from character tables made by that version of Python.`));
   return section;
+}
+
+// The same three files as the command line's --tests, made in this page.
+function downloads(report) {
+  const box = el('div', 'downloads');
+  box.append(el('span', null, 'Take these inputs as tests: '));
+  const names = [['evidence.json', 'application/json'], ['test_regex.py', 'text/x-python'], ['regex.test.mjs', 'text/javascript']];
+  const files = evidenceFiles(report);
+  for (const [name, type] of names) {
+    const button = el('button', 'copy download', name);
+    button.type = 'button';
+    button.addEventListener('click', async () => {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([(await files)[name]], { type }));
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    });
+    box.append(button, ' ');
+  }
+  box.append(el('p', 'note', 'Check evidence.json in the real runtimes, with nothing from this project but one file: node tools/replay.mjs evidence.json'));
+  return box;
 }

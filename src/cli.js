@@ -10,12 +10,14 @@
 //   3 neither loads it, or the input itself is unusable    4 internal error
 
 import { parseArgs } from 'node:util';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { nonDefault, jsFlags, pythonCall, javascriptCall } from './options.js';
 import { analyze } from './analyze.js';
 import { acrossVersions } from './versions.js';
 import { runtimeMap } from './runtimes.js';
+import { evidenceFiles, cannotExport } from './evidence.js';
 import { availablePythonVersions, whyOf } from './dialects.js';
 import { JavaScriptEngine, PythonEngine, findPythons } from './engines.js';
 import { checkLive } from './live.js';
@@ -42,6 +44,9 @@ Options
                        changes on each upgrade
   --runtimes           also compare JavaScript and every Python at once, and
                        give the fewest inputs that tell them all apart
+  --tests <folder>     write the --runtimes inputs as tests: evidence.json,
+                       test_regex.py and regex.test.mjs. Check them in the
+                       real runtimes with: node tools/replay.mjs <folder>/evidence.json
   --json               print the result as JSON
   --no-live            skip the check in the real engines
   --help               show this help
@@ -77,6 +82,7 @@ async function main(argv) {
         mode: { type: 'string', default: 'search' },
         versions: { type: 'boolean', default: false },
         runtimes: { type: 'boolean', default: false },
+        tests: { type: 'string' },
         json: { type: 'boolean', default: false },
         'no-live': { type: 'boolean', default: false },
         file: { type: 'string' },
@@ -103,7 +109,8 @@ async function main(argv) {
     result.versions = acrossVersions(pattern, config);
     if (!options['no-live']) await checkVersionsLive(pattern, result.versions, config);
   }
-  if (options.runtimes) {
+  if (options.tests !== undefined && !options.tests.trim()) throw new InputError('Give a folder after --tests, such as --tests out.');
+  if (options.runtimes || options.tests) {
     result.runtimes = runtimeMap(pattern, config);
     if (!options['no-live']) await checkRuntimesLive(pattern, result.runtimes, config);
   }
@@ -122,12 +129,26 @@ async function main(argv) {
     if (!python) result.live.notes.push(`Python ${version.version} is not installed here, so Python was not checked live.`);
   }
 
+  if (options.tests) {
+    const problem = cannotExport(result.runtimes);
+    if (problem) {
+      result.notes.push(problem);
+    } else {
+      const folder = resolve(options.tests);
+      mkdirSync(folder, { recursive: true });
+      const files = await evidenceFiles(result.runtimes);
+      for (const [name, text] of Object.entries(files)) writeFileSync(join(folder, name), text);
+      result.testsWritten = Object.keys(files).map((name) => join(folder, name));
+    }
+  }
+
   if (options.json) {
     process.stdout.write(asciiJson(forJson(result), 2) + '\n');
   } else {
     const names = python && result.verdict === 'different' ? await safeNames(python, result) : null;
     const extra = (result.versions ? '\n' + renderVersions(result.versions) : '') + (result.runtimes ? '\n' + renderRuntimes(result.runtimes) : '');
-    process.stdout.write(render(result, names) + extra + '\n');
+    const written = result.testsWritten ? `\n${'tests written'.padEnd(15)}${result.testsWritten.join(`\n${' '.repeat(15)}`)}` : '';
+    process.stdout.write(render(result, names) + extra + written + '\n');
   }
   python?.stop();
   javascript?.stop();

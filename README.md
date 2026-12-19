@@ -79,6 +79,26 @@ The three inputs are U+11DE0 (a digit new in Unicode 17), U+10D40 GARAY DIGIT ZE
 
 On the 50 real schema patterns in test 4, 49 walks finish (the 5,067-character one from `tsconfig.json` stops at its limit), and 35 patterns need at least one input: 28 need 1, one needs 2, five need 3, and `codecov.json`'s `^[\w\-.]+$` needs 4, one per Unicode version plus JavaScript. The page shows the same grid under every answer, with a switch per input: switch one off and it names the pairs of runtimes that no remaining input tells apart. JavaScript and Python 3.14 run live in the page.
 
+### Take the inputs away as tests
+
+`--tests <folder>` writes the grid's inputs as three files that need nothing from this project:
+
+```text
+$ node src/cli.js --tests out '^\d+$'
+$ node --test out/regex.test.mjs        # JavaScript: this Node
+$ cd out && python -m unittest test_regex   # each Python checks its own column
+$ node tools/replay.mjs out/evidence.json
+pattern  "^\\d+$"
+ran   JavaScript (Node 24.15.0)
+ran   Python 3.12 (Python 3.12.10)
+ran   Python 3.13 (Python 3.13.17)
+ran   Python 3.14 (Python 3.14.11)
+ran   Python 3.15 (Python 3.15.3)
+15 of 15 cells matched, 0 disagreed, 0 not run
+```
+
+`evidence.json` holds the pattern, how each language is called, and each input as exact code points with the answer each runtime should give, plus a SHA-256 of its own contents so a hand edit is caught. [`tools/replay.mjs`](tools/replay.mjs) is the second opinion: one file that imports only Node's own modules, so it can be copied anywhere with the evidence. It runs every cell in the real runtimes and names any cell that disagrees. It exits 0 only when every cell was run and matched; 1 when a cell disagrees or the file is broken, edited or empty; 2 when nothing disagreed but a runtime is not installed, because a cell that was not run never counts as a pass. The page has the same three files as downloads under the grid.
+
 `--versions` still prints the older report: each Python against JavaScript, and what changes on each upgrade.
 
 ## Comparison options
@@ -179,6 +199,7 @@ Each method is small where the other is huge. For `(?:a|b)*a(?:a|b){20}$`, left 
 | 11. Plain source | [`test/plain-source.test.js`](test/plain-source.test.js) | No file contains a non-ASCII or invisible character |
 | 12. Upgrades | [`test/upgrades.test.js`](test/upgrades.test.js) | For each upgrade, 3.12 to 3.13 to 3.14 to 3.15, and 66 patterns (the 50 real ones among them): a SAME is backed by real Python on both sides agreeing on all 19,322 strings made from the characters an upgrade adds, and every string the tool shows splits the two real Pythons the way it says. Answers are recorded from all four Pythons, and the installed one is run live |
 | 13. Every runtime | [`test/runtimes.test.js`](test/runtimes.test.js) | For 75 patterns (the 50 real ones among them), every input the grid shows gets exactly the claimed answer from all five real runtimes: Node live, each Python recorded from that real Python and the installed one live; the fewest inputs equal a brute-force search over every subset; each pair differs exactly when the two-way comparison says so |
+| 14. Take-away tests | [`test/evidence.test.js`](test/evidence.test.js) | For 10 patterns across every option, the exported evidence passes `tools/replay.mjs` copied alone into an empty folder, and the exported `node:test` and `unittest` files pass in Node and the installed Python. A flipped answer fails, naming the exact cell; so does a changed pattern; a hand edit is caught by the digest before anything runs; an empty case list and seven kinds of broken file fail with a clear message; a runtime that is not installed gives exit 2, never a pass. The checker imports only `node:` modules |
 | Versions | [`test/versions.test.js`](test/versions.test.js) | The answers recorded from Python 3.12 to 3.15 differ only where the two version rules say they should |
 | Vendored Pyodide | [`test/vendor.test.js`](test/vendor.test.js) | Every file in `vendor/pyodide` matches the checksum recorded when it was fetched, and it is Python 3.14.2 |
 | Answer key in the browser | [`test/browser.html`](test/browser.html) | Open it after `npm start`: every answer-key row for Python 3.14, run live in Pyodide and the browser (58 checks, including each portable version), plus a frozen JavaScript regex and a frozen Python regex, each stopped after 1.5 seconds with the next check still answered |
