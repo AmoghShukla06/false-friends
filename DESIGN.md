@@ -26,6 +26,8 @@ flowchart TD
     fix["fix.js<br/>the portable version and its two proofs"]
     versions["versions.js<br/>Python upgrades"]
     runtimes["runtimes.js<br/>all five runtimes at once"]
+    pair["pair.js<br/>a Python text against a JavaScript text"]
+    translate["translate.js<br/>the other language's text, proved"]
   end
   subgraph check["Check in the real engines"]
     live["live.js<br/>the referee"]
@@ -37,7 +39,7 @@ flowchart TD
     schema["schema.js<br/>every regex in a JSON Schema"]
     cli["cli.js, render-text.js, cli-live.js"]
     page["web/app.js and the panels"]
-    tools["tools/replay.mjs, tools/census.mjs"]
+    tools["tools/replay.mjs, census.mjs, translate-census.mjs"]
   end
   options --> parse
   dialects --> parse
@@ -47,11 +49,13 @@ flowchart TD
   machine & backward --> compare --> analyze
   analyze --> explainjs & fix
   analyze --> versions & runtimes & schema
+  analyze --> pair --> translate
   runtimes --> evidence
   analyze --> live
   engines --> live
   webengines --> live
   live --> cli & page
+  translate --> cli & page & tools
   evidence --> cli & page & tools
   schema --> cli & page & tools
 ```
@@ -60,11 +64,11 @@ Arrows point from a module to the modules that use it. Nothing in "Read" or "Dec
 
 | Folder | What is there |
 |---|---|
-| `src/` | The calculation, shared by the command line, the page and the tools. `candidate.js` holds a hand-written fix to the two proofs in `fix.js`, so the CLI's `--fix-candidate` and the page's fix box give the same answer. |
+| `src/` | The calculation, shared by the command line, the page and the tools. `candidate.js` holds a hand-written fix to the two proofs in `fix.js`, so the CLI's `--fix-candidate` and the page's fix box give the same answer. `pair.js` compares two texts of one rule with the same proof (`--js`); `translate.js` prints a parse tree in the other language's syntax and proves the result against the source before anything is shown (`--translate`). `probes.js` holds the 38 strings that every agreement is also run on. |
 | `src/tables/` | Generated data: each Python version's `\d`, `\w`, `\s` and case groups, written by `tools/make-tables.py` and `tools/make-case.py`. Not edited by hand. |
-| `web/` | The page. `app.js` wires the input, the address bar and the live checks; each panel (`verdict-panel.js`, `fix-panel.js`, `runtimes-panel.js`, `schema-panel.js`) builds one part of the answer. `candidate-box.js` is the "try your own fix" box; it is built once per pattern so live redraws keep what you typed. |
-| `web/workers/` | The calculation, the schema scan and the fix check, off the page's main thread. A schema scan carries a generation number, so a slow file read never replaces a newer answer. |
-| `tools/` | Scripts run by hand: the table generators, the census, `replay.mjs`, which checks an evidence file using only Node and Python, `make-media.mjs`, which draws every README image from the CLI's own output, and `benchmark.mjs`, which runs hand-written test lists over the census in the real engines. |
+| `web/` | The page. `app.js` wires the input, the address bar and the live checks; each panel (`verdict-panel.js`, `fix-panel.js`, `runtimes-panel.js`, `schema-panel.js`) builds one part of the answer. `candidate-box.js` is the "try your own fix" box and `translate-box.js` the Translate buttons; each is built once per pattern so live redraws keep what you typed. |
+| `web/workers/` | The calculation (one pattern, or two texts of one rule), the schema scan, the fix check and the translation, off the page's main thread. A schema scan carries a generation number, so a slow file read never replaces a newer answer. |
+| `tools/` | Scripts run by hand: the table generators, the census, `replay.mjs`, which checks an evidence file using only Node and Python, `make-media.mjs`, which draws every README image from the CLI's own output, and `benchmark.mjs`, which runs hand-written test lists over the census in the real engines, and `stdlib-corpus.py` and `translate-census.mjs`, which collect CPython's standard-library regexes and translate them and the census with a proof. |
 | `docs/media/` | The README images and page screenshots. The SVGs are generated; test 17 fails if one no longer matches the tool. |
 | `test/` | `npm test`. `test/support/` holds the test corpora and the scripts that ask real Python for answer keys; `test/recorded/` holds those answers, so the suite also runs without Python. |
 

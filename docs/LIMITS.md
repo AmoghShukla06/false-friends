@@ -32,7 +32,8 @@ When a pattern uses a feature the prover does not model, False Friends names it 
 - conditional groups (`(?(id)yes|no)`)
 - non-ASCII named groups
 - lone surrogate characters inside the pattern
-- limited support for atomic groups, possessive quantifiers, Unicode property escapes (`\p{...}`) and Python character names (`\N{...}`)
+- JavaScript's `\p{...}` with ignore case; without it, `\p{...}` is read from the running engine, so its sets are that engine's Unicode version, which the answer names (Python has no `\p` and rejects it)
+- limited support for atomic groups, possessive quantifiers and Python character names (`\N{...}`)
 
 `WON'T LOAD` takes precedence whenever an engine rejects the syntax (for example `\A` in JavaScript `u` mode). When `--no-live` is used and the parser stops before reaching the end of Python's reading (such as `(?i)abc`), Python's load status is reported as `not known` (exit 2) rather than assumed.
 
@@ -53,7 +54,11 @@ When a pattern uses a feature the prover does not model, False Friends names it 
 
 ## Rewrite limits
 
-No automatic rewrite is produced when the difference comes from word boundaries (`\b`, `\B`), Unicode case folding (`-i`), multiline `^`, Python `match`/`fullmatch`, legacy UTF-16 mode (`--no-u`), or when the proof budget runs out. The report states which rule stopped a rewrite.
+`\b`, `\B` and multi-line `^` are rewritten with one-character lookarounds. No automatic rewrite is produced when the difference comes from Unicode case folding (`-i`), Python `match`/`fullmatch`, legacy UTF-16 mode (`--no-u`), V8's empty match between the two halves of an astral character, or when the proof budget runs out. The report states which rule stopped a rewrite.
+
+## Translation limits
+
+`--translate` (see [translate.md](translate.md)) refuses by name: backreferences, inline flags, verbose mode (`re.X`), conditional groups, `\N{...}`, lookbehind longer than one character and `\p{...}` with ignore case. An exact class longer than 4,096 characters cannot be proved, so it is refused as `UNDECIDED`; most such cases are `\p{...}` sets translated to Python. A translation that uses `\p{...}` holds for the Unicode version of the engine it was proved with, which the answer names. Python's `re.compile` patterns in the census are read as `re.search`.
 
 ## Known verification gaps
 

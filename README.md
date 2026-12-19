@@ -2,7 +2,7 @@
 
 *__false friend__, n. a word that looks the same in two languages but means something different.*
 
-A regex can read the same in Python and JavaScript and still accept different strings. **False Friends proves that the two languages agree on every possible string, or hands you the shortest string that splits them, the rule behind it, and a rewrite that is proved to mean the same in both.** Every string it shows is then rerun in the real engines.
+A regex can read the same in Python and JavaScript and still accept different strings. **False Friends proves that the two languages agree on every possible string, or hands you the shortest string that splits them, the rule behind it, and a rewrite that is proved to mean the same in both. It also compares two different texts of one rule, and translates a regex from either language to the other, with a proof.** Every string it shows is then rerun in the real engines.
 
 **Discipline: Precision** | Code Olympics Winter Championship 2026
 
@@ -19,14 +19,16 @@ A regex can read the same in Python and JavaScript and still accept different st
 
 **In 1,048 held-out SchemaStore schemas, 1,085 of 1,277 distinct regexes (85%) differed between Python 3.14 and JavaScript, and every one of them had a proved portable rewrite.** [Census and method](docs/census.md)
 
+**Of the 169 regex uses in CPython 3.14's standard library, 140 translate to JavaScript with a proof, including 32 that JavaScript cannot even load; the other 29 are refused by name. Run in both engines: 69,588 answers, 0 disagreements.** [Translation census](docs/translate.md)
+
 **Judging in five minutes**
 
 1. `npm run verify` runs the scorecard and ends `RESULT: ok` (or `npm test` for `fail 0`). No install, no build.
-2. `npm start`, open [localhost:8080](http://localhost:8080/) and follow the three-step tour (**A false friend**, **The proved fix**, **A wrong fix, refused**).
+2. `npm start`, open [localhost:8080](http://localhost:8080/) and follow the four-step tour (**A false friend**, **The proved fix**, **A wrong fix, refused**, **Two projects, one rule**), then press **Translate** under any answer.
 3. [Claims and proof](#claims-and-proof) names a test for every correctness claim.
 4. [Against hand-written tests](#against-hand-written-tests): 48 strings a careful tester might write catch 289 of the 1,085 real differences.
 
-[Try it](#try-it-in-60-seconds) | [Break it](#try-to-break-it) | [Fix](#try-your-own-fix) | [Claims](#claims-and-proof) | [Limits](docs/LIMITS.md) | [Threats](docs/THREATS.md) | [Runtimes](#every-runtime-at-once) | [Schemas](#whole-schemas) | [Tests](#tests) | [Design](DESIGN.md) | [Log](docs/BUILD_LOG.md) | [AI use](#how-ai-tools-were-used)
+[Try it](#try-it-in-60-seconds) | [Break it](#try-to-break-it) | [Fix](#try-your-own-fix) | [Two patterns](#two-patterns) | [Translate](#translate-with-a-proof) | [Claims](#claims-and-proof) | [Limits](docs/LIMITS.md) | [Threats](docs/THREATS.md) | [Runtimes](#every-runtime-at-once) | [Schemas](docs/GUIDE.md#whole-schemas) | [Tests](#tests) | [Guide](docs/GUIDE.md) | [Design](DESIGN.md) | [Log](docs/BUILD_LOG.md) | [AI use](#how-ai-tools-were-used)
 
 ## Try to break it
 
@@ -35,14 +37,14 @@ Every row runs with `--no-live`, finishes in under 5 s, and is replayed by test 
 | Try this | What happens | Exit |
 |---|---|---:|
 | `node src/cli.js --python 3.14 --no-live '('` | `WON'T LOAD`, `Python 3.14 rejects it, JavaScript rejects it` | 3 |
-| `node src/cli.js --python 3.14 --no-live '[z-a]'` | `WON'T LOAD`, `bad character range z-a` | 3 |
 | `node src/cli.js --python 3.14 --no-live '\p{L}'` | `WON'T LOAD`, `Python 3.14 rejects it, JavaScript loads it` | 1 |
 | `node src/cli.js --python 3.14 --no-live '\Afoo\Z'` | `WON'T LOAD`, `Python 3.14 loads it, JavaScript rejects it` | 1 |
 | `node src/cli.js --python 3.14 --no-live '(a+)+$'` | `DIFFERENT`, `Python 3.14 matches, JavaScript does not` | 1 |
 | `node src/cli.js --python 3.14 --no-live '(a)\1'` | `NOT SUPPORTED`, `Backreferences` | 2 |
 | `node src/cli.js --python 3.14 --no-live 'a{1,10000000}'` | `UNDECIDED`, `a repeat count is above 1,000` | 2 |
 | `node src/cli.js --python 3.14 --no-live --mode nope a` | `Use --mode search, match or fullmatch.` | 3 |
-| `node src/cli.js --python 2.7 --no-live a` | `Python 2.7 is not supported.` | 3 |
+| `node src/cli.js --python 3.14 --no-live --translate python-to-js '(a)\1'` | `NOT SUPPORTED`, `backreferences, which cannot be translated` | 2 |
+| `node src/cli.js --python 3.14 --no-live --js '(?<=ab)c' 'x'` | `NOT SUPPORTED`, `Lookbehind longer than one character` | 2 |
 | `node src/cli.js --python 3.14 --no-live --schema docs/examples/broken.schema.json` | `WON'T LOAD`, `loads in neither` | 3 |
 | `node src/cli.js --python 3.14 --no-live '^\d+$' --fix-candidate '^0(?![\s\S])'` | `REFUSED`, `"1" matched before and would not now` | 1 |
 
@@ -136,6 +138,36 @@ try instead    ^([0-9]+(?:\.[0-9]+)?)(ms|s|m)?(?![\s\S])  (passes both proofs)
 
 Exit code 1 means refused; 0 means the fix passes both proofs. Without `--no-live`, the CLI also runs the original and the candidate on `"0"` in real JavaScript, and the candidate in both engines. On the page, the same check sits under the portable version: [open this example with the fix already typed in](https://amoghshukla06.github.io/false-friends/#p=%5E%28%5Cd%2B%28%3F%3A%5C.%5Cd%2B%29%3F%29%28ms%7Cs%7Cm%29%3F%24&python=3.14&fix=%5E%5B0-9%5D%2Bs%28%3F%21%5B%5Cs%5CS%5D%29). [Candidate checker](src/candidate.js)
 
+## Two patterns
+
+Often a rule is written twice: once in Python for the backend, once in JavaScript for the browser. `--js` compares the two texts with the same proof. [Home Assistant](https://github.com/home-assistant/core/blob/8b4af9a7/homeassistant/core.py) checks entity ids such as `light.kitchen` with `re.match` on a strict Python pattern; [its frontend](https://github.com/home-assistant/frontend/blob/0d515e23/src/common/entity/valid_entity_id.ts) uses `/^(\w+)\.(\w+)$/`. They are DIFFERENT both ways: the frontend accepts `A.0`, which the backend rejects, and the backend accepts an Arabic-Indic zero followed by `.0`, which the frontend rejects. Both strings are confirmed in the real engines, and [test 20](test/pairs.test.js) checks them.
+
+```text
+$ node src/cli.js --python 3.14 --no-live --mode match --no-u --js '^(\w+)\.(\w+)$' '^(?!.+__)(?!_)[\da-z_]+(?<!_)\.(?!_)[\da-z_]+(?<!_)\Z'
+for Python     ^(?!.+__)(?!_)[\da-z_]+(?<!_)\.(?!_)[\da-z_]+(?<!_)\Z
+for JavaScript ^(\w+)\.(\w+)$
+compared       re.match(pattern, text) against new RegExp(pattern, "").test(text)
+DIFFERENT      JavaScript matches, Python 3.14 does not
+shortest       "A.0"
+               Proved one way, right to left: only that method reads lookaheads.
+other way      "\u0660.0"  U+0660  (Python 3.14 only)
+```
+
+On the page, it is the fourth step of the tour. JavaScript's `\p{...}` sets are read from the running engine, so `^\p{Nd}+$` against Python 3.15's `^\d+\Z` is SAME, proved, and the answer names the Unicode version.
+
+## Translate, with a proof
+
+`--translate python-to-js` writes a JavaScript regex that keeps the Python meaning; `js-to-python` does the reverse. Only the nodes that need it change, the result is proved against the source over every string, and then it is run in both engines. A translation that fails the proof is never shown: the answer is a refusal, by feature or with the string the best attempt gets wrong. On the page, two buttons under every answer do the same.
+
+```text
+$ node src/cli.js --python 3.14 --no-live --translate python-to-js '^\d+$'
+pattern        ^\d+$  (Python 3.14)
+TRANSLATED     JavaScript, keeping Python 3.14's meaning
+translation    ^(?:(?![\u{11de0}-\u{11de9}])\p{Nd})+(?=\n?$)
+```
+
+Python 3.14 has Unicode 16.0 and Node 24 has 17.0, so the ten digits new in 17.0 are taken out of `\p{Nd}`; for Python 3.15 the translation is `^\p{Nd}+(?=\n?$)`. The census translated 1,104 of the 1,111 SchemaStore patterns Python reads differently or cannot load, keeping JSON Schema's JavaScript meaning. [Method, tables and census](docs/translate.md) | [Test 19](test/translate.test.js)
+
 ## Against hand-written tests
 
 Could ordinary tests have caught these differences? [benchmark.mjs](tools/benchmark.mjs) runs three hand-written lists of test strings against every census pattern, in real Python 3.14 (`re.search`) and real JavaScript (`new RegExp(pattern, "u").test`). A list catches a pattern when one of its strings gets a different answer from the two engines.
@@ -176,13 +208,16 @@ Every claim the README makes about correctness has a test behind it. The proof c
 | No hand-written test string splits a pattern proved SAME, and the benchmark numbers rerun exactly. | [Benchmark](tools/benchmark.mjs) | [benchmark: run again in the real engines, it gives the stored numbers](test/benchmark.test.js) | Three fixed lists of 16, 32 and 48 strings. Needs Python 3.14 to rerun. |
 | Every image in this README is drawn from the tool's own output. | [Image generator](tools/make-media.mjs) | [every image in docs/media is drawn from the current tool output](test/readme.test.js) | Calculated answers with Python 3.14 rules; the live runs are tested separately. |
 | Project text uses printable ASCII, tabs and LF. | [File selection](test/plain-source.test.js) | [every source, test, table and recorded file is plain ASCII with no invisible characters](test/plain-source.test.js) | Vendored files and binary assets excluded. |
+| A translation is printed only after the source and the translation are proved equal over every string, and the real engines agree on it. | [Translator](src/translate.js) | [the second proof: pair mode calls each source and its translation SAME](test/translate.test.js) | Each table row, both ways; a second check in pair mode; 300 fuzz patterns. |
+| No translation is guessed: a feature without a proved form is refused by name. | [Translator](src/translate.js) | [a feature with no proved translation is refused by name, never guessed](test/translate.test.js) | Exact classes over 4,096 characters are refused as too long to prove. |
+| Two texts of one rule get the same proof as one pattern; Home Assistant's rule differs both ways, confirmed live. | [Pairs](src/pair.js) | [Home Assistant: the frontend accepts "A.0", the backend accepts an Arabic-Indic zero](test/pairs.test.js) | Pinned to the two commits cited. |
 | Modules explain their role and stay within line and function budgets. | [Style rules](test/style.test.js) | [every module opens with a comment that says what it is for](test/style.test.js) | JS and MJS scope in test 16. |
 
 ## Not handled
 
 False Friends never guesses. When it cannot give a proved answer, it says which of these stopped it. See [exact versions and limits](docs/LIMITS.md) and the [threat model](docs/THREATS.md).
 
-- **NOT SUPPORTED** names the feature: [lookbehind longer than one character](https://amoghshukla06.github.io/false-friends/#p=%28%3F%3C%3Dab%29c&python=3.14), [backreferences](https://amoghshukla06.github.io/false-friends/#p=%28a%29%5C1&python=3.14), inline flags, conditional groups, non-ASCII group names and lone surrogate characters in a pattern. The reader also limits atomic groups, possessive quantifiers, Unicode property escapes and Python character names. For whole-pattern flags, use the option switches instead of inline flags.
+- **NOT SUPPORTED** names the feature: [lookbehind longer than one character](https://amoghshukla06.github.io/false-friends/#p=%28%3F%3C%3Dab%29c&python=3.14), [backreferences](https://amoghshukla06.github.io/false-friends/#p=%28a%29%5C1&python=3.14), inline flags, conditional groups, non-ASCII group names and lone surrogate characters in a pattern. The reader also limits atomic groups, possessive quantifiers, `\p{...}` with ignore case (Python has no `\p` at all) and Python character names. For whole-pattern flags, use the option switches instead of inline flags.
 - **WON'T LOAD** comes first whenever an engine rejects the syntax. For example, JavaScript in Unicode mode rejects [Python's start anchor `\A`](https://amoghshukla06.github.io/false-friends/#p=%5CAfoo&python=3.14). If the live JavaScript engine accepts a pattern that the parser reads differently, the tool refuses by name rather than answer.
 - **UNDECIDED** names the resource that ran out. The parser accepts up to 4,096 pattern characters, repeat counts up to 1,000 and 64 levels of nesting. Each full walk gets 25,000 states and two seconds; the second check and optional searches get 4,096 states. A completed proof still stands when an optional search runs out. [Parser](src/parse.js#L42) | [Budgets](src/compare.js) | [Search policy](src/analyze.js)
 - The [forward machine](src/machine.js) caps graph expansion and alphabet work; the [reverse machine](src/backward.js) caps graph positions at 12,000 and work at 30 million steps.
@@ -193,10 +228,10 @@ False Friends never guesses. When it cannot give a proved answer, it says which 
 
 | Criterion | Where the evidence is |
 |---|---|
-| Functionality | The [CLI](src/cli.js), the [offline page](index.html) and the [take-away tests](#take-away-tests) that replay anywhere. |
+| Functionality | The [CLI](src/cli.js), the [offline page](index.html) and the [take-away tests](docs/GUIDE.md#take-away-tests) that replay anywhere. |
 | Discipline Mastery | [Hostile input](test/hostile-input.test.js), [checks in five real runtimes](test/runtimes.test.js), and [rules broken on purpose](test/break-it.test.js) that the answer key must catch. |
 | Code Quality | The [module guide](DESIGN.md), [source rules](test/style.test.js) and [README checks](test/readme.test.js). |
-| Innovation | The [fewest distinguishing inputs](src/runtimes.js#L251), [meaning-preserving rewrites](src/fix.js#L142), [checking your own fix](#try-your-own-fix), the [held-out census](docs/census.md) and the [benchmark against hand-written tests](#against-hand-written-tests). |
+| Innovation | [Proved translation both ways](#translate-with-a-proof), [two texts of one rule](#two-patterns), the [fewest distinguishing inputs](src/runtimes.js#L251), [meaning-preserving rewrites](src/fix.js#L142), [checking your own fix](#try-your-own-fix), the [held-out census](docs/census.md) and the [benchmark against hand-written tests](#against-hand-written-tests). |
 
 ## Every runtime at once
 
@@ -209,103 +244,9 @@ One walk covers JavaScript and Python 3.12, 3.13, 3.14 and 3.15 together, and re
 
 Run `node src/cli.js --runtimes '^\d+$'` for the [digits example](https://amoghshukla06.github.io/false-friends/#p=%5E%5Cd%2B%24&python=3.14). Python 3.12 and 3.13 agree on this pattern, so 9 of the 10 pairs can differ. Try [`^[\w\-.]+$`](https://amoghshukla06.github.io/false-friends/#p=%5E%5B%5Cw%5C-.%5D%2B%24&python=3.14), taken from Codecov's schema, to see four inputs. Use `--versions` to see what each Python upgrade changes. On the page, switch a row off and it names the pairs the remaining inputs no longer tell apart.
 
-<details>
-<summary>Why three inputs are enough, and why no fewer will do</summary>
+## More in the guide
 
-The [joint walk](src/runtimes.js#L144) visits every reachable tuple of states and records a shortest input for each combination of yes and no answers. Each input separates some pairs. A dynamic program keeps the smallest set of inputs for each set of covered pairs, preferring fewer characters when counts tie. A separate pairwise search checks every distinction and its shortest length. A partial walk leaves the unresolved pairs open instead of claiming minimality.
-
-The [version tables](src/tables) track Unicode 15.0, 15.1, 16.0 and 17.0. U+0660, U+10D40 and U+11DE0 separate three successive groups of engines, and each row is the only one that separates its group. The page runs your browser's JavaScript and the bundled CPython 3.14.2; the other Python columns are calculated. The CLI runs every Python you have installed.
-
-</details>
-
-## Take-away tests
-
-<details>
-<summary>Export the digits example and check it without False Friends</summary>
-
-Run these from the repository root for [`^\d+$`](https://amoghshukla06.github.io/false-friends/#p=%5E%5Cd%2B%24&python=3.14). The export returns exit code 1 because the pattern differs. Run each line on its own.
-
-```sh
-node src/cli.js --tests out '^\d+$'
-node --test out/regex.test.mjs
-python -m unittest discover -s out -p test_regex.py
-node tools/replay.mjs out/evidence.json
-```
-
-The two test files use each language's standard test runner. The evidence file stores the pattern, the options, the exact code points of every input, the expected answer in each runtime, and a SHA-256 digest that exposes edits. [replay.mjs](tools/replay.mjs) imports nothing from the tool: copy it and the JSON into an empty folder and it still checks every cell. A mismatch names the cell; a missing runtime makes the replay incomplete with exit code 2. See the [tampering tests](test/evidence.test.js).
-
-</details>
-
-## Whole schemas
-
-Drop a JSON Schema onto the page, or run `node src/cli.js --schema my.schema.json`. The [reader](src/schema.js) visits `pattern` values and `patternProperties` keys (which apply to property names) wherever a validator would use them. It groups repeated regexes, lists their JSON Pointers, and leaves examples, defaults, constants and enum values alone, because those are data. The file never leaves your browser. Select a row to run that pattern in the engines.
-
-<details>
-<summary>Schema limits, and the census of 1,048 real schemas</summary>
-
-A duplicate JSON key is reported with its location, because silently keeping one could hide a rule. Limits: 20 MiB, 256 levels of nesting and 20,000 pattern occurrences. The CLI checks every shown string in the runtimes it finds. Schemas are compared as Python search against JavaScript in Unicode mode.
-
-| Census measure | Result |
-|---|---:|
-| Schemas read | 1,048 |
-| Schemas with regexes | 508 |
-| Regex occurrences | 8,539 |
-| Distinct patterns | 1,277 |
-| DIFFERENT | 1,085 |
-| Occurrences of differing patterns | 4,688 |
-| Schemas with differences | 419 |
-| Proved rewrites | 1,085 |
-| Only cause identified was `$` | 815 |
-| SAME | 166 |
-| WON'T LOAD | 24 |
-| UNDECIDED | 2 |
-| Changes between Python versions | 131 |
-| Live runtime cells | 21,980 |
-| Live disagreements | 0 |
-
-The percentage is of distinct patterns in this corpus. A difference can be as small as accepting one final newline, which is the commonest case. The two undecided patterns are longer than the parser's cap. A cell is one runtime's answer on one input.
-
-The [file list](docs/census-files.txt) was fixed before the run and leaves out the schemas used while building the tool. Test 15 checks the stored [results](docs/census.json) and reruns a sample. For a full rerun, use a [SchemaStore checkout at the pinned revision](https://github.com/SchemaStore/schemastore/tree/b195a869342b6510a541edaddae4b863a30ce188), all four Pythons and `node tools/census.mjs <checkout>`. See the [method](docs/census.md) and the [generator](tools/census.mjs).
-
-</details>
-
-## Comparison options
-
-<details>
-<summary>Calls, flags, legacy JavaScript and exit codes</summary>
-
-By default the question is whether `re.search(pattern, text)` and `new RegExp(pattern, "u").test(text)` find any match. The CLI prefers an installed Python 3.14, falls back to another supported one, and otherwise uses the newest table. Pin a version with `--python 3.12` up to `--python 3.15`. Use `--json` for machine-readable answers, `--file p.txt` to read a UTF-8 file, or leave out the pattern to be prompted or to pipe it in. One final newline from a file or pipe is removed, with a note.
-
-| Option | What it compares |
-|---|---|
-| `-i`, `--ignore-case` | [Case folding](https://amoghshukla06.github.io/false-friends/#p=%5E%5Ba-z%5D%2B%24&python=3.14&ignoreCase=1). |
-| `-m`, `--multiline` | [Line anchors](https://amoghshukla06.github.io/false-friends/#p=%5Ea%24&python=3.14&multiline=1). JavaScript also treats a carriage return as a line break. |
-| `-s`, `--dotall` | [A dot that matches line breaks](https://amoghshukla06.github.io/false-friends/#p=%5E.%24&python=3.14&dotAll=1). |
-| `--ascii` | [Python's ASCII rules](https://amoghshukla06.github.io/false-friends/#p=%5E%5Cd%2B%24&python=3.14&ascii=1). |
-| `--mode match` or `--mode fullmatch` | [Python anchored at the start](https://amoghshukla06.github.io/false-friends/#p=a&python=3.14&mode=match) or [over the whole string](https://amoghshukla06.github.io/false-friends/#p=a&python=3.14&mode=fullmatch). JavaScript still uses test. |
-| `--no-u` | Legacy JavaScript, where [an emoji is two characters to a dot](https://amoghshukla06.github.io/false-friends/#p=%5E.%24&python=3.14&legacy=1). |
-
-### JavaScript without Unicode mode
-
-Without the u flag, JavaScript reads UTF-16 code units, so one astral character drives two steps of the machine (in reverse order for the backward matcher), while the outer search still counts Unicode scalars. The [reader](src/parse.js) handles legacy identity and octal escapes, incomplete braces, class ranges, control escapes and quantified lookaheads. The [case logic](src/case.js) covers the single-unit uppercase rules, and [interior matching](src/interior.js) handles zero-width behaviour between the two halves of a surrogate pair.
-
-[Generated Python tables](tools/make-tables.py) and native checks cover the character classes. Negated classes are complemented after case expansion. Copy buttons give JSON, JavaScript or Python text; keep the selected operation and flags when you move a pattern to another system.
-
-Exit codes for one pattern: 0 SAME, 1 a difference or only one side loads, 2 unresolved, 3 unusable input or both reject it, 4 an internal error. [CLI implementation](src/cli.js)
-
-</details>
-
-## The five verdicts
-
-| Verdict | What it means |
-|---|---|
-| SAME | Proved: both answer the same on every input in scope. Live samples cross-check the proof. |
-| DIFFERENT | A shortest string that splits them, which side matches, the causes with documentation links, an example the other way round where one exists, and a proved rewrite where one exists. |
-| WON'T LOAD | An engine rejects the syntax, with its own error message. |
-| NOT SUPPORTED | A named feature prevents a proof. |
-| UNDECIDED | A resource budget ran out before a proof, and the answer says which. |
-
-If a real engine disagrees with a single-pattern answer, the result becomes ERROR, with no verdict. The runtime grid marks each live confirmation and discrepancy separately. A missing runtime or a timeout is reported, never hidden.
+The [guide](docs/GUIDE.md) has the rest: [take-away tests](docs/GUIDE.md#take-away-tests) that replay without this tool, [whole schemas](docs/GUIDE.md#whole-schemas) and the census table, [comparison options](docs/GUIDE.md#comparison-options) and exit codes, [the five verdicts](docs/GUIDE.md#the-five-verdicts), [the proof in detail](docs/GUIDE.md#the-proof-lookaheads-and-the-second-search) and [edge cases](docs/GUIDE.md#edge-cases). Drop a JSON Schema on the page, or run `node src/cli.js --schema my.schema.json`, to check every rule in it.
 
 ## How it works
 
@@ -325,23 +266,6 @@ flowchart LR
   class D,E diff
   class F,G same
 ```
-
-<details>
-<summary>The proof, lookaheads and the second search</summary>
-
-A shared parser reads each dialect with [its own rules](src/dialects.js). If the two readings are identical once normalised, they agree, and the proof is immediate. Otherwise the search groups the characters that drive every transition the same way. Each pair of states stands for every prefix that reaches it. Breadth-first order makes the first disagreement a shortest counterexample; running out of pairs with every end decision matching proves equality. When several characters would do, it shows the friendliest: digits, then lower case, upper case, other printable ASCII, then everything else.
-
-The [forward machine](src/machine.js) remembers what may follow Python's end anchor: any suffix, just a final newline, or nothing. The constraints tighten in sequence. Where paths meet, it keeps the looser one, which preserves the alternative that succeeds, as in [this branch example](https://amoghshukla06.github.io/false-friends/#p=%28%3F%3Aa%24%7Ca%29b&python=3.14).
-
-### Lookaheads and the second search
-
-The [reverse machine](src/backward.js) already knows the suffix, so it evaluates nested lookaheads from the inside out. Try the [password example](https://amoghshukla06.github.io/false-friends/#p=%5E%28%3F%3D.%2A%5BA-Z%5D%29%28%3F%3D.%2A%5Cd%29.%7B8%2C%7D%24&python=3.14). A positive lookahead needs a match at the cursor and a negative one needs a failure; neither consumes a character.
-
-The two methods build their transitions separately but share the parser, alphabet and comparison loop, so they guard against a wrong matcher, not a wrong parse. The parse is checked a different way: the fuzzer and the small-world test run every verdict in the real engines, and the [standalone checker](tools/replay.mjs) replays exported cases without importing any of this code. The reverse walk checks the forward answer, or takes over with the full budget. Patterns with lookaheads use the reverse search alone. Where both finish, they must agree on the verdict and the shortest length, and both replay their witnesses. Follow-up searches use whichever method settled the result.
-
-[Explanations](src/explain.js) switch individual rules off on the specific witness to find each cause. The [rewriter](src/fix.js) changes parsed tokens, keeps literal dollar signs intact and writes exact ranges for classes. Every rewrite must pass two proofs: the two languages agree on it, and JavaScript's original meaning is unchanged. The report can also show a string Python will start or stop accepting.
-
-</details>
 
 ## Tests
 
@@ -384,18 +308,6 @@ The two methods build their transitions separately but share the parser, alphabe
 </details>
 
 For a browser check after `npm start`, open [the live answer key](http://localhost:8080/test/browser.html). It exercises Pyodide, schema rendering and worker recovery after a timeout.
-
-## Edge cases
-
-<details>
-<summary>Inputs worth trying</summary>
-
-- Empty input, empty alternatives, zero repetitions, nullable loops, [word boundaries](https://amoghshukla06.github.io/false-friends/#p=%5Cbcaf%C3%A9%5Cb&python=3.14), leading or final line breaks and embedded control characters.
-- [Astral characters](https://amoghshukla06.github.io/false-friends/#p=%5E.%24&python=3.14&legacy=1), combining marks, Unicode whitespace, mixed classes, literal anchors, quotes and JSON escaping. The portable copies round-trip through both languages.
-- Malformed escapes, reversed ranges, unmatched groups, oversized repetitions, duplicate JSON keys and deeply nested input. See the [parser cases](test/support/reading-patterns.js) and [CLI tests](test/hostile-input.test.js).
-- Pasted regex delimiters, accidental trailing newlines and [ambiguous repetitions](https://amoghshukla06.github.io/false-friends/#p=%28a%2B%29%2B%24&python=3.14). Native checks run in workers or a Python subprocess, with time limits.
-
-</details>
 
 ## Main decisions
 

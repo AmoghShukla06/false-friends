@@ -8,10 +8,13 @@ import { parseBreakItTable } from '../tools/verify.mjs';
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const readme = read('README.md');
-const section = (name) => readme.split('## ' + name + '\n')[1].split('\n## ')[0];
+// The README's reference half lives in docs/GUIDE.md; its sections are checked as if they were here.
+const guide = read('docs/GUIDE.md');
+const section = (name) => (readme + '\n' + guide).split('## ' + name + '\n')[1].split('\n## ')[0];
 
-test('local links and images in README and DESIGN resolve', () => {
-  for (const doc of [readme, read('DESIGN.md')]) {
+test('local links and images in README, the guide, DESIGN and translate.md resolve', () => {
+  const docs = [[readme, ''], [read('DESIGN.md'), ''], [guide, 'docs/'], [read('docs/translate.md'), 'docs/']];
+  for (const [doc, folder] of docs) {
     const links = /\]\(([^)\s]+)\)|(?:href|src|srcset)="([^"]+)"/g;
     for (const [, markdown, html] of doc.matchAll(links)) {
       const path = markdown ?? html;
@@ -22,11 +25,11 @@ test('local links and images in README and DESIGN resolve', () => {
         assert.ok(headings.includes(path), path);
         continue;
       }
-      const url = new URL(path, root);
+      const url = new URL(path, new URL(folder, root));
       assert.ok(existsSync(url), path);
       const line = /^#L(\d+)$/.exec(url.hash);
-      if (line) assert.ok(read(path).split('\n').length >= Number(line[1]), path);
-      if (url.pathname.endsWith('.svg')) assert.doesNotMatch(read(path), /[^\x20-\x7e\n]/);
+      if (line) assert.ok(readFileSync(url, 'utf8').split('\n').length >= Number(line[1]), path);
+      if (url.pathname.endsWith('.svg')) assert.doesNotMatch(readFileSync(url, 'utf8'), /[^\x20-\x7e\n]/);
     }
   }
 });
@@ -88,12 +91,12 @@ function cli(args, code) {
 
 test('quick start transcripts reproduce the exact calculated lines', () => {
   const blocks = [...readme.matchAll(/```text\n\$ node src\/cli\.js (.+)\n([\s\S]+?)\n```/g)];
-  assert.equal(blocks.length, 3);
+  assert.equal(blocks.length, 5);
   for (const [, command, output] of blocks) {
     // Words split on spaces; a single-quoted word is one argument, exactly as a shell passes it.
     const args = [...command.matchAll(/'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2]);
     assert.ok(args.includes('--no-live'));
-    const stdout = cli(args, /\n(DIFFERENT|REFUSED) /.test(output) ? 1 : 0);
+    const stdout = cli(args, /\n(DIFFERENT|REFUSED) +/.test(output) ? 1 : 0);
     assert.equal(stdout.split('\n').slice(0, output.split('\n').length).join('\n'), output);
   }
 });
