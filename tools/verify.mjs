@@ -43,7 +43,7 @@ export const SECTIONS = [
       'reading.test.js',
     ],
   },
-  { name: 'hostile', files: ['hostile-input.test.js'] },
+  { name: 'hostile', files: ['hostile-input.test.js', 'threats.test.js'] },
   { name: 'fuzz', files: ['fuzz.test.js'] },
   {
     name: 'runtimes',

@@ -65,7 +65,7 @@ You need Node 22 or newer. There is nothing to install and no build step. Python
 
 | From the repository root | What you should see | Time on a laptop |
 |---|---|---|
-| `npm run verify` | Scorecard table ending `RESULT: ok`, plus what it does not cover. | `65.8 s` live (recorded) |
+| `npm run verify` | Scorecard table ending `RESULT: ok`, plus what it does not cover. | About 70 s live |
 | `npm test` | A summary with `fail 0`. Without Python, two live checks are skipped. | About 30 s live, 49 s recorded |
 | `npm start` | `False Friends is running at http://localhost:8080/  (Ctrl+C to stop)` | Under a second |
 
@@ -376,6 +376,7 @@ The two methods build their transitions independently from a common parser, alph
 | Scorecard | [`test/verify.test.js`](test/verify.test.js) | Section coverage, zero-check failure, TAP/replay/table parsers and recorded scorecard checks. |
 | Seeded fuzzing | [`test/fuzz.test.js`](test/fuzz.test.js) | 2,000 random regexes (20,000 under `--full`) against live engines and 100 CLI runs. |
 | Pages bundle | [`test/pages.test.js`](test/pages.test.js) | Every asset and import reachable from `index.html` and `web/` is copied by `pages.yml`. |
+| Threat model | [`test/threats.test.js`](test/threats.test.js) | The page never writes HTML or opens its own connections; a stray `re.py` cannot replace Python's `re`; the local server refuses encoded `..` paths. |
 
 </details>
 

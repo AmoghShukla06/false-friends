@@ -156,33 +156,31 @@ select {
   margin-top: 0.6rem;
 }
 
-/* Three-step tour sits above the examples; state lives in memory only. */
-.tour { display: flex; align-items: center; gap: 0.45rem; margin-top: 0.6rem; }
-.tour .small-heading { margin: 0; font-size: 0.88rem; flex: none; }
+/* Three-step tour sits above the examples, as the first thing to click; state lives in memory only. */
+.tour { margin-top: 0.7rem; }
+.tour .small-heading { margin: 0 0 0.35rem; font-size: 0.88rem; }
 .tour-steps {
   list-style: none;
   margin: 0;
-  padding: 0 0 0.15rem;
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 0.2rem;
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: thin;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
 }
-.tour-steps li { flex: none; }
 .tour-steps button {
-  font: 600 0.67rem var(--sans);
+  width: 100%;
+  height: 100%;
+  font: 600 0.8rem/1.3 var(--sans);
+  text-align: left;
   color: var(--ink);
-  background: var(--panel);
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  padding: 0.14rem 0.34rem;
-  white-space: nowrap;
+  background: var(--python-tint);
+  border: 1px solid var(--python);
+  border-radius: 10px;
+  padding: 0.45rem 0.55rem;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
 }
-.tour-steps button:hover { border-color: var(--python); background: var(--python-tint); }
+.tour-steps button:hover { background: var(--panel); }
 .tour-steps button[data-done='true'] { border-color: var(--same); background: var(--same-tint); color: var(--same); }
 .tour-steps button[data-done='true']::after { content: '\2713'; margin-left: 0.18rem; }
 
@@ -533,12 +531,14 @@ a.docs { font: 0.88rem var(--sans); white-space: nowrap; }
   /* The answer's own column heads name the two inks, so the legend is not repeated here. */
   .inks { display: none; }
   .definition { font-size: 0.95rem; }
-  .compares { font-size: 0.88rem; }
+  .compares { font-size: 0.85rem; line-height: 1.5; }
+  .ask { padding: 0.85rem 1rem 0.8rem; }
+  .quick .examples button { padding: 0.1rem 0.55rem; }
+  .masthead { margin-bottom: 0.8rem; }
   .results > .answer { margin-top: 0; }
   .masthead h1 { font-size: 2.5rem; }
   .tagline { font-size: 0.95rem; line-height: 1.5; }
   textarea { font-size: 1.2rem; }
-  .tour { flex-direction: column; align-items: flex-start; gap: 0.3rem; }
   .quick { flex-direction: column; gap: 0.35rem; }
 }
 

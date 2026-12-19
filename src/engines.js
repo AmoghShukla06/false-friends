@@ -76,7 +76,8 @@ function candidates(version) {
 export function* findPythons(version) {
   const seen = new Set();
   for (const [command, args] of candidates(version)) {
-    const probe = spawnSync(command, [...args, '-c', 'import sys; print("%d.%d.%d" % sys.version_info[:3])'], {
+    // -I here too: a sitecustomize.py or PYTHONPATH in the user's environment must not hide a Python.
+    const probe = spawnSync(command, [...args, '-I', '-c', 'import sys; print("%d.%d.%d" % sys.version_info[:3])'], {
       encoding: 'utf8',
       timeout: 5000,
       windowsHide: true,
