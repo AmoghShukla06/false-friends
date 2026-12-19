@@ -287,7 +287,7 @@ function realJavaScriptLoads(pattern, flags) {
   }
 }
 
-function hasLoneSurrogate(text) {
+export function hasLoneSurrogate(text) {
   for (let k = 0; k < text.length; k++) {
     const c = text.charCodeAt(k);
     if (c >= 0xd800 && c <= 0xdbff) {

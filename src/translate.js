@@ -13,7 +13,7 @@
 import { parse, PatternError, Unsupported, LimitReached, engineProperty } from './parse.js';
 import { python, javascript, availablePythonVersions } from './dialects.js';
 import { anchorMode, normalizeOptions, jsFlags } from './options.js';
-import { compareReadings, samplesFor } from './analyze.js';
+import { compareReadings, hasLoneSurrogate, samplesFor } from './analyze.js';
 import { CharSet, SCALARS } from './charset.js';
 import { classChar, classText } from './fix.js';
 import { DEFAULT_SEARCH_LIMITS } from './compare.js';
@@ -102,6 +102,11 @@ export function refused(base, kept) {
 
 // The source, read with its own rules: the meaning a translation must keep.
 function sourceReading(base, config) {
+  if (hasLoneSurrogate(base.pattern)) {
+    const feature = 'lone surrogate characters in the pattern';
+    return { refusal: { verdict: 'not-supported', feature,
+      refusal: `It uses ${feature}, which cannot be translated with a proof yet.` } };
+  }
   const dialect = base.from === 'python' ? python(base.python, config) : javascript(config);
   let ast;
   let used;
@@ -151,6 +156,9 @@ function prove(source, text, target, limits) {
   if (length > MAX_TEXT) {
     return { verdict: 'too-long', reason: `the exact translation is ${length.toLocaleString('en')} characters, `
       + `over the ${MAX_TEXT.toLocaleString('en')} this tool can prove` };
+  }
+  if (hasLoneSurrogate(text)) {
+    return { verdict: 'not-supported', feature: 'lone surrogate characters in the pattern' };
   }
   let ast;
   try {

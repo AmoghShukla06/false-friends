@@ -161,6 +161,15 @@ test('a feature with no proved translation is refused by name, never guessed', (
   assert.match(big.refusal, /over the 4,096 this tool can prove/);
   assert.equal(translate('(', { from: 'python', python: '3.15' }).verdict, 'wont-load');
   assert.equal(translate('a{2,1}', { from: 'javascript', python: '3.15' }).verdict, 'wont-load');
+  // Found by FALSE_FRIENDS_FULL=1 translator fuzz: lone surrogates are outside the proof domain.
+  const lone = 'z' + String.fromCodePoint(0xfeff) + String.fromCharCode(0xdc00);
+  for (const from of ['python', 'javascript']) {
+    const report = translate(lone, { from, python: '3.14' });
+    assert.equal(report.ok, false, from);
+    assert.equal(report.verdict, 'not-supported', from);
+    assert.equal(report.feature, 'lone surrogate characters in the pattern', from);
+    assert.equal(report.translation, undefined, from);
+  }
 });
 
 test('every change is listed with its reason, and \\p{...} output names the Unicode version', () => {
