@@ -87,7 +87,10 @@ function build(result) {
 
 function verdict(report, use) {
   const head = el('p', `candidate-verdict ${report.ok ? 'accepted' : 'refused'}`);
-  head.append(el('strong', null, report.ok ? 'Accepted' : 'Refused'), ' ');
+  // The same labels as the CLI: a pattern that cannot be compared yet is not a refused fix.
+  const unsure = { 'not-supported': 'Not supported', undecided: 'Undecided' }[report.originalVerdict]
+    ?? (report.undecidable ? 'Not supported' : null);
+  head.append(el('strong', null, report.ok ? 'Accepted' : unsure ?? 'Refused'), ' ');
   head.append(report.ok ? 'It passes both proofs: a safe portable version.' : report.refusal ?? report.reason);
   const nodes = [head];
   if (report.proofs) {
