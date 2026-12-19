@@ -7,15 +7,19 @@
 
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { parse, PatternError, Unsupported, LimitReached } from '../src/parse.js';
 import { python as pythonDialect, javascript as javascriptDialect } from '../src/dialects.js';
 import { matcher } from '../src/backward.js';
 import { Alphabet, setsOf } from '../src/machine.js';
 import { showString } from '../src/format.js';
-import { VERSION, NOTICE, python, stopPython, recorded } from './support/python.js';
+import { jsFlags } from '../src/options.js';
+import { findPythons } from '../src/engines.js';
+import { VERSION, NOTICE, LIVE, python, stopPython, recorded } from './support/python.js';
 import { allStrings, decodeBits, SMALL_WORLD_CHARS } from './support/text.js';
 import { randomPatterns } from './support/patterns.js';
 import { SYNTAX_ROWS, READING_PATTERNS } from './support/reading-patterns.js';
+import { differentialCases, DIFF_SEED } from './support/differential.js';
 
 after(stopPython);
 
@@ -141,4 +145,82 @@ test('generated patterns behave like both real engines on the small-world string
     }
   }
   assert.ok(compared > 1000, `${compared} readings compared`);
+});
+
+const PY_DIFF_BATCH = `
+import json, re, sys, warnings
+jobs = json.load(sys.stdin)
+out = []
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore")
+    for j in jobs:
+        flags = re.I if j["options"].get("ignoreCase") else 0
+        r = re.compile(j["pattern"], flags)
+        out.append([r.search(s) is not None for s in j["inputs"]])
+json.dump(out, sys.stdout)
+`;
+
+function runPythonDiffBatch(jobs) {
+  if (!LIVE || jobs.length === 0) return null;
+  const install = findPythons(VERSION).next().value;
+  if (!install) return null;
+  const run = spawnSync(install.command, [...install.args, '-I', '-X', 'utf8', '-c', PY_DIFF_BATCH], {
+    input: JSON.stringify(jobs), encoding: 'utf8', maxBuffer: 1 << 24, timeout: 30000, windowsHide: true,
+  });
+  assert.equal(run.status, 0, run.stderr || String(run.error));
+  return JSON.parse(run.stdout);
+}
+
+test('per-side differential: 64 seeded lookbehind, negated property and boundary cases match each engine', (t) => {
+  const cases = differentialCases(DIFF_SEED);
+  assert.equal(cases.length, 64);
+  const seen = {
+    js: Object.fromEntries(['lookbehind-alt', 'neg-property', 'boundary'].map((f) => [f, { pos: 0, neg: 0 }])),
+    py: Object.fromEntries(['lookbehind-alt', 'boundary'].map((f) => [f, { pos: 0, neg: 0 }])),
+  };
+  let jsChecks = 0;
+  let pyChecks = 0;
+  for (const c of cases) {
+    if (!c.javascript) continue;
+    const dialect = javascriptDialect(c.options);
+    const { ast } = parse(c.pattern, dialect);
+    const machine = matcher(ast, dialect, new Alphabet(setsOf(ast, dialect)));
+    const regex = new RegExp(c.pattern, jsFlags(c.options));
+    for (const s of c.inputs) {
+      const real = regex.test(s);
+      seen.js[c.family][real ? 'pos' : 'neg']++;
+      const where = `seed=${DIFF_SEED} side=js pattern=${showString(c.pattern)} `
+        + `input=${showString(s)} options=${JSON.stringify(c.options)}`;
+      assert.equal(machine.matches(s), real, where);
+      jsChecks++;
+    }
+  }
+  for (const [family, hits] of Object.entries(seen.js)) {
+    assert.ok(hits.pos > 0 && hits.neg > 0, `JS ${family} needs both pos and neg: ${JSON.stringify(hits)}`);
+  }
+
+  const pyJobs = cases.filter((c) => c.python);
+  const pyAnswers = runPythonDiffBatch(pyJobs);
+  let pyOmitted = 0;
+  if (pyAnswers) {
+    pyJobs.forEach((c, idx) => {
+      const dialect = pythonDialect(VERSION, c.options);
+      const { ast } = parse(c.pattern, dialect);
+      const machine = matcher(ast, dialect, new Alphabet(setsOf(ast, dialect)));
+      c.inputs.forEach((s, k) => {
+        const real = pyAnswers[idx][k];
+        seen.py[c.family][real ? 'pos' : 'neg']++;
+        const where = `seed=${DIFF_SEED} side=python pattern=${showString(c.pattern)} `
+          + `input=${showString(s)} options=${JSON.stringify(c.options)}`;
+        assert.equal(machine.matches(s), real, where);
+        pyChecks++;
+      });
+    });
+    for (const [family, hits] of Object.entries(seen.py)) {
+      assert.ok(hits.pos > 0 && hits.neg > 0, `Python ${family} needs both pos and neg: ${JSON.stringify(hits)}`);
+    }
+  } else {
+    pyOmitted = pyJobs.reduce((n, c) => n + c.inputs.length, 0);
+  }
+  t.diagnostic(`seed=${DIFF_SEED} cases=64 jsChecks=${jsChecks} pyChecks=${pyChecks} pyOmitted=${pyOmitted}`);
 });
