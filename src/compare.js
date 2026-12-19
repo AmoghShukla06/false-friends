@@ -154,6 +154,8 @@ function equalNodes(a, b) {
       if (a.kind === 'boundary' || a.kind === 'nonBoundary') {
         return a.wordChars.equals(b.wordChars) && Boolean(a.emptyFails) === Boolean(b.emptyFails);
       }
+      // A one-character lookbehind is equal only if it looks for the same characters.
+      if (a.set || b.set) return Boolean(a.set && b.set) && a.set.equals(b.set);
       return true;
     default:
       return false;

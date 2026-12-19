@@ -20,7 +20,7 @@ const VERDICT_WORDS = {
 
 // Refused for good. Any other feature that is not supported could be added, so
 // for those the page says "yet".
-const NEVER = new Set(['backreferences', 'lookbehind']);
+const NEVER = new Set(['backreferences']);
 
 /** The answer for one pattern, as an article: the pattern, the verdict, and its evidence. */
 export function verdictEntry(result, names = null) {

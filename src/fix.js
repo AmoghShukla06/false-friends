@@ -22,16 +22,13 @@ import { extraLimits } from './compare.js';
 
 const BACKSLASH = '\\';
 
-/** The rules a rewrite can fix. \b and \B have no simple replacement. */
-export const FIXABLE = ['dollar', 'digit', 'word', 'space', 'dot'];
+/** The rules a rewrite can fix. */
+export const FIXABLE = ['dollar', 'digit', 'word', 'space', 'dot', 'boundary', 'lineStart'];
 
 const NO_REPLACEMENT = {
-  boundary: '\\b and \\B have no simple replacement that means the same in both languages.',
   emptyNonBoundary: '\\B on an empty string has no simple replacement that means the same in both languages.',
   case: 'Ignoring case, the two languages treat different letters as equal, '
     + 'and no rewrite changes which letters a language folds together.',
-  lineStart: "With multi-line on, JavaScript's ^ also matches after CR, U+2028 and U+2029. "
-    + 'Matching that in Python would need a lookbehind, which this tool does not write.',
   matchMode: 'The difference comes from the Python operation chosen (match or fullmatch), '
     + "which a rewrite of the pattern can't change for JavaScript's test().",
   legacy: 'Without the u flag, JavaScript reads the pattern by UTF-16 code units. No rewrite was attempted for that.',
@@ -41,6 +38,20 @@ const NO_REPLACEMENT = {
 
 /** "Nothing may follow": the true end of the string, read the same way by both. */
 export const END_OF_STRING = `(?![${BACKSLASH}s${BACKSLASH}S])`;
+
+// \b and \B written out with one-character lookarounds over JavaScript's word characters, W:
+// \b is "a W behind and none ahead, or none behind and a W ahead"; \B is the other two cases.
+// At either end of the string there is no character, so the "none" side holds there.
+function boundaryText(node) {
+  const w = classText(node.wordChars);
+  return node.kind === 'boundary'
+    ? `(?:(?<=${w})(?!${w})|(?<!${w})(?=${w}))`
+    : `(?:(?<=${w})(?=${w})|(?<!${w})(?!${w}))`;
+}
+
+// JavaScript's multi-line ^: the start of the string, or just after \n, \r, U+2028 or U+2029.
+const LINE_BREAKS = ['n', 'r', 'u2028', 'u2029'].map((e) => BACKSLASH + e).join('');
+const LINE_START = `(?:(?<![${BACKSLASH}s${BACKSLASH}S])|(?<=[${LINE_BREAKS}]))`;
 
 // Characters inside [...]. Both languages read these escapes the same way.
 const SHORT = { 0x09: 't', 0x0a: 'n', 0x0b: 'v', 0x0c: 'f', 0x0d: 'r' };
@@ -114,6 +125,10 @@ export function rewrite(pattern, rules, config = {}) {
   visit(ast, (node) => {
     if (node.type === 'assert' && node.rule === 'dollar') {
       if (rules.includes('dollar')) replace(node, END_OF_STRING, ['dollar']);
+    } else if (node.type === 'assert' && node.rule === 'boundary') {
+      if (rules.includes('boundary')) replace(node, boundaryText(node), ['boundary']);
+    } else if (node.type === 'assert' && node.rule === 'lineStart') {
+      if (rules.includes('lineStart')) replace(node, LINE_START, ['lineStart']);
     } else if (node.type === 'set' && node.isClass) {
       const hit = FIXABLE.filter((rule) => node.classRules.has(rule) && rules.includes(rule));
       if (hit.length) replace(node, classText(node.set), hit);

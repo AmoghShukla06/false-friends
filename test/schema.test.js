@@ -193,10 +193,10 @@ test('a schema rule that neither engine can load fails the run with exit code 3'
 });
 
 test('schema refusals name the unsupported feature in the report', async () => {
-  const schema = file('lookbehind.json', JSON.stringify({ pattern: '(?<=a)b' }));
+  const schema = file('lookbehind.json', JSON.stringify({ pattern: '(?<=ab)c' }));
   const run = await cli(['--schema', schema, '--no-live']);
   assert.equal(run.code, 2);
-  assert.match(run.stdout, /NOT SUPPORTED.*\n\s+at \/pattern\n\s+lookbehind/m);
+  assert.match(run.stdout, /NOT SUPPORTED.*\n\s+at \/pattern\n\s+lookbehind longer than one character/m);
 });
 
 // The census (tools/census.mjs, docs/) needs a SchemaStore checkout, so it is not

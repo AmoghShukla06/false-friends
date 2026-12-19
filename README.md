@@ -17,7 +17,7 @@ A regex can read the same in Python and JavaScript and still accept different st
   <img width="100%" src="docs/media/hero-light.svg" alt="^\d+$ is a false friend. The string 0 matches in both languages. U+0660 ARABIC-INDIC DIGIT ZERO matches in Python 3.14 and not in JavaScript: the shortest string that splits them. 0 followed by a newline also matches only in Python. The portable rewrite ^[0-9]+(?![\s\S]) is SAME, proved for every string two independent ways.">
 </picture>
 
-**In 1,048 held-out SchemaStore schemas, 1,085 of 1,277 distinct regexes (85%) differed between Python 3.14 and JavaScript, and 1,084 had a proved portable rewrite.** [Census and method](docs/census.md)
+**In 1,048 held-out SchemaStore schemas, 1,085 of 1,277 distinct regexes (85%) differed between Python 3.14 and JavaScript, and every one of them had a proved portable rewrite.** [Census and method](docs/census.md)
 
 **Judging in five minutes**
 
@@ -182,12 +182,12 @@ Every claim the README makes about correctness has a test behind it. The proof c
 
 False Friends never guesses. When it cannot give a proved answer, it says which of these stopped it. See [exact versions and limits](docs/LIMITS.md) and the [threat model](docs/THREATS.md).
 
-- **NOT SUPPORTED** names the feature: [lookbehind](https://amoghshukla06.github.io/false-friends/#p=%28%3F%3C%3Da%29b&python=3.14), [backreferences](https://amoghshukla06.github.io/false-friends/#p=%28a%29%5C1&python=3.14), inline flags, conditional groups, non-ASCII group names and lone surrogate characters in a pattern. The reader also limits atomic groups, possessive quantifiers, Unicode property escapes and Python character names. For whole-pattern flags, use the option switches instead of inline flags.
+- **NOT SUPPORTED** names the feature: [lookbehind longer than one character](https://amoghshukla06.github.io/false-friends/#p=%28%3F%3C%3Dab%29c&python=3.14), [backreferences](https://amoghshukla06.github.io/false-friends/#p=%28a%29%5C1&python=3.14), inline flags, conditional groups, non-ASCII group names and lone surrogate characters in a pattern. The reader also limits atomic groups, possessive quantifiers, Unicode property escapes and Python character names. For whole-pattern flags, use the option switches instead of inline flags.
 - **WON'T LOAD** comes first whenever an engine rejects the syntax. For example, JavaScript in Unicode mode rejects [Python's start anchor `\A`](https://amoghshukla06.github.io/false-friends/#p=%5CAfoo&python=3.14). If the live JavaScript engine accepts a pattern that the parser reads differently, the tool refuses by name rather than answer.
 - **UNDECIDED** names the resource that ran out. The parser accepts up to 4,096 pattern characters, repeat counts up to 1,000 and 64 levels of nesting. Each full walk gets 25,000 states and two seconds; the second check and optional searches get 4,096 states. A completed proof still stands when an optional search runs out. [Parser](src/parse.js#L42) | [Budgets](src/compare.js) | [Search policy](src/analyze.js)
 - The [forward machine](src/machine.js) caps graph expansion and alphabet work; the [reverse machine](src/backward.js) caps graph positions at 12,000 and work at 30 million steps.
 - **Out of scope:** captured groups, match positions, speed, and validating whole documents. The comparison is "does it match at all", over strings of Unicode scalars (lone surrogates are left out).
-- **No rewrite** happens when a boundary, a case-folding rule, the selected matching operation or the proof budget stops a safe edit. The report says which.
+- **No rewrite** happens when a case-folding rule, the selected matching operation, a JavaScript-only quirk (V8 also tries an empty match between the two halves of an emoji) or the proof budget stops a safe edit. The report says which. `\b`, `\B` and multi-line `^` are rewritten with one-character lookarounds.
 
 ## How it is judged, and where to look
 
@@ -254,7 +254,7 @@ A duplicate JSON key is reported with its location, because silently keeping one
 | DIFFERENT | 1,085 |
 | Occurrences of differing patterns | 4,688 |
 | Schemas with differences | 419 |
-| Proved rewrites | 1,084 |
+| Proved rewrites | 1,085 |
 | Only cause identified was `$` | 815 |
 | SAME | 166 |
 | WON'T LOAD | 24 |

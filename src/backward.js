@@ -49,10 +49,7 @@ export class Backward {
         case 'empty': return edge(from, to);
         case 'group': return build(node.item, from, to);
         case 'assert': return edge(from, to, node);
-        case 'set': {
-          if (!this.masks.has(node.set)) this.masks.set(node.set, this.alphabet.maskOf(node.set));
-          return edge(from, to, { type: 'set', mask: this.masks.get(node.set) });
-        }
+        case 'set': return edge(from, to, { type: 'set', mask: this.maskFor(node.set) });
         case 'look': return edge(from, to, { ...node, graph: this.graph(node.item) });
         case 'alt':
           for (const item of node.items) build(item, from, to);
@@ -98,6 +95,11 @@ export class Backward {
     return graph;
   }
 
+  maskFor(set) {
+    if (!this.masks.has(set)) this.masks.set(set, this.alphabet.maskOf(set));
+    return this.masks.get(set);
+  }
+
   initial() {
     return { matched: false, seeds: [], empty: true, finalLF: false, line: 0, word: false };
   }
@@ -129,6 +131,9 @@ export class Backward {
         case 'endOrFinalNewline': return s.empty || s.finalLF;
         case 'boundary': return boundary;
         case 'nonBoundary': return !boundary && !(first && s.empty && test.emptyFails);
+        // One-character lookbehind: the character to the left is known here.
+        case 'after': return !first && this.maskFor(test.set)[left] === 1;
+        case 'notAfter': return first || this.maskFor(test.set)[left] !== 1;
         default: throw new Error('Unknown reverse assertion ' + test.kind);
       }
     };

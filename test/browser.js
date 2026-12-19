@@ -153,7 +153,7 @@ await check('the schema panel names lookbehind in an unsupported row', async () 
   const output = document.createElement('section');
   setUpSchemaPanel({ drop, input, output, python: () => VERSION, open: () => {} });
   const transfer = new DataTransfer();
-  transfer.items.add(new File(['{"pattern":"(?<=a)b"}'], 'lookbehind.json'));
+  transfer.items.add(new File(['{"pattern":"(?<=ab)c"}'], 'lookbehind.json'));
   input.files = transfer.files;
   await new Promise((resolve, reject) => {
     const observer = new MutationObserver(() => {
@@ -171,7 +171,7 @@ await check('the schema panel names lookbehind in an unsupported row', async () 
   });
   const row = output.querySelector('tbody tr');
   assert(row.cells[0].textContent === 'Not supported', row.textContent);
-  assert(row.cells[2].textContent === 'lookbehind', row.textContent);
+  assert(row.cells[2].textContent === 'lookbehind longer than one character', row.textContent);
 });
 
 // A pattern that backtracks for ages on this string, in both engines.

@@ -66,7 +66,8 @@ test('reverse search resolves a large forward state space and respects limits', 
   assert.equal(analyze(pattern, { limits: { states: 2 } }).verdict, 'undecided');
   assert.equal(analyze('(?:(?:(){1000}){1000}){1000}$').verdict, 'undecided');
   assert.equal(analyze('(?=a*)a**').verdict, 'wont-load');
-  assert.equal(analyze('(?=(?<=a)b)').verdict, 'not-supported');
+  assert.equal(analyze('(?=(?<=ab)c)').verdict, 'not-supported');
+  assert.equal(analyze('(?=(?<=a)b)').verdict, 'same');
 });
 
 test('both directions agree on every eligible answer-key pattern', () => {

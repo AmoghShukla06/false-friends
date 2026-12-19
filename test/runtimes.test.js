@@ -131,7 +131,7 @@ test('fewestTests: order of runtimes and duplicate runtimes do not change the an
 
 test('refusals and limits: no grid is guessed', () => {
   assert.equal(runtimeMap('(').status, 'wont-load');
-  assert.equal(runtimeMap('(?<=a)b').status, 'not-supported');
+  assert.equal(runtimeMap('(?<=ab)c').status, 'not-supported');
   const cut = runtimeMap(raw`(?:a|b)*a(?:a|b){12}$`, { limits: { states: 50 } });
   assert.equal(cut.status, 'partial');
   assert.equal(cut.fewest, false);

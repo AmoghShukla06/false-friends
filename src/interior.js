@@ -10,7 +10,9 @@ export function hasInteriorMatch(ast, dialect) {
     switch (node.type) {
       case 'empty': return true;
       case 'set': return false;
-      case 'assert': return node.kind === 'nonBoundary' || (node.kind === 'end' && node.fromLookahead);
+      // There the engine sees no character on either side: (?<!X) holds, (?<=X) fails.
+      case 'assert':
+        return node.kind === 'nonBoundary' || node.kind === 'notAfter' || (node.kind === 'end' && node.fromLookahead);
       case 'group': return nullable(node.item);
       case 'look': return nullable(node.item) !== node.negate;
       case 'seq': return node.items.every(nullable);

@@ -73,7 +73,9 @@ test('headline and census table match the committed census', () => {
   const percent = Math.round(100 * different.length / c.rows.length);
   const headline = '**In ' + fmt(c.files.read) + ' held-out SchemaStore schemas, ' + fmt(different.length)
     + ' of ' + fmt(c.rows.length) + ' distinct regexes (' + percent + '%) differed between Python '
-    + c.python + ' and JavaScript, and ' + fmt(measures['Proved rewrites']) + ' had a proved portable rewrite.**';
+    + c.python + ' and JavaScript, and '
+    + (measures['Proved rewrites'] === different.length ? 'every one of them' : fmt(measures['Proved rewrites']))
+    + ' had a proved portable rewrite.**';
   assert.ok(readme.includes(headline), headline);
 });
 

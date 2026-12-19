@@ -47,7 +47,7 @@ const ATOMS = [
 ];
 const ANCHORS = ['^', '$', raw`\b`, raw`\B`, raw`\A`, raw`\Z`, raw`(?![\s\S])`];
 const QUANTS = ['', '', '', '?', '*', '+', '*?', '+?', '{0}', '{1,2}', '{2}', '{0,3}', '{2,4}'];
-const LOOKS = ['(?=', '(?!', '(?<='];
+const LOOKS = ['(?=', '(?!', '(?<=', '(?<!'];
 
 function rawNoise(rng) {
   const count = 1 + Math.floor(rng() * 14);
@@ -120,6 +120,9 @@ function portableSeq(rng, depth) {
       out += pick(rng, PORTABLE_ANCHORS);
     } else if (r < 0.2) {
       out += pick(rng, ['(?=', '(?!']) + portableExpr(rng, depth + 1) + ')';
+    } else if (r < 0.25) {
+      // A one-character lookbehind, which both machines compare.
+      out += pick(rng, ['(?<=', '(?<!']) + pick(rng, PORTABLE_ATOMS) + ')';
     } else {
       out += depth < 2 && r < 0.36
         ? pick(rng, ['(', '(?:']) + portableExpr(rng, depth + 1) + ')'

@@ -44,6 +44,11 @@ export const DIFFERENT = [
   { pattern: raw`a+?$`, strings: [py('a\n')] },
   { pattern: raw`(a+)+$`, strings: [py('a\n')] },
   { pattern: raw`^[$]+$`, strings: [py('$\n')] },
+  // One-character lookbehind: the class inside differs, and at the start nothing is behind.
+  { pattern: raw`(?<=\d)x`, strings: [py(0x660, 'x')] },
+  { pattern: raw`(?<!\w)a`, strings: [js(0xaa, 'a')] },
+  { pattern: raw`(?<=.)a`, strings: [py('\ra')] },
+  { pattern: raw`(?<=a)b$`, strings: [py('ab\n')] },
 ];
 
 export const SAME = [
@@ -62,6 +67,10 @@ export const SAME = [
   '',
   raw`(?=a)a`,
   raw`a(?![.\n])`,
+  raw`(?<=a)b`,
+  raw`(?<![0-9])[0-9]`,
+  raw`(?<![\s\S])a`,
+  raw`(?<=[a-z])(?=[0-9])`,
 ];
 
 // Strings that must match in both, to show SAME is not "matches nothing".
@@ -73,6 +82,9 @@ export const BOTH_MATCH = [
 export const WONT_LOAD = [
   ...[raw`a{,2}`, raw`[]a]`, raw`\A`, raw`\Z`, raw`a++`, raw`\-`, '}', raw`(?P<y>a)`]
     .map((pattern) => ({ pattern, python: true, javascript: false })),
+  // Python refuses a lookbehind whose width can vary; JavaScript allows it. Python repeats one.
+  ...[raw`(?<=a)*b`].map((pattern) => ({ pattern, python: true, javascript: false })),
+  ...[raw`(?<=a|bc)c`, raw`(?<=a+)b`].map((pattern) => ({ pattern, python: false, javascript: true })),
   ...[raw`(?<y>a)`, raw`[^]`, raw`\p{L}`, raw`\cA`, raw`\u{61}`]
     .map((pattern) => ({ pattern, python: false, javascript: true })),
   ...['[', raw`[\d-a]`, raw`^*`, raw`a**`].map((pattern) => ({ pattern, python: false, javascript: false })),
@@ -82,6 +94,6 @@ export const WONT_LOAD = [
 ];
 
 export const NOT_SUPPORTED = [
-  { pattern: raw`(?<=a)b`, feature: 'lookbehind' },
+  { pattern: raw`(?<=ab)c`, feature: 'lookbehind longer than one character' },
   { pattern: raw`(a)\1`, feature: 'backreferences' },
 ];

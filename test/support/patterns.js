@@ -6,7 +6,7 @@ const raw = String.raw;
 const REPEATABLE = [
   'a', '0', raw`\d`, raw`\D`, raw`\w`, raw`\W`, raw`\s`, raw`\S`, '.', raw`\n`, '[a0]', raw`[^a]`, raw`[\d\s]`,
 ];
-const ANCHORS = ['^', '$', raw`\b`, raw`\B`, raw`(?![\s\S])`];
+const ANCHORS = ['^', '$', raw`\b`, raw`\B`, raw`(?![\s\S])`, raw`(?<=a)`, raw`(?<!\d)`, raw`(?<=\w)`, raw`(?<!.)`];
 const QUANTIFIERS = ['*', '+', '?', '{2}', '*?'];
 
 /**

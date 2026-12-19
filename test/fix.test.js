@@ -11,7 +11,9 @@ import { judgeCandidate } from '../src/candidate.js';
 import { spawnSync } from 'node:child_process';
 import { DEFAULT_SEARCH_LIMITS } from '../src/compare.js';
 import { CharSet, SCALARS } from '../src/charset.js';
-import { availablePythonVersions } from '../src/dialects.js';
+import { availablePythonVersions, javascript } from '../src/dialects.js';
+import { parse } from '../src/parse.js';
+import { hasInteriorMatch } from '../src/interior.js';
 import { copyFormats, showString } from '../src/format.js';
 import { VERSION, NOTICE, python, recorded, stopPython } from './support/python.js';
 import { CLASS_CASES, LITERAL_PATTERNS, LITERAL_TEXTS } from './support/fix-cases.js';
@@ -21,7 +23,7 @@ after(stopPython);
 
 const raw = String.raw;
 const tools = { analyze, compareReadings };
-const fixOf = (pattern, version = VERSION) => analyze(pattern, { python: version });
+const fixOf = (pattern, version = VERSION, config = {}) => analyze(pattern, { ...config, python: version });
 const isAscii = (text) => /^[\x20-\x7e]*$/.test(text);
 
 test(NOTICE, () => {});
@@ -61,7 +63,7 @@ test('a hand-written fix is held to both proofs: the AVA timeout candidate loses
   assert.equal(keepsDigit.failed, 'agree');
   assert.match(keepsDigit.reason, /still disagree/);
 
-  assert.match(judgeCandidate(AVA, '(?<=a)b', { python: VERSION }).reason, /uses lookbehind/);
+  assert.match(judgeCandidate(AVA, '(?<=ab)c', { python: VERSION }).reason, /uses lookbehind longer/);
   assert.match(judgeCandidate(AVA, '(', { python: VERSION }).reason, /does not load in both/);
   assert.match(judgeCandidate('(', 'a', { python: VERSION }).refusal, /JavaScript does not load the original/);
 });
@@ -86,7 +88,7 @@ test('--fix-candidate never blames the candidate for an original it cannot decid
   const cases = [
     ['a{1,10000000}', 'a', /^UNDECIDED {6}The original pattern could not be decided \(a repeat count/m],
     [raw`(a)\1`, 'a', /^NOT SUPPORTED {2}The original pattern uses backreferences/m],
-    [raw`(?<=ab)c`, 'c', /^NOT SUPPORTED {2}The original pattern uses lookbehind/m],
+    [raw`(?<=ab)c`, 'c', /^NOT SUPPORTED {2}The original pattern uses lookbehind longer than one character/m],
     [raw`^\d+$`, raw`(a)\1`, /^NOT SUPPORTED {2}The candidate uses backreferences/m],
   ];
   for (const [original, candidate, expected] of cases) {
@@ -142,13 +144,21 @@ test('what changes for Python is named: the strings it stops and starts matching
   assert.equal(spaces.pythonStarts, String.fromCodePoint(0xfeff));
 });
 
-test('\\b and \\B get no fix, and the reason says why', () => {
-  for (const pattern of [raw`\bcaf` + String.fromCodePoint(0xe9) + raw`\b`, raw`^a\B`]) {
+test('\\b and \\B are rewritten with lookarounds over JavaScript\'s word characters, and proved', () => {
+  const W = '[0-9A-Z_a-z]';
+  const cases = [
+    [raw`\bcaf` + String.fromCodePoint(0xe9) + raw`\b`, `(?:(?<=${W})(?!${W})|(?<!${W})(?=${W}))caf`],
+    [raw`^a\B`, `^a(?:(?<=${W})(?=${W})|(?<!${W})(?!${W}))`],
+    [raw`\b\d{13}\b`, `(?:(?<=${W})(?!${W})|(?<!${W})(?=${W}))[0-9]{13}`],
+  ];
+  for (const [pattern, starts] of cases) {
     const result = fixOf(pattern);
     assert.equal(result.verdict, 'different', showString(pattern));
-    assert.equal(result.fix, undefined);
-    assert.match(result.noFix, /\\b and \\B have no simple replacement/);
+    assert.ok(result.fix?.pattern.startsWith(starts), `${showString(pattern)}: ${result.fix?.pattern ?? result.noFix}`);
+    assert.equal(fixOf(result.fix.pattern).verdict, 'same');
   }
+  const lines = fixOf('^a', VERSION, { multiline: true }).fix;
+  assert.equal(lines.pattern, raw`(?:(?<![\s\S])|(?<=[\n\r\u2028\u2029]))a`);
   const empty = fixOf(raw`\B`, '3.13');
   assert.equal(empty.fix, undefined);
   assert.match(empty.noFix, /\\B on an empty string/);
@@ -156,15 +166,22 @@ test('\\b and \\B get no fix, and the reason says why', () => {
 
 for (const version of availablePythonVersions()) {
   const name = `Python ${version}: every answer-key DIFFERENT row gets a proved portable version, `
-    + 'or the reason \\b or \\B has none';
+    + 'or the reason \\B on an empty string has none';
   test(name, (t) => {
     let fixed = 0;
     for (const row of DIFFERENT) {
       if (row.versions && !row.versions.includes(version)) continue;
       const result = fixOf(row.pattern, version);
       const name = row.name ?? showString(row.pattern);
-      const boundary = result.causes.some((c) => c.rules.includes('boundary') || c.rules.includes('emptyNonBoundary'));
-      if (boundary) {
+      const emptyB = result.causes.some((c) => c.rules.includes('emptyNonBoundary'));
+      // A pattern that can match empty between the halves of an emoji does so in V8 alone;
+      // no rewrite makes Python do that, so the refusal is right.
+      const js = javascript();
+      if (!result.fix && !emptyB && hasInteriorMatch(parse(row.pattern, js).ast, js)) {
+        assert.match(result.noFix, /would still disagree/, name);
+        continue;
+      }
+      if (emptyB) {
         assert.equal(result.fix, undefined, name);
         assert.match(result.noFix, /\\B/, name);
         continue;

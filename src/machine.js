@@ -29,6 +29,10 @@ const WORD = 1;
 const OTHER = 2;
 const LF = 4;
 const OTHER_LINE = 8;
+// Each distinct one-character lookbehind set gets its own bit from here up: set when the
+// character just read is in it. The bits stay small: a pattern rarely has more than a few.
+const FIRST_BEHIND_BIT = 16;
+const MAX_BEHIND_SETS = 16;
 
 export function lineType(code) {
   if (code === 10) return LF;
@@ -108,6 +112,7 @@ function rawSetsOf(ast, dialect) {
   walk(ast, (node) => {
     if (node.type === 'set') sets.push(node.set);
     if (node.type === 'assert' && (node.kind === 'boundary' || node.kind === 'nonBoundary')) boundary = true;
+    if (node.type === 'assert' && node.set) sets.push(node.set);
   });
   if (boundary) sets.push(dialect.wordChars);
   if (hasInteriorMatch(ast, dialect)) sets.push(CharSet.range(0x10000, 0x10ffff));
@@ -219,6 +224,7 @@ export class Machine {
     this.wordMask = alphabet.maskOf(dialect.wordChars);
     this.lines = Uint8Array.from(alphabet.examples, lineType);
     this.newline = alphabet.newline;
+    this.behind = []; // [{key, bit, mask}] for each distinct lookbehind set
     this.accept = this.add({ kind: ACCEPT });
     this.start = this.compile(ast, this.accept);
     this.cache = new Map();
@@ -251,12 +257,23 @@ export class Machine {
         return this.compile(node.item, next);
       case 'assert':
         if (node.kind === 'boundary' || node.kind === 'nonBoundary') this.hasBoundary = true;
+        if (node.set) return this.add({ kind: ASSERT, test: node.kind, bit: this.behindBit(node.set), next });
         return this.add({ kind: ASSERT, test: node.kind, emptyFails: Boolean(node.emptyFails), next });
       case 'repeat':
         return this.compileRepeat(node, next);
       default:
         throw new Error(`cannot compile ${node.type}`);
     }
+  }
+
+  behindBit(set) {
+    const key = set.key();
+    const known = this.behind.find((b) => b.key === key);
+    if (known) return known.bit;
+    if (this.behind.length >= MAX_BEHIND_SETS) throw new LimitReached('more than 16 different lookbehind sets');
+    const bit = FIRST_BEHIND_BIT * 2 ** this.behind.length;
+    this.behind.push({ key, bit, mask: this.alphabet.maskOf(set) });
+    return bit;
   }
 
   compileRepeat({ item, min, max }, next) {
@@ -337,6 +354,10 @@ export class Machine {
         // Python 3.12 and 3.13: \B fails when the whole string is empty.
         if (node.emptyFails && prev === START && next === END) return false;
         return Boolean(prev & WORD) === this.isWord(next);
+      // One-character lookbehind: at the start there is no character before, so (?<=X) fails
+      // and (?<!X) passes.
+      case 'after': return prev !== START && Boolean(prev & node.bit);
+      case 'notAfter': return prev === START || !(prev & node.bit);
       default:
         throw new Error(`unknown assertion ${node.test}`);
     }
@@ -370,7 +391,8 @@ export class Machine {
     // string ends right after that newline.
     if (acceptNote === ONE_FINAL_NEWLINE && group === this.newline) add(this.accept, NOTHING);
     const kind = this.hasBoundary && this.wordMask[group] ? WORD : OTHER;
-    const prev = kind | (this.dialect.config?.multiline ? this.lines[group] : 0);
+    let prev = kind | (this.dialect.config?.multiline ? this.lines[group] : 0);
+    for (const { bit, mask } of this.behind) if (mask[group]) prev |= bit;
     return { matched: false, prev, places };
   }
 

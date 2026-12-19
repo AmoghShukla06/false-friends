@@ -129,6 +129,8 @@ class Parser {
       throw this.error(this.isPython ? 'unbalanced parenthesis' : "Unmatched ')'");
     }
     if (!this.isPython) this.checkJavaScriptNames(ast);
+    // Python checks lookbehind width when it compiles, after the whole pattern has parsed.
+    if (this.compileError) throw this.compileError;
     // Reported only now, so that a real syntax error later in the pattern still
     // counts as "won't load", which is what the engine would say.
     if (this.deferred) throw new Unsupported(this.deferred);
@@ -209,7 +211,8 @@ class Parser {
     const item = items[items.length - 1];
     // Anchors such as ^, $ and \b can't be repeated in Python ("AT" codes).
     // Lookaheads can, which is why our end-of-string lookahead is marked.
-    if (!item || (item.type === 'assert' && !item.fromLookahead)) throw this.error('nothing to repeat', start);
+    const repeatable = item?.fromLookahead || item?.fromLookbehind;
+    if (!item || (item.type === 'assert' && !repeatable)) throw this.error('nothing to repeat', start);
     if (item.type === 'repeat') throw this.error('multiple repeat', start);
     let lazy = false;
     if (this.peek() === '?') {
@@ -242,7 +245,9 @@ class Parser {
         this.used.add('dot');
         return this.ruleSet(this.dialect.dot, 'dot', start);
       case '^':
-        return { type: 'assert', kind: this.dialect.start, start: this.offset(start), end: this.offset() };
+        const line = this.dialect.start !== 'start'; // multi-line ^, whose line breaks differ
+        return { type: 'assert', kind: this.dialect.start, rule: line ? 'lineStart' : undefined,
+          start: this.offset(start), end: this.offset() };
       case '$':
         return this.dollar(start);
       case '(':
@@ -257,6 +262,7 @@ class Parser {
   parsePythonGroup(start) {
     let capture = true;
     let lookahead = null;
+    let lookbehind = null;
     let deferred = null;
     if (this.peek() === '?') {
       this.i++;
@@ -293,7 +299,7 @@ class Parser {
         const d = this.next();
         if (d !== '=' && d !== '!') throw this.error(`unknown extension ?<${d}`);
         capture = false;
-        deferred = 'lookbehind';
+        lookbehind = d;
       } else if (c === '(') {
         throw new Unsupported('conditional groups');
       } else if (c === '>') {
@@ -314,7 +320,11 @@ class Parser {
     if (this.peek() !== ')') throw this.error('missing ), unterminated subpattern', start);
     this.i++;
     if (capture) this.openGroups.delete(number);
-    if (deferred) return this.defer(deferred, deferred === 'lookbehind');
+    if (deferred) return this.defer(deferred);
+    if (lookbehind && widthOf(item) === null && !this.compileError) {
+      this.compileError = new PatternError('look-behind requires fixed-width pattern', undefined);
+    }
+    if (lookbehind) return this.lookbehind(lookbehind === '!', item, start);
     if (lookahead) return this.lookahead(lookahead === '!', item, start);
     return { type: 'group', item, capture };
   }
@@ -555,7 +565,9 @@ class Parser {
         this.used.add('dot');
         return this.ruleSet(this.dialect.dot, 'dot', start);
       case '^':
-        return { type: 'assert', kind: this.dialect.start, start: this.offset(start), end: this.offset() };
+        const line = this.dialect.start !== 'start'; // multi-line ^, whose line breaks differ
+        return { type: 'assert', kind: this.dialect.start, rule: line ? 'lineStart' : undefined,
+          start: this.offset(start), end: this.offset() };
       case '$':
         return this.dollar(start);
       case '[':
@@ -572,6 +584,7 @@ class Parser {
   parseJavaScriptGroup(start) {
     let capture = true;
     let lookahead = null;
+    let lookbehind = null;
     let deferred = null;
     let name;
     if (this.peek() === '?') {
@@ -583,9 +596,8 @@ class Parser {
         capture = false;
       } else if (c === '<') {
         if (this.peek() === '=' || this.peek() === '!') {
-          this.i++;
+          lookbehind = this.next();
           capture = false;
-          deferred = 'lookbehind';
         } else {
           name = this.readUntil('>', 'Invalid capture group name');
           if (!isJavaScriptGroupName(name)) throw this.error('Invalid capture group name');
@@ -602,7 +614,8 @@ class Parser {
     const item = this.inGroup(() => this.parseAlternation());
     if (this.peek() !== ')') throw this.error('Unterminated group', start);
     this.i++;
-    if (deferred) return this.defer(deferred, deferred === 'lookbehind', item);
+    if (deferred) return this.defer(deferred, false, item);
+    if (lookbehind) return this.lookbehind(lookbehind === '!', item, start);
     if (lookahead) return this.lookahead(lookahead === '!', item, start);
     return { type: 'group', item, capture, name, start: this.offset(start) };
   }
@@ -826,6 +839,7 @@ class Parser {
         return names;
       case 'repeat':
       case 'look':
+      case 'assert':
       case 'unsupported':
         return node.item ? this.checkJavaScriptNames(node.item) : names;
       default:
@@ -912,6 +926,20 @@ class Parser {
     };
   }
 
+  // A lookbehind over exactly one character, such as (?<=[a-z]) or (?<!\d), is an assertion
+  // about the character before the cursor, which both machines can track. Anything longer
+  // stays unsupported, and so does any lookbehind in legacy JavaScript, where it could see
+  // half of a surrogate pair.
+  lookbehind(negate, item, start) {
+    const set = this.legacy ? null : oneCharacter(item);
+    if (!set) return this.defer('lookbehind longer than one character', true, item);
+    return {
+      // `item` keeps the parsed body so the rewriter can reach the class inside.
+      type: 'assert', kind: negate ? 'notAfter' : 'after', set, item, fromLookbehind: true,
+      start: this.offset(start), end: this.offset(),
+    };
+  }
+
   // A negative lookahead whose body accepts every character, such as (?![\s\S])
   // or (?![\d\D]), means "nothing may follow": the true end of the string.
   // It is recognised by meaning, not spelling: (?![.\n]) is not one of them.
@@ -966,3 +994,51 @@ function everyScalar(set) {
 const SCALAR_CHECK = new CharSet([0, 0xd800, 0xe000, 0x110000]);
 
 const UNIT_CHECK = CharSet.range(0, 0xffff);
+
+// The set of characters a lookbehind body matches when it is exactly one character wide:
+// a class or a literal, a group around one, or alternatives that each are one. Else null.
+function oneCharacter(node) {
+  if (node.type === 'set') return node.set;
+  if (node.type === 'group') return oneCharacter(node.item);
+  if (node.type === 'seq' && node.items.length === 1) return oneCharacter(node.items[0]);
+  if (node.type === 'alt') {
+    let set = null;
+    for (const item of node.items) {
+      const one = oneCharacter(item);
+      if (!one) return null;
+      set = set ? set.union(one) : one;
+    }
+    return set;
+  }
+  return null;
+}
+
+// How many characters a Python lookbehind body always matches: a number, null when it can
+// vary (Python then refuses the pattern), or undefined when this reader cannot tell.
+function widthOf(node) {
+  switch (node.type) {
+    case 'set': return 1;
+    case 'empty': case 'assert': case 'look': return 0;
+    case 'group': return widthOf(node.item);
+    case 'seq': {
+      let total = 0;
+      for (const item of node.items) {
+        const w = widthOf(item);
+        if (w === null || w === undefined) return w;
+        total += w;
+      }
+      return total;
+    }
+    case 'alt': {
+      const widths = node.items.map(widthOf);
+      if (widths.includes(undefined)) return undefined;
+      return widths.every((w) => w !== null && w === widths[0]) ? widths[0] : null;
+    }
+    case 'repeat': {
+      const w = widthOf(node.item);
+      if (w === null || w === undefined) return w;
+      return node.min === node.max || w === 0 ? w * node.min : null;
+    }
+    default: return undefined;
+  }
+}

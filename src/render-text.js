@@ -15,7 +15,7 @@ export const VERDICT_WORDS = {
 
 // Refused for good: no public pattern measured for the plan uses them, and they
 // would need a different kind of machine. Everything else refused is planned.
-const NEVER_SUPPORTED = new Set(['backreferences', 'lookbehind']);
+const NEVER_SUPPORTED = new Set(['backreferences']);
 
 const LABEL_WIDTH = 15;
 

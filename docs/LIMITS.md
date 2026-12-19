@@ -26,7 +26,7 @@ Other Python versions (for example 3.11 or 3.16) are refused with exit code 3 ra
 
 When a pattern uses a feature the prover does not model, False Friends names it and exits with code 2 instead of guessing:
 
-- lookbehind (`(?<=...)`, `(?<!...)`)
+- lookbehind longer than one character (`(?<=ab)`, `(?<!\d\d)`); one character or class, such as `(?<=[a-z])` or `(?<!\d)`, is compared, except under `--no-u`
 - backreferences (`\1`, `\k<name>`, `(?P=name)`)
 - inline flags (`(?i)`, `(?m:...)`): use the CLI or page option switches for whole-pattern flags
 - conditional groups (`(?(id)yes|no)`)
