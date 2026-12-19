@@ -97,3 +97,21 @@ test('--js on the command line: verdict, exit codes, and what it refuses to comb
   }
   assert.equal(run('--schema', 'docs/examples/broken.schema.json', '--js', 'a').status, 3);
 });
+
+test('\\p{...} in JavaScript: each set is the running engine\'s, and Python 3.15 matches it exactly', () => {
+  // Python 3.15 and Node 24 share Unicode 17.0: \d is \p{Nd} and \w is [\p{L}\p{N}_].
+  const unicode17 = process.versions.unicode === '17.0';
+  for (const [py, js] of [[raw`^\d+\Z`, raw`^\p{Nd}+$`], [raw`^\w+\Z`, raw`^[\p{L}\p{N}_]+$`]]) {
+    const result = analyzePair(py, js, { python: '3.15' });
+    if (unicode17) assert.equal(result.verdict, 'same', js);
+    assert.ok(result.notes.some((note) => /\\p\{\.\.\.\} sets were read from this engine/.test(note)));
+  }
+  // Python 3.14 has Unicode 16.0: ten digits are new in 17.0, and the first is U+11DE0.
+  const older = analyzePair(raw`^\d+\Z`, raw`^\p{Nd}+$`, { python: '3.14' });
+  if (unicode17) assert.equal(older.witness, String.fromCodePoint(0x11de0));
+  assert.equal(analyzePair(raw`^\W\Z`, raw`^\P{L}$`, { python: '3.15' }).witness, '0');
+  assert.equal(analyzePair('a', raw`\p{Foo}`, { python: VERSION }).verdict, 'wont-load');
+  const folded = analyzePair('a', raw`\p{Lu}`, { python: VERSION, ignoreCase: true });
+  assert.equal(folded.verdict, 'not-supported');
+  assert.equal(folded.feature, 'Unicode property escapes with ignore case');
+});

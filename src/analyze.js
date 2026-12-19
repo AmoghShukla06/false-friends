@@ -133,6 +133,7 @@ export function readEach(pyPattern, jsPattern, version, config, options, base) {
     if (side.status === 'limit') return { refusal: { ...base, verdict: 'undecided', reason: side.message } };
   }
   py.ast = anchorMode(py.ast, config.mode);
+  if (js.used?.has('property')) base.notes = [...(base.notes ?? []), propertyNote()];
   return { py, js };
 }
 
@@ -300,4 +301,11 @@ function hasLoneSurrogate(text) {
     if (c >= 0xdc00 && c <= 0xdfff) return true;
   }
   return false;
+}
+
+// \p{...} sets are read from the engine running this code, so the answer is for its Unicode version.
+function propertyNote() {
+  const unicode = globalThis.process?.versions?.unicode;
+  const which = unicode ? `this engine's Unicode ${unicode}` : "this browser's Unicode version";
+  return `JavaScript's \\p{...} sets were read from ${which}.`;
 }

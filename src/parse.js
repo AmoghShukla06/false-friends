@@ -657,6 +657,10 @@ class Parser {
       case 'w':
       case 'W':
         return this.classEscape(c, start);
+      case 'p':
+      case 'P':
+        if (this.legacy) break;
+        return { type: 'set', set: this.propertySet(c, start), start: this.offset(start), end: this.offset() };
       case 'k': {
         if (this.legacy && this.jsGroups.names.size === 0) return this.literal(0x6b, start, this.i);
         // In u mode, \k must name a group that exists somewhere in the pattern.
@@ -685,7 +689,6 @@ class Parser {
     if (c in simple) return simple[c];
     if (inClass && c === 'b') return 0x08;
     if (inClass && c === '-') return 0x2d; // allowed in u mode, inside [...] only
-    if (!this.legacy && (c === 'p' || c === 'P')) throw new Unsupported('Unicode property escapes such as \\p{L}');
     if (c === 'c') {
       const letter = this.peek();
       const legacyClassControl = this.legacy && inClass && letter !== undefined && /^[0-9_]$/.test(letter);
@@ -809,6 +812,7 @@ class Parser {
       rules.add(rule);
       return { set };
     }
+    if (!this.legacy && (e === 'p' || e === 'P')) return { set: this.propertySet(e, start) };
     if (!this.legacy && /[1-9]/.test(e)) throw this.error('Invalid class escape', start);
     return { code: this.javaScriptCharacterEscape(e, start, true) };
   }
@@ -883,6 +887,21 @@ class Parser {
     this.used.add(rule);
     const base = this.dialect[rule];
     return { set: letter === letter.toUpperCase() ? base.complement() : base, rule };
+  }
+
+  // \p{Name} or \P{Name} in u mode. The running engine both checks the name and supplies the
+  // set, by testing every scalar: the answer is exact for this engine's Unicode version.
+  propertySet(letter, start) {
+    if (this.peek() !== '{') throw this.error('Invalid property name', start);
+    this.i++;
+    const name = this.readUntil('}', 'Invalid property name');
+    if (!/^[A-Za-z0-9_=]+$/.test(name) || !engineLoads(`\\${letter}{${name}}`)) {
+      throw this.error('Invalid property name', start);
+    }
+    if (this.dialect.config?.ignoreCase) throw new Unsupported('Unicode property escapes with ignore case');
+    this.used.add('property');
+    const set = engineProperty(name);
+    return letter === 'P' ? set.complement() : set;
   }
 
   classEscape(letter, start) {
@@ -1041,4 +1060,37 @@ function widthOf(node) {
     }
     default: return undefined;
   }
+}
+
+function engineLoads(source) {
+  try {
+    new RegExp(source, 'u');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Every Unicode scalar value, once, as one string to scan; built on first use.
+let everyScalarText = null;
+const propertySets = new Map();
+
+/** The scalars this engine's \p{name} matches, as a CharSet. Cached by name. */
+export function engineProperty(name) {
+  if (propertySets.has(name)) return propertySets.get(name);
+  if (everyScalarText === null) {
+    const parts = [];
+    for (let c = 0; c <= 0x10ffff; c++) if (c < 0xd800 || c > 0xdfff) parts.push(String.fromCodePoint(c));
+    everyScalarText = parts.join('');
+  }
+  const ranges = [];
+  for (const match of everyScalarText.matchAll(new RegExp(`\\p{${name}}`, 'gu'))) {
+    const c = match[0].codePointAt(0);
+    const last = ranges[ranges.length - 1];
+    if (last && last[1] === c - 1) last[1] = c;
+    else ranges.push([c, c]);
+  }
+  const set = CharSet.fromRanges(ranges);
+  propertySets.set(name, set);
+  return set;
 }
