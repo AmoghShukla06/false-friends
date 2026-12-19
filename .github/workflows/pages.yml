@@ -1,0 +1,37 @@
+# After publication the owner can enable push-to-main by uncommenting the push trigger.
+name: Publish the static site
+
+on:
+  workflow_dispatch:
+  # push:
+  #   branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Stage the browser application and its local Python runtime
+        run: |
+          mkdir -p _site/vendor _site/docs/media
+          cp -R index.html web src _site/
+          cp -R vendor/pyodide _site/vendor/
+          cp docs/media/favicon.svg docs/media/social-preview.png _site/docs/media/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v5
+        id: deployment
