@@ -15,6 +15,7 @@ import { showString } from '../src/format.js';
 import { findPythons } from '../src/engines.js';
 import { VERSION, LIVE } from './support/python.js';
 import { fuzzPatterns, DEFAULT_SEED } from './support/fuzz.js';
+import { PROBES } from '../src/probes.js';
 
 const CLI = fileURLToPath(new URL('../src/cli.js', import.meta.url));
 const FULL = process.env.FALSE_FRIENDS_FULL === '1';
@@ -42,12 +43,6 @@ json.dump(out, sys.stdout)
 
 // Strings that split Python and JavaScript in the census, plus their neighbours. A SAME pattern must get
 // the same answer from both real engines on every one of them.
-const cp = (...points) => String.fromCodePoint(...points);
-const PROBES = [
-  '', 'a', 'A', 'z', '_', '-', ' ', '.', '0', '9', 'aa', 'a0', '0a', 'a b', 'b', '\n', '\r', '\t', '\r\n',
-  'a\n', '0\n', '\na', 'a\n\n', cp(0xe9), cp(0xdf), cp(0x130), cp(0x660), cp(0x2028), cp(0x2029), cp(0xfeff),
-  cp(0x1f600), cp(0xaa), cp(0x85), cp(0x1c), cp(0x3000), 'a' + cp(0x660), cp(0x660) + '\n', 'A' + cp(0xe9),
-];
 
 function checkSameOnProbes(sames, t) {
   const pairs = sames.flatMap((pattern) => PROBES.map((text) => [pattern, text]));

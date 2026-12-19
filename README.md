@@ -348,7 +348,7 @@ The two methods build their transitions separately but share the parser, alphabe
 `npm test` runs everything (401 tests across 25 files; [recorded scorecard](docs/scorecard.json) took 81.0 s live on commit `6a6f860`, `npm run verify`). For recorded Python answers, use `FALSE_FRIENDS_RECORDED=1 npm test` in Bash, or set `$env:FALSE_FRIENDS_RECORDED='1'` before `npm test` in PowerShell (clear it with `Remove-Item Env:FALSE_FRIENDS_RECORDED`). To pick one installed Python, set `FALSE_FRIENDS_PYTHON` to its version, such as `3.12`. [How Python is chosen](test/support/python.js)
 
 <details>
-<summary>18 numbered tests, seven supporting suites, and what each checks</summary>
+<summary>20 numbered tests, seven supporting suites, and what each checks</summary>
 
 | Test | File | What it checks |
 |---|---|---|
@@ -370,6 +370,8 @@ The two methods build their transitions separately but share the parser, alphabe
 | 16. Readable code | [`test/style.test.js`](test/style.test.js) | Module purpose comments, line lengths and function lengths. |
 | 17. README claims are real | [`test/readme.test.js`](test/readme.test.js) | Relative links, cited tests, census totals, CLI excerpts and images drawn from the tool. |
 | 18. Against hand-written tests | [`test/benchmark.test.js`](test/benchmark.test.js) | The stored benchmark adds up, quotes match, and a rerun in the real engines gives the same numbers. |
+| 19. Translations are proved | [`test/translate.test.js`](test/translate.test.js) | Every row of both translation tables gives the text expected; pair mode calls each SAME, and the real engines agree on the probe strings. |
+| 20. Two patterns | [`test/pairs.test.js`](test/pairs.test.js) | A Python text against a JavaScript text, including the Home Assistant entity-id rule and the engine's own `\p{...}` sets. |
 | Options | [`test/options.test.js`](test/options.test.js) | Flags, match modes and case folding against native engines. |
 | Without the u flag | [`test/legacy.test.js`](test/legacy.test.js) | Legacy syntax, UTF-16 case mapping, astral partitions and both search directions. |
 | Versions | [`test/versions.test.js`](test/versions.test.js) | Recording coverage and differences across Python profiles. |

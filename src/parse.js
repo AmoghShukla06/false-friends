@@ -264,6 +264,7 @@ class Parser {
     let lookahead = null;
     let lookbehind = null;
     let deferred = null;
+    let name;
     if (this.peek() === '?') {
       this.i++;
       if (this.eof()) throw this.error('unexpected end of pattern');
@@ -271,7 +272,7 @@ class Parser {
       if (c === 'P') {
         if (this.peek() === '<') {
           this.i++;
-          const name = this.readUntil('>', 'missing >, unterminated name');
+          name = this.readUntil('>', 'missing >, unterminated name');
           this.checkPythonGroupName(name);
         } else if (this.peek() === '=') {
           this.i++;
@@ -326,7 +327,7 @@ class Parser {
     }
     if (lookbehind) return this.lookbehind(lookbehind === '!', item, start);
     if (lookahead) return this.lookahead(lookahead === '!', item, start);
-    return { type: 'group', item, capture };
+    return { type: 'group', item, capture, name };
   }
 
   checkPythonGroupName(name) {

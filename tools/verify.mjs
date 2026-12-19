@@ -50,7 +50,7 @@ export const SECTIONS = [
     files: ['runtimes.test.js', 'upgrades.test.js', 'versions.test.js', 'options.test.js', 'legacy.test.js'],
   },
   { name: 'fix', files: ['fix.test.js'] },
-  { name: 'pairs', files: ['pairs.test.js'] },
+  { name: 'translate', files: ['translate.test.js', 'pairs.test.js'] },
   { name: 'evidence', files: ['evidence.test.js'] },
   { name: 'schemas', files: ['schema.test.js'] },
   { name: 'benchmark', files: ['benchmark.test.js'] },
@@ -65,7 +65,7 @@ export const SECTIONS = [
 
 export const EXTRA_CHECKS = ['media', 'bench-cli', 'replay', 'break-it'];
 export const QUICK_SKIP = ['precision', 'fuzz', 'bench-cli'];
-export const NUMBERED_TESTS = 18;
+export const NUMBERED_TESTS = 20;
 const BREAK_IT_TIMEOUT_MS = 5000;
 const SCORECARD_PATH = join(ROOT, 'docs', 'scorecard.json');
 

@@ -6,6 +6,7 @@
 import { jsFlags } from './options.js';
 import { JavaScriptEngine, PythonEngine, findPythons } from './engines.js';
 import { checkLive } from './live.js';
+import { PROBES } from './probes.js';
 
 /** Start the Python for a version, or null if it is not installed or will not start. */
 async function startPython(install) {
@@ -118,6 +119,38 @@ export async function checkSchemaLive(report, version) {
       const expected = row.result.matchedBy === 'python';
       row.live = { javascript: js, python: py, agrees: js === !expected && (py === null || py === expected) };
     }
+  } finally {
+    python?.stop();
+    javascript.stop();
+  }
+}
+
+/**
+ * A proved translation, run in the real engines: the source in its own engine and the translation
+ * in the other, on the strings built from both and on the probe strings. Any string they answer
+ * differently makes `disagree` that string; null means every string agreed.
+ */
+export async function checkTranslationLive(report, version) {
+  const strings = [...new Set([...(report.samples ?? []), ...PROBES])];
+  const javascript = new JavaScriptEngine();
+  const python = await startPython(version.install);
+  try {
+    const fromPython = report.from === 'python';
+    const both = [report.pattern, report.translation];
+    const [pySource, jsSource] = fromPython ? both : both.reverse();
+    const pyOptions = fromPython ? report.config : report.targetConfig;
+    const jsOptions = fromPython ? report.flags : jsFlags(report.config);
+    const [py, js] = await Promise.all([
+      python ? python.check(pySource, strings, pyOptions) : null,
+      javascript.check(jsSource, strings, jsOptions),
+    ]);
+    if (!py || !py.loads || !js.loads) {
+      const missing = !py ? `Python ${version.version} is not installed here` : 'an engine rejected a pattern';
+      return { checked: 0, note: `${missing}, so the translation was not run live.` };
+    }
+    const k = strings.findIndex((_, i) => py.results[i] !== js.results[i]);
+    return { checked: strings.length, python: python.name, javascript: javascript.name,
+      disagree: k < 0 ? null : strings[k] };
   } finally {
     python?.stop();
     javascript.stop();

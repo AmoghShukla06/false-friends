@@ -153,6 +153,49 @@ function renderFix(result, row, nameOf) {
 /** The folders --tests wrote, one per row. */
 // ---- your own fix ----------------------------------------------------------------
 
+// ---- translation ------------------------------------------------------------------
+
+const LANGUAGE = { python: 'Python', javascript: 'JavaScript' };
+
+/** A translation (src/translate.js): the proved text and how to use it, or why there is none. */
+export function renderTranslation(report) {
+  const out = rows();
+  const source = report.from === 'python' ? `Python ${report.python}` : 'JavaScript';
+  const target = report.to === 'python' ? `Python ${report.python}` : 'JavaScript';
+  out.row('pattern', `${shorten(report.pattern)}  (${source})`);
+  if (!report.ok) {
+    const label = { 'wont-load': "WON'T LOAD", 'not-supported': 'NOT SUPPORTED', undecided: 'UNDECIDED' };
+    out.row(label[report.verdict] ?? 'REFUSED', report.refusal);
+    if (report.witness !== undefined) {
+      const who = report.matchedBy === 'source' ? `${source} only` : `the attempt in ${target} only`;
+      out.row('shortest', `${showString(report.witness)}  (${who})`);
+    }
+    return out.text();
+  }
+  out.row('TRANSLATED', `${LANGUAGE[report.to]}, keeping ${source}'s meaning`);
+  // In full, to copy: a translation is plain ASCII, so it is shown exactly as typed.
+  const plain = (text) => (/^[\x20-\x7e]*$/.test(text) ? text : showString(text));
+  out.row('translation', plain(report.translation));
+  out.row('use', report.call);
+  report.changes.forEach((c, k) => {
+    out.row(k === 0 ? 'changed' : '', `${shorten(c.before)} -> ${shorten(c.after)}`);
+    out.row('', `  ${c.why}`);
+  });
+  out.row('proof', `the pattern in ${source} and the translation in ${target} agree on every string`);
+  if (provedText(report.proof)) out.row('', provedText(report.proof));
+  if (report.live) {
+    if (report.live.disagree !== undefined) {
+      out.row('run live', report.live.disagree === null
+        ? `${report.live.checked} strings: ${report.live.python} and ${report.live.javascript} agree`
+        : `DISAGREE on ${showString(report.live.disagree)}: the proof is wrong; do not use this translation`);
+    } else if (report.live.note) {
+      out.row('run live', report.live.note);
+    }
+  }
+  for (const note of report.notes ?? []) out.row('note', note);
+  return out.text();
+}
+
 /** The verdict on a hand-written portable version, proof by proof (src/candidate.js). */
 export function renderCandidate(report) {
   const out = rows();

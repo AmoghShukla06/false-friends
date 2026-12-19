@@ -1,0 +1,1358 @@
+{
+ "source": "CPython 3.14.11 standard library (Lib/), test suites, idlelib and site-packages skipped",
+ "license": "Patterns quoted from CPython, copyright Python Software Foundation, PSF License Agreement.",
+ "tool": "tools/stdlib-corpus.py",
+ "count": 169,
+ "patterns": [
+  {
+   "pattern": "\n                            \\s* ([^\\s;]+) \\s*            #content-coding\n                            (;\\s* q \\s*=\\s* ([0-9\\.]+))? #q\n                            ",
+   "call": "compile",
+   "flags": "re.VERBOSE | re.IGNORECASE",
+   "file": "xmlrpc/server.py",
+   "options": {
+    "ignoreCase": true
+   },
+   "unmapped": [
+    "re.VERBOSE"
+   ]
+  },
+  {
+   "pattern": "\n                (?P<WHITESPACES>[ \\t]+)                    | # spaces and horizontal tabs\n                (?P<NUMBER>[0-9]+\\b)                       | # decimal integer\n                (?P<NAME>n\\b)                              | # only n is allowed\n                (?P<PARENTHESIS>[()])                      |\n                (?P<OPERATOR>[-*/%+?:]|[><!]=?|==|&&|\\|\\|) | # !, *, /, %, +, -, <, >,\n                                                             # <=, >=, ==, !=, &&, ||,\n                                                             # ? :\n                                                             # unary and bitwise ops\n                                                             # not allowed\n                (?P<INVALID>\\w+|.)                           # invalid token\n            ",
+   "call": "compile",
+   "flags": "re.VERBOSE | re.DOTALL",
+   "file": "gettext.py",
+   "options": {
+    "dotAll": true
+   },
+   "unmapped": [
+    "re.VERBOSE"
+   ]
+  },
+  {
+   "pattern": "\n        # Grab the traceback header.  Different versions of Python have\n        # said different things on the first traceback line.\n        ^(?P<hdr> Traceback\\ \\(\n            (?: most\\ recent\\ call\\ last\n            |   innermost\\ last\n            ) \\) :\n        )\n        \\s* $                # toss trailing whitespace on the header.\n        (?P<stack> .*?)      # don't blink: absorb stuff until...\n        ^ (?P<msg> \\w+ .*)   #     a line *starts* with alphanum.\n        ",
+   "call": "compile",
+   "flags": "re.VERBOSE | re.MULTILINE | re.DOTALL",
+   "file": "doctest.py",
+   "options": {
+    "multiline": true,
+    "dotAll": true
+   },
+   "unmapped": [
+    "re.VERBOSE"
+   ]
+  },
+  {
+   "pattern": "\n        # Source consists of a PS1 line followed by zero or more PS2 lines.\n        (?P<source>\n            (?:^(?P<indent> [ ]*) >>>    .*)    # PS1 line\n            (?:\\n           [ ]*  \\.\\.\\. .*)*)  # PS2 lines\n        \\n?\n        # Want consists of any non-blank lines that do not start with PS1.\n        (?P<want> (?:(?![ ]*$)    # Not a blank line\n                     (?![ ]*>>>)  # Not a line starting with PS1\n                     .+$\\n?       # But any other line\n                  )*)\n        ",
+   "call": "compile",
+   "flags": "re.MULTILINE | re.VERBOSE",
+   "file": "doctest.py",
+   "options": {
+    "multiline": true
+   },
+   "unmapped": [
+    "re.VERBOSE"
+   ]
+  },
+  {
+   "pattern": "\n        (?P<std>[a-zA-Z]+|<[a-zA-Z0-9+-]+>)\n        (?:\n            (?P<stdoff>[+-]?\\d{1,3}(?::\\d{2}(?::\\d{2})?)?)\n            (?:\n                (?P<dst>[a-zA-Z]+|<[a-zA-Z0-9+-]+>)\n                (?P<dstoff>[+-]?\\d{1,3}(?::\\d{2}(?::\\d{2})?)?)?\n            )? # dst\n        )? # stdoff\n        ",
+   "call": "compile",
+   "flags": "re.ASCII | re.VERBOSE",
+   "file": "zoneinfo/_zoneinfo.py",
+   "options": {
+    "ascii": true
+   },
+   "unmapped": [
+    "re.VERBOSE"
+   ]
+  },
+  {
+   "pattern": "\n    (?:\n        (?P<fill>.)?\n        (?P<align>[<>=^])\n    )?\n    (?P<sign>[-+ ]?)\n    # Alt flag forces a slash and denominator in the output, even for\n    # integer-valued Fraction objects.\n    (?P<alt>\\#)?\n    # We don't implement the zeropad flag since there's no single obvious way\n    # to interpret it.\n    (?P<minimumwidth>0|[1-9][0-9]*)?\n    (?P<thousands_sep>[,_])?\n",
+   "call": "compile",
+   "flags": "re.DOTALL | re.VERBOSE",
+   "file": "fractions.py",
+   "options": {
+    "dotAll": true
+   },
+   "unmapped": [
+    "re.VERBOSE"
+   ]
+  },
+  {
+   "pattern": "\n    (?:\n        (?P<fill>.)?\n        (?P<align>[<>=^])\n    )?\n    (?P<sign>[-+ ]?)\n    (?P<no_neg_zero>z)?\n    (?P<alt>\\#)?\n    # A '0' that's *not* followed by another digit is parsed as a minimum width\n    # rather than a zeropad flag.\n    (?P<zeropad>0(?=[0-9]))?\n    (?P<minimumwidth>[0-9]+)?\n    (?P<thousands_sep>[,_])?\n    (?:\\.\n        (?=[,_0-9])  # lookahead for digit or separator\n        (?P<precision>[0-9]+)?\n        (?P<frac_separators>[,_])?\n    )?\n    (?P<presentation_type>[eEfFgG%])\n",
+   "call": "compile",
+   "flags": "re.DOTALL | re.VERBOSE",
+   "file": "fractions.py",
+   "options": {
+    "dotAll": true
+   },
+   "unmapped": [
+    "re.VERBOSE"
+   ]
+  },
+  {
+   "pattern": "\n    (?P<key>\"(\\\\.|[^\"\\\\])*\")(?=:)           |\n    (?P<string>\"(\\\\.|[^\"\\\\])*\")             |\n    (?P<number>NaN|-?Infinity|[0-9\\-+.Ee]+) |\n    (?P<boolean>true|false)                 |\n    (?P<null>null)\n",
+   "call": "compile",
+   "flags": "re.VERBOSE",
+   "file": "json/tool.py",
+   "options": {},
+   "unmapped": [
+    "re.VERBOSE"
+   ]
+  },
+  {
+   "pattern": "\n    \\A\\s*                                  # optional whitespace at the start,\n    (?P<sign>[-+]?)                        # an optional sign, then\n    (?=\\d|\\.\\d)                            # lookahead for digit or .digit\n    (?P<num>\\d*|\\d+(_\\d+)*)                # numerator (possibly empty)\n    (?:                                    # followed by\n       (?:\\s*/\\s*(?P<denom>\\d+(_\\d+)*))?   # an optional denominator\n    |                                      # or\n       (?:\\.(?P<decimal>\\d*|\\d+(_\\d+)*))?  # an optional fractional part\n       (?:E(?P<exp>[-+]?\\d+(_\\d+)*))?      # and optional exponent\n    )\n    \\s*\\z                                  # and optional whitespace to finish\n",
+   "call": "compile",
+   "flags": "re.VERBOSE | re.IGNORECASE",
+   "file": "fractions.py",
+   "options": {
+    "ignoreCase": true
+   },
+   "unmapped": [
+    "re.VERBOSE"
+   ]
+  },
+  {
+   "pattern": "\n    \\x1b\n    (?:\n        # CSI: ESC [ followed by parameter/intermediate bytes and a final byte.\n        # For example, ESC [ 31 m (\"\\x1b[31m\") selects red foreground text.\n        \\[ [ -@]* [A-~]\n        |\n        # OSC: ESC ] followed by a payload terminated by BEL or ST (ESC \\).\n        # For example, ESC ] 0 ; title BEL (\"\\x1b]0;title\\x07\") sets the title.\n        \\] [^\\x1b\\x07]* (?: \\x07 | \\x1b\\\\ )\n    )\n    ",
+   "call": "compile",
+   "flags": "re.X",
+   "file": "_pyrepl/utils.py",
+   "options": {},
+   "unmapped": [
+    "re.X"
+   ]
+  },
+  {
+   "pattern": "\n   =\\?            # literal =?\n   [^?]*          # charset\n   \\?             # literal ?\n   [qQbB]         # literal 'q' or 'b', case insensitive\n   \\?             # literal ?\n  .*?             # encoded word\n  \\?=             # literal ?=\n",
+   "call": "compile",
+   "flags": "re.VERBOSE | re.MULTILINE",
+   "file": "email/_header_value_parser.py",
+   "options": {
+    "multiline": true
+   },
+   "unmapped": [
+    "re.VERBOSE"
+   ]
+  },
+  {
+   "pattern": "\n  (\n    (?<=['\"\\t\\n\\r\\f /])[^\\t\\n\\r\\f />][^\\t\\n\\r\\f /=>]*  # attribute name\n   )\n  ([\\t\\n\\r\\f ]*=[\\t\\n\\r\\f ]*        # value indicator\n    ('[^']*'                        # LITA-enclosed value\n    |\"[^\"]*\"                        # LIT-enclosed value\n    |(?!['\"])[^>\\t\\n\\r\\f ]*         # bare value\n    )\n   )?\n  (?:[\\t\\n\\r\\f ]|/(?!>))*           # possibly followed by a space\n",
+   "call": "compile",
+   "flags": "re.VERBOSE",
+   "file": "html/parser.py",
+   "options": {},
+   "unmapped": [
+    "re.VERBOSE"
+   ]
+  },
+  {
+   "pattern": "\n  <[a-zA-Z][^\\t\\n\\r\\f />\\x00]*       # tag name\n  (?:[\\s/]*                          # optional whitespace before attribute name\n    (?:(?<=['\"\\s/])[^\\s/>][^\\s/=>]*  # attribute name\n      (?:\\s*=+\\s*                    # value indicator\n        (?:'[^']*'                   # LITA-enclosed value\n          |\"[^\"]*\"                   # LIT-enclosed value\n          |(?!['\"])[^>\\s]*           # bare value\n         )\n        \\s*                          # possibly followed by a space\n       )?(?:\\s|/(?!>))*\n     )*\n   )?\n  \\s*                                # trailing whitespace\n",
+   "call": "compile",
+   "flags": "re.VERBOSE",
+   "file": "html/parser.py",
+   "options": {},
+   "unmapped": [
+    "re.VERBOSE"
+   ]
+  },
+  {
+   "pattern": "\n  =\\?                   # literal =?\n  (?P<charset>[^?]*?)   # non-greedy up to the next ? is the charset\n  \\?                    # literal ?\n  (?P<encoding>[qQbB])  # either a \"q\" or a \"b\", case insensitive\n  \\?                    # literal ?\n  (?P<encoded>.*?)      # non-greedy up to the next ?= is the encoded string\n  \\?=                   # literal ?=\n  ",
+   "call": "compile",
+   "flags": "re.VERBOSE | re.MULTILINE",
+   "file": "email/header.py",
+   "options": {
+    "multiline": true
+   },
+   "unmapped": [
+    "re.VERBOSE"
+   ]
+  },
+  {
+   "pattern": "\n  [a-zA-Z][^\\t\\n\\r\\f />]*           # tag name\n  [\\t\\n\\r\\f /]*                     # optional whitespace before attribute name\n  (?:(?<=['\"\\t\\n\\r\\f /])[^\\t\\n\\r\\f />][^\\t\\n\\r\\f /=>]*  # attribute name\n    (?:[\\t\\n\\r\\f ]*=[\\t\\n\\r\\f ]*    # value indicator\n      (?:'[^']*'                    # LITA-enclosed value\n        |\"[^\"]*\"                    # LIT-enclosed value\n        |(?!['\"])[^>\\t\\n\\r\\f ]*     # bare value\n       )\n     )?\n    [\\t\\n\\r\\f /]*                   # possibly followed by a space\n   )*\n   >?\n",
+   "call": "compile",
+   "flags": "re.VERBOSE",
+   "file": "html/parser.py",
+   "options": {},
+   "unmapped": [
+    "re.VERBOSE"
+   ]
+  },
+  {
+   "pattern": "\n0\n(?:\n    x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*   # hex\n    |\n    b[01](?:_?[01])*                 # bin\n    |\n    o[0-7](?:_?[0-7])*               # oct\n)\n|\n[+-]?(?:0|[1-9](?:_?[0-9])*)         # dec, integer part\n(?P<floatpart>\n    (?:\\.[0-9](?:_?[0-9])*)?         # optional fractional part\n    (?:[eE][+-]?[0-9](?:_?[0-9])*)?  # optional exponent part\n)\n",
+   "call": "compile",
+   "flags": "re.VERBOSE",
+   "file": "tomllib/_re.py",
+   "options": {},
+   "unmapped": [
+    "re.VERBOSE"
+   ]
+  },
+  {
+   "pattern": "        # A numeric string consists of:\n#    \\s*\n    (?P<sign>[-+])?              # an optional sign, followed by either...\n    (\n        (?=\\d|\\.\\d)              # ...a number (with at least one digit)\n        (?P<int>\\d*)             # having a (possibly empty) integer part\n        (\\.(?P<frac>\\d*))?       # followed by an optional fractional part\n        (E(?P<exp>[-+]?\\d+))?    # followed by an optional exponent, or...\n    |\n        Inf(inity)?              # ...an infinity, or...\n    |\n        (?P<signal>s)?           # ...an (optionally signaling)\n        NaN                      # NaN\n        (?P<diag>\\d*)            # with (possibly empty) diagnostic info.\n    )\n#    \\s*\n    \\z\n",
+   "call": "compile",
+   "flags": "re.VERBOSE | re.IGNORECASE",
+   "file": "_pydecimal.py",
+   "options": {
+    "ignoreCase": true
+   },
+   "unmapped": [
+    "re.VERBOSE"
+   ]
+  },
+  {
+   "pattern": " *$",
+   "call": "match",
+   "flags": "",
+   "file": "doctest.py",
+   "options": {}
+  },
+  {
+   "pattern": " at 0x[0-9a-f]{6,16}(>+)$",
+   "call": "compile",
+   "flags": "re.IGNORECASE",
+   "file": "pydoc.py",
+   "options": {
+    "ignoreCase": true
+   }
+  },
+  {
+   "pattern": "#( Netscape)? HTTP Cookie File",
+   "call": "compile",
+   "flags": "re.IGNORECASE | re.ASCII",
+   "file": "http/cookiejar.py",
+   "options": {
+    "ignoreCase": true,
+    "ascii": true
+   }
+  },
+  {
+   "pattern": "#\\s*doctest:\\s*([^\\n\\'\"]*)$",
+   "call": "compile",
+   "flags": "re.MULTILINE",
+   "file": "doctest.py",
+   "options": {
+    "multiline": true
+   }
+  },
+  {
+   "pattern": "%(?:\\((?P<key>.*?)\\))?(?P<modifiers>[-#0-9 +*.hlL]*?)[eEfFgGdiouxXcrs%]",
+   "call": "compile",
+   "flags": "",
+   "file": "locale.py",
+   "options": {}
+  },
+  {
+   "pattern": "%([0-9a-fA-F][0-9a-fA-F])",
+   "call": "compile",
+   "flags": "",
+   "file": "http/cookiejar.py",
+   "options": {}
+  },
+  {
+   "pattern": "%\\(([^)]+)\\)s",
+   "call": "compile",
+   "flags": "",
+   "file": "configparser.py",
+   "options": {}
+  },
+  {
+   "pattern": "%\\(\\w+\\)[#0+ -]*(\\*|\\d+)?(\\.(\\*|\\d+))?[diouxefgcrsa%]",
+   "call": "compile",
+   "flags": "re.I",
+   "file": "logging/__init__.py",
+   "options": {
+    "ignoreCase": true
+   }
+  },
+  {
+   "pattern": "&#(?:[0-9]+|[xX][0-9a-fA-F]+)[^0-9a-fA-F]",
+   "call": "compile",
+   "flags": "",
+   "file": "html/parser.py",
+   "options": {}
+  },
+  {
+   "pattern": "&#(?:[0-9]|[xX][0-9a-fA-F])",
+   "call": "compile",
+   "flags": "",
+   "file": "html/parser.py",
+   "options": {}
+  },
+  {
+   "pattern": "&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*)[;=]?",
+   "call": "compile",
+   "flags": "",
+   "file": "html/parser.py",
+   "options": {}
+  },
+  {
+   "pattern": "&([a-zA-Z][-.a-zA-Z0-9]*)[^a-zA-Z0-9]",
+   "call": "compile",
+   "flags": "",
+   "file": "html/parser.py",
+   "options": {}
+  },
+  {
+   "pattern": "&[a-zA-Z#]",
+   "call": "compile",
+   "flags": "",
+   "file": "html/parser.py",
+   "options": {}
+  },
+  {
+   "pattern": "(#?)(_?)([xbnX])",
+   "call": "compile",
+   "flags": "",
+   "file": "ipaddress.py",
+   "options": {}
+  },
+  {
+   "pattern": "('[^']*'|\\\"[^\\\"]*\\\"|::|//?|\\.\\.|\\(\\)|!=|[/.*:\\[\\]\\(\\)@=])|((?:\\{[^}]+\\})?[^/\\[\\]\\(\\)@!=\\s]+)|\\s+",
+   "call": "compile",
+   "flags": "",
+   "file": "xml/etree/ElementPath.py",
+   "options": {}
+  },
+  {
+   "pattern": "(-?(?:0|[1-9][0-9]*))(\\.[0-9]+)?([eE][-+]?[0-9]+)?",
+   "call": "compile",
+   "flags": "re.VERBOSE | re.MULTILINE | re.DOTALL",
+   "file": "json/scanner.py",
+   "options": {
+    "multiline": true,
+    "dotAll": true
+   },
+   "unmapped": [
+    "re.VERBOSE"
+   ]
+  },
+  {
+   "pattern": "(.*):([0-9]*)",
+   "call": "compile",
+   "flags": "re.DOTALL",
+   "file": "urllib/parse.py",
+   "options": {
+    "dotAll": true
+   }
+  },
+  {
+   "pattern": "(.*?(?:\\r\\n|\\n|\\r|$))",
+   "call": "compile",
+   "flags": "",
+   "file": "ast.py",
+   "options": {}
+  },
+  {
+   "pattern": "(.*?)([\"\\\\\\x00-\\x1f])",
+   "call": "compile",
+   "flags": "FLAGS",
+   "file": "json/decoder.py",
+   "options": {},
+   "unmapped": [
+    "a flag expression other than re flags joined by |"
+   ]
+  },
+  {
+   "pattern": "(?:([\\w ]+) ([\\w.]+) .*\\[.* ([\\d.]+)\\])",
+   "call": "compile",
+   "flags": "",
+   "file": "platform.py",
+   "options": {}
+  },
+  {
+   "pattern": "(?:[^/:]+)://",
+   "call": "match",
+   "flags": "",
+   "file": "urllib/request.py",
+   "options": {}
+  },
+  {
+   "pattern": "(?:^|,)[ \t]*([^ \t,]+)[ \t]+realm=([\"']?)([^\"']*)\\2",
+   "call": "compile",
+   "flags": "re.I",
+   "file": "urllib/request.py",
+   "options": {
+    "ignoreCase": true
+   }
+  },
+  {
+   "pattern": "(?P<end>--)?(?P<ws>[ \\t]*)(?P<linesep>\\r\\n|\\r|\\n)?$",
+   "call": "compile",
+   "flags": "",
+   "file": "email/feedparser.py",
+   "options": {}
+  },
+  {
+   "pattern": "(?P<feature>[A-Za-z0-9][A-Za-z0-9\\-]*) ?",
+   "call": "match",
+   "flags": "",
+   "file": "smtplib.py",
+   "options": {}
+  },
+  {
+   "pattern": "(?P<module>[\\w.]+)\\s*(:\\s*(?P<attr>[\\w.]+)\\s*)?((?P<extras>\\[.*\\])\\s*)?$",
+   "call": "compile",
+   "flags": "",
+   "file": "importlib/metadata/__init__.py",
+   "options": {}
+  },
+  {
+   "pattern": "(?P<sign>[+-])?(?P<h>\\d{1,3})(:(?P<m>\\d{2})(:(?P<s>\\d{2}))?)?",
+   "call": "fullmatch",
+   "flags": "re.ASCII",
+   "file": "zoneinfo/_zoneinfo.py",
+   "options": {
+    "ascii": true
+   }
+  },
+  {
+   "pattern": "(?P<year>\\d\\d\\d\\d)(?:-(?P<month>\\d\\d)(?:-(?P<day>\\d\\d)(?:T(?P<hour>\\d\\d)(?::(?P<minute>\\d\\d)(?::(?P<second>\\d\\d))?)?)?)?)?Z",
+   "call": "compile",
+   "flags": "re.ASCII",
+   "file": "plistlib.py",
+   "options": {
+    "ascii": true
+   }
+  },
+  {
+   "pattern": "(?x)\n(?P<location>^.*)(?:^|/)\n(?P<name>\n    (?P<shortname>\\w+).framework/\n    (?:Versions/(?P<version>[^/]+)/)?\n    (?P=shortname)\n    (?:_(?P<suffix>[^_]+))?\n)$\n",
+   "call": "compile",
+   "flags": "",
+   "file": "ctypes/macholib/framework.py",
+   "options": {}
+  },
+  {
+   "pattern": "(?x)\n(?P<location>^.*)(?:^|/)\n(?P<name>\n    (?P<shortname>\\w+?)\n    (?:\\.(?P<version>[^._]+))?\n    (?:_(?P<suffix>[^._]+))?\n    \\.dylib$\n)\n",
+   "call": "compile",
+   "flags": "",
+   "file": "ctypes/macholib/dylib.py",
+   "options": {}
+  },
+  {
+   "pattern": "([\u0000-\u007f]+)",
+   "call": "compile",
+   "flags": "",
+   "file": "urllib/parse.py",
+   "options": {}
+  },
+  {
+   "pattern": "([&~|])",
+   "call": "compile",
+   "flags": "",
+   "file": "fnmatch.py",
+   "options": {}
+  },
+  {
+   "pattern": "([*?[])",
+   "call": "compile",
+   "flags": "",
+   "file": "glob.py",
+   "options": {}
+  },
+  {
+   "pattern": "([0-9]+|[._+-])",
+   "call": "compile",
+   "flags": "",
+   "file": "platform.py",
+   "options": {}
+  },
+  {
+   "pattern": "([\\\"\\\\])",
+   "call": "compile",
+   "flags": "",
+   "file": "http/cookiejar.py",
+   "options": {}
+  },
+  {
+   "pattern": "([\\\\\"]|[^\\ -~])",
+   "call": "compile",
+   "flags": "",
+   "file": "json/encoder.py",
+   "options": {}
+  },
+  {
+   "pattern": "([\\\\{}])",
+   "call": "compile",
+   "flags": "",
+   "file": "tkinter/__init__.py",
+   "options": {}
+  },
+  {
+   "pattern": "([\\s])",
+   "call": "compile",
+   "flags": "re.ASCII",
+   "file": "tkinter/__init__.py",
+   "options": {
+    "ascii": true
+   }
+  },
+  {
+   "pattern": "([\\w.+]+)\\s*(?:free-threading build\\s+)?\\(#?([^,]+)(?:,\\s*([\\w ]*)(?:,\\s*([\\w :]*))?)?\\)\\s*\\[([^\\]]+)\\]?",
+   "call": "compile",
+   "flags": "re.ASCII",
+   "file": "platform.py",
+   "options": {
+    "ascii": true
+   }
+  },
+  {
+   "pattern": "([\\w.+]+)\\s*\\(#?([^,]+)(?:,\\s*([\\w ]*)(?:,\\s*([\\w :]*))?)?\\)\\s*\\[([^\\]]+)\\]?",
+   "call": "compile",
+   "flags": "re.ASCII",
+   "file": "platform.py",
+   "options": {
+    "ascii": true
+   }
+  },
+  {
+   "pattern": "([\\w.+]+)\\s*\\(#?([^,]+),\\s*([\\w ]+),\\s*([\\w :]+)\\)\\s*\\[PyPy [^\\]]+\\]?",
+   "call": "compile",
+   "flags": "",
+   "file": "platform.py",
+   "options": {}
+  },
+  {
+   "pattern": "([^/:]+):(.*)",
+   "call": "compile",
+   "flags": "re.DOTALL",
+   "file": "urllib/parse.py",
+   "options": {
+    "dotAll": true
+   }
+  },
+  {
+   "pattern": "([a-zA-Z][^\\t\\n\\r\\f />]*)(?:[\\t\\n\\r\\f ]|/(?!>))*",
+   "call": "compile",
+   "flags": "",
+   "file": "html/parser.py",
+   "options": {}
+  },
+  {
+   "pattern": "(\\'[^\\']*\\'|\"[^\"]*\")\\s*",
+   "call": "compile",
+   "flags": "",
+   "file": "_markupbase.py",
+   "options": {}
+  },
+  {
+   "pattern": "(\\++|\\-+|\\^+)",
+   "call": "compile",
+   "flags": "",
+   "file": "difflib.py",
+   "options": {}
+  },
+  {
+   "pattern": "(\\d+(?:\\.\\d+)*)(/\\d+)?",
+   "call": "match",
+   "flags": "",
+   "file": "urllib/request.py",
+   "options": {}
+  },
+  {
+   "pattern": "(\\d+),(\\d+),(\\d+),(\\d+),(\\d+),(\\d+)",
+   "call": "compile",
+   "flags": "re.ASCII",
+   "file": "ftplib.py",
+   "options": {
+    "ascii": true
+   }
+  },
+  {
+   "pattern": "(\\d+)\\.(\\d+)([ab.])(\\d+)",
+   "call": "fullmatch",
+   "flags": "",
+   "file": "tkinter/__init__.py",
+   "options": {}
+  },
+  {
+   "pattern": "(\\r\\n|\\r|\\n)",
+   "call": "compile",
+   "flags": "",
+   "file": "email/feedparser.py",
+   "options": {}
+  },
+  {
+   "pattern": "(\\r\\n|\\r|\\n)\\z",
+   "call": "compile",
+   "flags": "",
+   "file": "email/feedparser.py",
+   "options": {}
+  },
+  {
+   "pattern": "(\\w+(\\.\\w+)*)\\.(\\w*)",
+   "call": "match",
+   "flags": "",
+   "file": "rlcompleter.py",
+   "options": {}
+  },
+  {
+   "pattern": "(^|.*:)\\s*\\w*(\"|\\')",
+   "call": "compile",
+   "flags": "",
+   "file": "doctest.py",
+   "options": {}
+  },
+  {
+   "pattern": "--!?>",
+   "call": "compile",
+   "flags": "",
+   "file": "html/parser.py",
+   "options": {}
+  },
+  {
+   "pattern": "--\\s*>",
+   "call": "compile",
+   "flags": "",
+   "file": "_markupbase.py",
+   "options": {}
+  },
+  {
+   "pattern": "-?>",
+   "call": "compile",
+   "flags": "",
+   "file": "html/parser.py",
+   "options": {}
+  },
+  {
+   "pattern": "-arch\\s+ppc",
+   "call": "search",
+   "flags": "",
+   "file": "_osx_support.py",
+   "options": {}
+  },
+  {
+   "pattern": "-isysroot\\s*(\\S+)",
+   "call": "search",
+   "flags": "",
+   "file": "_osx_support.py",
+   "options": {}
+  },
+  {
+   "pattern": ".*\"([^\"]+)\"$",
+   "call": "match",
+   "flags": "",
+   "file": "imaplib.py",
+   "options": {}
+  },
+  {
+   "pattern": "//([^/#?]*)(.*)",
+   "call": "compile",
+   "flags": "re.DOTALL",
+   "file": "urllib/parse.py",
+   "options": {
+    "dotAll": true
+   }
+  },
+  {
+   "pattern": "0*$",
+   "call": "compile",
+   "flags": "",
+   "file": "_pydecimal.py",
+   "options": {}
+  },
+  {
+   "pattern": "150 .* \\((\\d+) bytes\\)",
+   "call": "compile",
+   "flags": "re.IGNORECASE | re.ASCII",
+   "file": "ftplib.py",
+   "options": {
+    "ignoreCase": true,
+    "ascii": true
+   }
+  },
+  {
+   "pattern": "50*$",
+   "call": "compile",
+   "flags": "",
+   "file": "_pydecimal.py",
+   "options": {}
+  },
+  {
+   "pattern": ":\\d+$",
+   "call": "compile",
+   "flags": "re.ASCII",
+   "file": "http/cookiejar.py",
+   "options": {
+    "ascii": true
+   }
+  },
+  {
+   "pattern": "</[a-zA-Z]",
+   "call": "compile",
+   "flags": "",
+   "file": "html/parser.py",
+   "options": {}
+  },
+  {
+   "pattern": "</\\s*([a-zA-Z][-.a-zA-Z0-9:_]*)\\s*>",
+   "call": "compile",
+   "flags": "",
+   "file": "html/parser.py",
+   "options": {}
+  },
+  {
+   "pattern": "<[a-zA-Z]",
+   "call": "compile",
+   "flags": "",
+   "file": "html/parser.py",
+   "options": {}
+  },
+  {
+   "pattern": "<doctest (?P<name>.+)\\[(?P<examplenum>\\d+)\\]>$",
+   "call": "compile",
+   "flags": "",
+   "file": "doctest.py",
+   "options": {}
+  },
+  {
+   "pattern": "<key>ProductUserVisibleVersion</key>\\s*<string>(.*?)</string>",
+   "call": "search",
+   "flags": "",
+   "file": "_osx_support.py",
+   "options": {}
+  },
+  {
+   "pattern": ">",
+   "call": "compile",
+   "flags": "",
+   "file": "html/parser.py",
+   "options": {}
+  },
+  {
+   "pattern": "M(\\d{1,2})\\.(\\d)\\.(\\d)",
+   "call": "fullmatch",
+   "flags": "re.ASCII",
+   "file": "zoneinfo/_zoneinfo.py",
+   "options": {
+    "ascii": true
+   }
+  },
+  {
+   "pattern": "[\u0000-\u001f]",
+   "call": "compile",
+   "flags": "",
+   "file": "http/client.py",
+   "options": {}
+  },
+  {
+   "pattern": "[\u0000- \u007f]",
+   "call": "compile",
+   "flags": "",
+   "file": "http/client.py",
+   "options": {}
+  },
+  {
+   "pattern": "[ \\(\\)<>@,;:\\\\\"/\\[\\]\\?=]",
+   "call": "compile",
+   "flags": "",
+   "file": "email/message.py",
+   "options": {}
+  },
+  {
+   "pattern": "[ \\t\\n\\r]*",
+   "call": "compile",
+   "flags": "FLAGS",
+   "file": "json/decoder.py",
+   "options": {},
+   "unmapped": [
+    "a flag expression other than re flags joined by |"
+   ]
+  },
+  {
+   "pattern": "[!#$%&'*+\\-.^_`|~0-9A-Za-z]+",
+   "call": "compile",
+   "flags": "",
+   "file": "http/cookiejar.py",
+   "options": {}
+  },
+  {
+   "pattern": "[!-9;-~]+$",
+   "call": "compile",
+   "flags": "",
+   "file": "email/_policybase.py",
+   "options": {}
+  },
+  {
+   "pattern": "[&<]",
+   "call": "compile",
+   "flags": "",
+   "file": "html/parser.py",
+   "options": {}
+  },
+  {
+   "pattern": "[.\u3002\uff0e\uff61]",
+   "call": "compile",
+   "flags": "",
+   "file": "encodings/idna.py",
+   "options": {}
+  },
+  {
+   "pattern": "[0-9A-Fa-f]{4}",
+   "call": "compile",
+   "flags": "FLAGS",
+   "file": "json/decoder.py",
+   "options": {},
+   "unmapped": [
+    "a flag expression other than re flags joined by |"
+   ]
+  },
+  {
+   "pattern": "[0-9]",
+   "call": "match",
+   "flags": "",
+   "file": "ctypes/_aix.py",
+   "options": {}
+  },
+  {
+   "pattern": "[0-9]+",
+   "call": "compile",
+   "flags": "",
+   "file": "http/client.py",
+   "options": {}
+  },
+  {
+   "pattern": "[A-Z][A-Z0-9_]+$",
+   "call": "match",
+   "flags": "",
+   "file": "pickletools.py",
+   "options": {}
+  },
+  {
+   "pattern": "[\\000-\\037]",
+   "call": "compile",
+   "flags": "",
+   "file": "wsgiref/validate.py",
+   "options": {}
+  },
+  {
+   "pattern": "[\\041-\\176]+:$",
+   "call": "compile",
+   "flags": "",
+   "file": "email/header.py",
+   "options": {}
+  },
+  {
+   "pattern": "[\\\\\"]",
+   "call": "compile",
+   "flags": "",
+   "file": "email/utils.py",
+   "options": {}
+  },
+  {
+   "pattern": "[\\d.]+",
+   "call": "compile",
+   "flags": "",
+   "file": "sysconfig/__init__.py",
+   "options": {}
+  },
+  {
+   "pattern": "[\\t\\n\\r\\f ;]",
+   "call": "compile",
+   "flags": "",
+   "file": "html/parser.py",
+   "options": {}
+  },
+  {
+   "pattern": "[\\x00-\\x08\\x0A-\\x1F\\x7F]",
+   "call": "compile",
+   "flags": "",
+   "file": "wsgiref/headers.py",
+   "options": {}
+  },
+  {
+   "pattern": "[\\x00-\\x1F\\x7F]",
+   "call": "compile",
+   "flags": "",
+   "file": "http/cookies.py",
+   "options": {}
+  },
+  {
+   "pattern": "[\\x00-\\x1F\\x7F]",
+   "call": "search",
+   "flags": "",
+   "file": "urllib/request.py",
+   "options": {}
+  },
+  {
+   "pattern": "[\\x00-\\x1f\\\\\"\\b\\f\\n\\r\\t]",
+   "call": "compile",
+   "flags": "",
+   "file": "json/encoder.py",
+   "options": {}
+  },
+  {
+   "pattern": "[\\x00-\\x20\\x7F]",
+   "call": "compile",
+   "flags": "",
+   "file": "email/_header_value_parser.py",
+   "options": {}
+  },
+  {
+   "pattern": "[\\x00\\x01\\x02\\x03\\x04\\x05\\x06\\x07\\x08\\x0b\\x0c\\x0e\\x0f\\x10\\x11\\x12\\x13\\x14\\x15\\x16\\x17\\x18\\x19\\x1a\\x1b\\x1c\\x1d\\x1e\\x1f]",
+   "call": "compile",
+   "flags": "",
+   "file": "plistlib.py",
+   "options": {}
+  },
+  {
+   "pattern": "[][\\\\()<>@,:;\".]",
+   "call": "compile",
+   "flags": "",
+   "file": "email/utils.py",
+   "options": {}
+  },
+  {
+   "pattern": "[^.]*",
+   "call": "compile",
+   "flags": "",
+   "file": "http/cookiejar.py",
+   "options": {}
+  },
+  {
+   "pattern": "[_a-z]\\w*\\.py$",
+   "call": "compile",
+   "flags": "re.IGNORECASE",
+   "file": "unittest/loader.py",
+   "options": {
+    "ignoreCase": true
+   }
+  },
+  {
+   "pattern": "[a-zA-Z][-_.a-zA-Z0-9]*\\s*",
+   "call": "compile",
+   "flags": "",
+   "file": "_markupbase.py",
+   "options": {}
+  },
+  {
+   "pattern": "[a-z][\\.\\!\\?][\\\"\\']?\\z",
+   "call": "compile",
+   "flags": "",
+   "file": "textwrap.py",
+   "options": {}
+  },
+  {
+   "pattern": "\\$\\{([^}]+)\\}",
+   "call": "compile",
+   "flags": "",
+   "file": "configparser.py",
+   "options": {}
+  },
+  {
+   "pattern": "\\(\\w+(?:(?=\\))|,\\s*(?:/(?:(?=\\))|,\\s*))?)",
+   "call": "match",
+   "flags": "",
+   "file": "pydoc.py",
+   "options": {}
+  },
+  {
+   "pattern": "\\-?\\d+$",
+   "call": "match",
+   "flags": "",
+   "file": "xml/etree/ElementPath.py",
+   "options": {}
+  },
+  {
+   "pattern": "\\.?[^.]*",
+   "call": "compile",
+   "flags": "",
+   "file": "http/cookiejar.py",
+   "options": {}
+  },
+  {
+   "pattern": "\\.\\d+$",
+   "call": "compile",
+   "flags": "re.ASCII",
+   "file": "http/cookiejar.py",
+   "options": {
+    "ascii": true
+   }
+  },
+  {
+   "pattern": "\\A\n(?:\n   (?P<fill>.)?\n   (?P<align>[<>=^])\n)?\n(?P<sign>[-+ ])?\n(?P<no_neg_0>z)?\n(?P<alt>\\#)?\n(?P<zeropad>0)?\n(?P<minimumwidth>\\d+)?\n(?P<thousands_sep>[,_])?\n(?:\\.\n    (?=[\\d,_])  # lookahead for digit or separator\n    (?P<precision>\\d+)?\n    (?P<frac_separators>[,_])?\n)?\n(?P<type>[eEfFgGn%])?\n\\z\n",
+   "call": "compile",
+   "flags": "re.VERBOSE | re.DOTALL",
+   "file": "_pydecimal.py",
+   "options": {
+    "dotAll": true
+   },
+   "unmapped": [
+    "re.VERBOSE"
+   ]
+  },
+  {
+   "pattern": "\\A[vV][a-fA-F0-9]+\\..+\\z",
+   "call": "match",
+   "flags": "",
+   "file": "urllib/parse.py",
+   "options": {}
+  },
+  {
+   "pattern": "\\S",
+   "call": "compile",
+   "flags": "",
+   "file": "configparser.py",
+   "options": {}
+  },
+  {
+   "pattern": "\\W",
+   "call": "compile",
+   "flags": "",
+   "file": "http/cookiejar.py",
+   "options": {}
+  },
+  {
+   "pattern": "\\\\(.)",
+   "call": "compile",
+   "flags": "",
+   "file": "http/cookiejar.py",
+   "options": {}
+  },
+  {
+   "pattern": "\\\\(?:([0-3][0-7][0-7])|(.))",
+   "call": "compile",
+   "flags": "",
+   "file": "http/cookies.py",
+   "options": {}
+  },
+  {
+   "pattern": "\\\\([\\\\\\$\\\"\\'`])",
+   "call": "compile",
+   "flags": "",
+   "file": "platform.py",
+   "options": {}
+  },
+  {
+   "pattern": "\\b((http|https|ftp)://\\S+[\\w/]|RFC[- ]?(\\d+)|PEP[- ]?(\\d+)|(self\\.)?((?:\\w|\\.)+))\\b",
+   "call": "compile",
+   "flags": "",
+   "file": "xmlrpc/server.py",
+   "options": {}
+  },
+  {
+   "pattern": "\\b((http|https|ftp)://\\S+[\\w/]|RFC[- ]?(\\d+)|PEP[- ]?(\\d+)|(self\\.)?(\\w+))",
+   "call": "compile",
+   "flags": "",
+   "file": "pydoc.py",
+   "options": {}
+  },
+  {
+   "pattern": "\\d{1,3}",
+   "call": "fullmatch",
+   "flags": "re.ASCII",
+   "file": "zoneinfo/_zoneinfo.py",
+   "options": {
+    "ascii": true
+   }
+  },
+  {
+   "pattern": "\\n[^ \\t]+:",
+   "call": "compile",
+   "flags": "",
+   "file": "email/header.py",
+   "options": {}
+  },
+  {
+   "pattern": "\\n|\\r\\n?",
+   "call": "compile",
+   "flags": "",
+   "file": "email/policy.py",
+   "options": {}
+  },
+  {
+   "pattern": "\\r\\n[^ \\t]|\\r[^ \\n\\t]|\\n[^ \\t]",
+   "call": "compile",
+   "flags": "",
+   "file": "email/generator.py",
+   "options": {}
+  },
+  {
+   "pattern": "\\r\\n|\\r|\\n",
+   "call": "compile",
+   "flags": "",
+   "file": "email/feedparser.py",
+   "options": {}
+  },
+  {
+   "pattern": "\\s*([+-]?)([0-9_]+)\\s*",
+   "call": "match",
+   "flags": "",
+   "file": "_pylong.py",
+   "options": {}
+  },
+  {
+   "pattern": "\\x01.*?\\x02",
+   "call": "compile",
+   "flags": "",
+   "file": "_pyrepl/utils.py",
+   "options": {}
+  },
+  {
+   "pattern": "\\x1B\\[([0-9]{1,3}(;[0-9]{1,2})?)?[m|K]",
+   "call": "compile",
+   "flags": "",
+   "file": "_pyrepl/completing_reader.py",
+   "options": {}
+  },
+  {
+   "pattern": "\\z",
+   "call": "compile",
+   "flags": "",
+   "file": "html/parser.py",
+   "options": {}
+  },
+  {
+   "pattern": "]\\s*>",
+   "call": "compile",
+   "flags": "",
+   "file": "_markupbase.py",
+   "options": {}
+  },
+  {
+   "pattern": "]\\s*]\\s*>",
+   "call": "compile",
+   "flags": "",
+   "file": "_markupbase.py",
+   "options": {}
+  },
+  {
+   "pattern": "^\n    (\\d\\d?)            # day\n       (?:\\s+|[-\\/])\n    (\\w+)              # month\n        (?:\\s+|[-\\/])\n    (\\d+)              # year\n    (?:\n          (?:\\s+|:)    # separator before clock\n       (\\d\\d?):(\\d\\d)  # hour:min\n       (?::(\\d\\d))?    # optional seconds\n    )?                 # optional clock\n       \\s*\n    (?:\n       ([-+]?\\d{2,4}|(?![APap][Mm]\\b)[A-Za-z]+) # timezone\n       \\s*\n    )?\n    (?:\n       \\(\\w+\\)         # ASCII representation of timezone in parens.\n       \\s*\n    )?$",
+   "call": "compile",
+   "flags": "re.X | re.ASCII",
+   "file": "http/cookiejar.py",
+   "options": {
+    "ascii": true
+   },
+   "unmapped": [
+    "re.X"
+   ]
+  },
+  {
+   "pattern": "^\n    (\\d{4})              # year\n       [-\\/]?\n    (\\d\\d?)              # numerical month\n       [-\\/]?\n    (\\d\\d?)              # day\n   (?:\n         (?:\\s+|[-:Tt])  # separator before clock\n      (\\d\\d?):?(\\d\\d)    # hour:min\n      (?::?(\\d\\d(?:\\.\\d*)?))?  # optional seconds (and fractional)\n   )?                    # optional clock\n      \\s*\n   (?:\n      ([-+]?\\d\\d?:?(:?\\d\\d)?\n       |Z|z)             # timezone  (Z is \"zero meridian\", i.e. GMT)\n      \\s*\n   )?$",
+   "call": "compile",
+   "flags": "re.X | re.ASCII",
+   "file": "http/cookiejar.py",
+   "options": {
+    "ascii": true
+   },
+   "unmapped": [
+    "re.X"
+   ]
+  },
+  {
+   "pattern": "^(.?[<>=^])?[+ -]?#?0?(\\d+|{\\w+})?[,_]?(\\.(\\d+|{\\w+}))?[bcdefgnosx%]?$",
+   "call": "compile",
+   "flags": "re.I",
+   "file": "logging/__init__.py",
+   "options": {
+    "ignoreCase": true
+   }
+  },
+  {
+   "pattern": "^(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)[a-z]*,?\\s*",
+   "call": "compile",
+   "flags": "re.I | re.ASCII",
+   "file": "http/cookiejar.py",
+   "options": {
+    "ignoreCase": true,
+    "ascii": true
+   }
+  },
+  {
+   "pattern": "^(?:\\s*(\\w+)\\s*\\.)?\\s*(\\w+)",
+   "call": "compile",
+   "flags": "",
+   "file": "dataclasses.py",
+   "options": {}
+  },
+  {
+   "pattern": "^(?P<name>[a-zA-Z0-9_]+)=(?P<quote>[\"']?)(?P<value>.*)(?P=quote)$",
+   "call": "compile",
+   "flags": "",
+   "file": "platform.py",
+   "options": {}
+  },
+  {
+   "pattern": "^(?P<name>\\w+)\\*((?P<num>[0-9]+)\\*?)?$",
+   "call": "compile",
+   "flags": "re.ASCII",
+   "file": "email/utils.py",
+   "options": {
+    "ascii": true
+   }
+  },
+  {
+   "pattern": "^(?P<prefix>[a-z]+)://(?P<suffix>.*)$",
+   "call": "compile",
+   "flags": "",
+   "file": "logging/config.py",
+   "options": {}
+  },
+  {
+   "pattern": "^(From |[\\041-\\071\\073-\\176]*:|[\\t ])",
+   "call": "compile",
+   "flags": "",
+   "file": "email/feedparser.py",
+   "options": {}
+  },
+  {
+   "pattern": "^([ ]*)(?=\\S)",
+   "call": "compile",
+   "flags": "re.MULTILINE",
+   "file": "doctest.py",
+   "options": {
+    "multiline": true
+   }
+  },
+  {
+   "pattern": "^([-+])?(\\d\\d?):?(\\d\\d)?$",
+   "call": "compile",
+   "flags": "re.ASCII",
+   "file": "http/cookiejar.py",
+   "options": {
+    "ascii": true
+   }
+  },
+  {
+   "pattern": "^(\\d+|\\w+)(\\.\\w+|\\[[^]]+\\])*$",
+   "call": "compile",
+   "flags": "",
+   "file": "logging/__init__.py",
+   "options": {}
+  },
+  {
+   "pattern": "^From ",
+   "call": "compile",
+   "flags": "re.MULTILINE",
+   "file": "email/generator.py",
+   "options": {
+    "multiline": true
+   }
+  },
+  {
+   "pattern": "^[ ]*(#.*)?$",
+   "call": "compile",
+   "flags": "",
+   "file": "doctest.py",
+   "options": {}
+  },
+  {
+   "pattern": "^[SMTWF][a-z][a-z], (\\d\\d) ([JFMASOND][a-z][a-z]) (\\d\\d\\d\\d) (\\d\\d):(\\d\\d):(\\d\\d) GMT$",
+   "call": "compile",
+   "flags": "re.ASCII",
+   "file": "http/cookiejar.py",
+   "options": {
+    "ascii": true
+   }
+  },
+  {
+   "pattern": "^[a-zA-Z][a-zA-Z0-9\\-_]*$",
+   "call": "compile",
+   "flags": "",
+   "file": "wsgiref/validate.py",
+   "options": {}
+  },
+  {
+   "pattern": "^[a-z_][a-z0-9_]*$",
+   "call": "compile",
+   "flags": "re.I",
+   "file": "logging/config.py",
+   "options": {
+    "ignoreCase": true
+   }
+  },
+  {
+   "pattern": "^\\#LWP-Cookies-(\\d+\\.\\d+)",
+   "call": "compile",
+   "flags": "re.ASCII",
+   "file": "http/cookiejar.py",
+   "options": {
+    "ascii": true
+   }
+  },
+  {
+   "pattern": "^\\.+",
+   "call": "compile",
+   "flags": "",
+   "file": "http/cookiejar.py",
+   "options": {}
+  },
+  {
+   "pattern": "^\\.\\s*(\\w+)\\s*",
+   "call": "compile",
+   "flags": "",
+   "file": "logging/config.py",
+   "options": {}
+  },
+  {
+   "pattern": "^\\[([^\\[\\]]*)\\]\\s*",
+   "call": "compile",
+   "flags": "",
+   "file": "logging/config.py",
+   "options": {}
+  },
+  {
+   "pattern": "^\\d+$",
+   "call": "compile",
+   "flags": "",
+   "file": "logging/config.py",
+   "options": {}
+  },
+  {
+   "pattern": "^\\s*([^=\\s;,]+)",
+   "call": "compile",
+   "flags": "",
+   "file": "http/cookiejar.py",
+   "options": {}
+  },
+  {
+   "pattern": "^\\s*(\\w+)\\s*",
+   "call": "compile",
+   "flags": "",
+   "file": "logging/config.py",
+   "options": {}
+  },
+  {
+   "pattern": "^\\s*=\\s*([^\\s;,]*)",
+   "call": "compile",
+   "flags": "",
+   "file": "http/cookiejar.py",
+   "options": {}
+  },
+  {
+   "pattern": "^\\s*=\\s*\\\"([^\\\"\\\\]*(?:\\\\.[^\\\"\\\\]*)*)\\\"",
+   "call": "compile",
+   "flags": "",
+   "file": "http/cookiejar.py",
+   "options": {}
+  },
+  {
+   "pattern": "^\\w+:\\w+$",
+   "call": "compile",
+   "flags": "re.UNICODE",
+   "file": "xml/etree/ElementTree.py",
+   "options": {}
+  },
+  {
+   "pattern": "^get(?P<name>.+)$",
+   "call": "compile",
+   "flags": "",
+   "file": "configparser.py",
+   "options": {}
+  },
+  {
+   "pattern": "auth=(.*)",
+   "call": "compile",
+   "flags": "re.I",
+   "file": "smtplib.py",
+   "options": {
+    "ignoreCase": true
+   }
+  },
+  {
+   "pattern": "ns\\d+$",
+   "call": "match",
+   "flags": "",
+   "file": "xml/etree/ElementTree.py",
+   "options": {}
+  }
+ ]
+}

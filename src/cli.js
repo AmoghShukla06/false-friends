@@ -28,12 +28,16 @@ import { scanSchema, SchemaError, SCHEMA_LIMITS } from './schema.js';
 import { availablePythonVersions } from './dialects.js';
 import { findPythons } from './engines.js';
 import { asciiJson, copyFormats } from './format.js';
-import { checkPatternLive, unicodeNames, checkVersionsLive, checkRuntimesLive, checkSchemaLive } from './cli-live.js';
+import {
+  checkPatternLive, unicodeNames, checkVersionsLive, checkRuntimesLive, checkSchemaLive, checkTranslationLive,
+} from './cli-live.js';
+import { translate } from './translate.js';
 import { judgeCandidate } from './candidate.js';
 import { jsFlags } from './options.js';
 import { showString } from './format.js';
 import {
-  renderResult, renderVersions, renderRuntimes, renderSchema, renderTestsWritten, renderCandidate, SCHEMA_ORDER,
+  renderResult, renderVersions, renderRuntimes, renderSchema, renderTestsWritten, renderCandidate, renderTranslation,
+  SCHEMA_ORDER,
 } from './render-text.js';
 
 const USAGE = `false-friends: does this regex mean the same in Python and JavaScript?
@@ -67,6 +71,8 @@ Options
                        meaning. Exit 0 if it passes both proofs, 1 if not
   --js <pattern>       compare two texts of one rule: the pattern argument is
                        read as Python, this one as JavaScript
+  --translate <way>    python-to-js or js-to-python: the same meaning in the
+                       other language, shown only once it is proved
   --json               print the result as JSON
   --no-live            skip the check in the real engines
   --help               show this help
@@ -92,6 +98,7 @@ const OPTIONS = {
   schema: { type: 'string' },
   'fix-candidate': { type: 'string' },
   js: { type: 'string' },
+  translate: { type: 'string' },
   json: { type: 'boolean', default: false },
   'no-live': { type: 'boolean', default: false },
   file: { type: 'string' },
@@ -134,6 +141,7 @@ async function checkPattern(options) {
     ignoreCase: options['ignore-case'], multiline: options.multiline, dotAll: options.dotall,
     ascii: options.ascii, legacy: options['no-u'], mode: options.mode,
   };
+  if (options.translate !== undefined) return checkTranslate(pattern, options, version, config);
   if (options.js !== undefined) return checkPair(pattern, options, version, config);
   if (options['fix-candidate'] !== undefined) return checkCandidate(pattern, options, version, config);
 
@@ -174,6 +182,33 @@ async function checkPattern(options) {
   }
   engines?.stop();
   return exitCode(result);
+}
+
+// ---- translation -------------------------------------------------------------------
+
+const WAYS = { 'python-to-js': 'python', 'js-to-python': 'javascript' };
+const TRANSLATE_EXIT = { translated: 0, refused: 1, 'not-supported': 2, undecided: 2, 'wont-load': 3 };
+
+// Exit 0 translated and proved, 1 refused with a string the best attempt gets wrong, 2 a feature
+// not supported or a proof that did not finish, 3 the source does not load, 4 the real engines
+// contradict the proof.
+async function checkTranslate(pattern, options, version, config) {
+  const from = WAYS[options.translate];
+  if (!from) throw new InputError('Use --translate python-to-js or --translate js-to-python.');
+  const other = ['js', 'fix-candidate', 'versions', 'runtimes', 'tests'].find((o) => options[o]);
+  if (other) throw new InputError(`--translate takes one pattern; it does not go with --${other}.`);
+  if (from === 'javascript' && config.mode !== 'search') {
+    throw new InputError('--mode is the Python operation, so it goes with python-to-js only.');
+  }
+  if (from === 'python' && config.legacy) {
+    throw new InputError('--no-u is JavaScript syntax; it goes with js-to-python.');
+  }
+  const report = translate(pattern, { from, python: version.version, ...config });
+  if (report.ok && !options['no-live']) report.live = await checkTranslationLive(report, version);
+  if (options.json) process.stdout.write(asciiJson(report, 2) + '\n');
+  else process.stdout.write(renderTranslation(report) + '\n');
+  if (report.live?.disagree) return 4;
+  return TRANSLATE_EXIT[report.verdict] ?? 4;
 }
 
 // ---- two texts of one rule -------------------------------------------------------
@@ -271,7 +306,7 @@ function exitCode(result) {
 // ---- whole schemas -------------------------------------------------------------
 
 const PATTERN_ONLY = [
-  'ignore-case', 'multiline', 'dotall', 'ascii', 'no-u', 'runtimes', 'versions', 'fix-candidate', 'js',
+  'ignore-case', 'multiline', 'dotall', 'ascii', 'no-u', 'runtimes', 'versions', 'fix-candidate', 'js', 'translate',
 ];
 
 async function checkSchema(options) {
