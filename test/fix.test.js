@@ -80,6 +80,23 @@ test('--fix-candidate exits 0 for a proved fix, 1 for a refused one, 3 when ther
   assert.equal(json.ok, false);
 });
 
+test('--fix-candidate never blames the candidate for an original it cannot decide (exit 2)', () => {
+  const run = (...args) => spawnSync(process.execPath, ['src/cli.js', '--no-live', '--python', VERSION, ...args],
+    { cwd: new URL('../', import.meta.url), encoding: 'utf8' });
+  const cases = [
+    ['a{1,10000000}', 'a', /^UNDECIDED {6}The original pattern could not be decided \(a repeat count/m],
+    [raw`(a)\1`, 'a', /^NOT SUPPORTED {2}The original pattern uses backreferences/m],
+    [raw`(?<=ab)c`, 'c', /^NOT SUPPORTED {2}The original pattern uses lookbehind/m],
+    [raw`^\d+$`, raw`(a)\1`, /^NOT SUPPORTED {2}The candidate uses backreferences/m],
+  ];
+  for (const [original, candidate, expected] of cases) {
+    const result = run(original, '--fix-candidate', candidate);
+    assert.equal(result.status, 2, `${original} / ${candidate}\n${result.stdout}${result.stderr}`);
+    assert.match(result.stdout, expected);
+    assert.doesNotMatch(result.stdout, /does not load the rewritten pattern/);
+  }
+});
+
 test('a portable pattern is left alone: no SAME pattern is offered a fix', () => {
   for (const pattern of [...SAME, raw`^[0-9]+(?![\s\S])`]) {
     const result = fixOf(pattern);

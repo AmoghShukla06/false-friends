@@ -65,7 +65,7 @@ You need Node 22 or newer. There is nothing to install and no build step. Python
 
 | From the repository root | What you should see | Time on a laptop |
 |---|---|---|
-| `npm run verify` | Scorecard table ending `RESULT: ok`, plus what it does not cover. | About 70 s live |
+| `npm run verify` | Scorecard table ending `RESULT: ok`, plus what it does not cover. | About 80 s live |
 | `npm test` | A summary with `fail 0`. Without Python, two live checks are skipped. | About 30 s live, 49 s recorded |
 | `npm start` | `False Friends is running at http://localhost:8080/  (Ctrl+C to stop)` | Under a second |
 
@@ -92,7 +92,7 @@ $ node src/cli.js --python 3.14 --no-live '^\d+$'
 pattern        ^\d+$
 DIFFERENT      Python 3.14 matches, JavaScript does not
 shortest       "\u0660"  U+0660
-               Proved two ways: left to right and right to left find the same shortest length.
+               Two matchers agree: left to right and right to left find the same shortest length.
 why            Python's \d accepts digits from many scripts. JavaScript's is 0-9 only.
 also           "0\n"  (Python 3.14 only)
                Python's $ also matches just before a newline at the very end. JavaScript's $ matches only at the end.
@@ -108,7 +108,7 @@ $ node src/cli.js --python 3.14 --no-live '^[0-9]+(?![\s\S])'
 pattern        ^[0-9]+(?![\s\S])
 SAME           Python 3.14 and JavaScript agree on every string
 proof          both languages read the pattern identically
-               Proved two ways: left to right and right to left each cover every string.
+               Two matchers agree: left to right and right to left each cover every string.
 ```
 
 Each command took under 0.2 s on Windows with Node 24. Single quotes work in both PowerShell and Bash. With the engines live, the same run ends like this:
@@ -145,9 +145,10 @@ Could ordinary tests have caught these differences? [benchmark.mjs](tools/benchm
 | 16 strings of ordinary values: `""`, `"0"`, `"abc"`, `"example.com"`, `"x@y.z"`... | 0 of 1,085 | 0 of 166 |
 | 32 strings: the same, each also with a final newline | 279 of 1,085 | 0 of 166 |
 | 48 strings: plus 16 Unicode and control characters, including `\u0660` and `\u2028` | 289 of 1,085 | 0 of 166 |
+| A ten-line linter: flag any `\d \w \s \b` (or capital), or an unescaped `$` or `.` | 1,085 of 1,085 | 42 of 166 (false alarms) |
 | False Friends: one shortest string per pattern, built for that pattern | 1,085 of 1,085 | 0 of 166 |
 
-The 1,085 are the patterns False Friends proved DIFFERENT, each confirmed in the real engines, so the last row is true by construction. The table measures what hand-written lists miss, not the tool's own recall. The hand lists miss most cases even with the newline: `$` is a cause in 1,019 patterns, but `"abc\n"` exposes it only where `"abc"` already matched. A pattern like `^[a-z]+-\d+$` needs `"a-0\n"`, and nobody writes that test by hand. The right-hand column checks the proofs from the other side: no hand-written string ever splits a pattern the tool called SAME. [Stored results](docs/benchmark.json) | [Test 18](test/benchmark.test.js)
+The linter is the cheap alternative, and on SchemaStore it finds every difference, because almost every schema pattern ends in `$`. But it is wrong about one SAME pattern in four, it cannot say SAME at all, and it gives neither the string that splits the languages nor a fix. False Friends' row lists the patterns it proved DIFFERENT, each confirmed in the real engines; that row checks consistency, not recall. The hand lists miss most cases even with the newline: `$` is a cause in 1,019 patterns, but `"abc\n"` exposes it only where `"abc"` already matched. A pattern like `^[a-z]+-\d+$` needs `"a-0\n"`, and nobody writes that test by hand. The right-hand column checks the proofs from the other side: no hand-written string ever splits a pattern the tool called SAME. [Stored results](docs/benchmark.json) | [Test 18](test/benchmark.test.js)
 
 ## Claims and proof
 
@@ -336,7 +337,7 @@ The [forward machine](src/machine.js) remembers what may follow Python's end anc
 
 The [reverse machine](src/backward.js) already knows the suffix, so it evaluates nested lookaheads from the inside out. Try the [password example](https://amoghshukla06.github.io/false-friends/#p=%5E%28%3F%3D.%2A%5BA-Z%5D%29%28%3F%3D.%2A%5Cd%29.%7B8%2C%7D%24&python=3.14). A positive lookahead needs a match at the cursor and a negative one needs a failure; neither consumes a character.
 
-The two methods build their transitions independently from a common parser, alphabet and comparison algorithm. The reverse walk checks the forward answer, or takes over with the full budget. Patterns with lookaheads use the reverse search alone. Where both finish, they must agree on the verdict and the shortest length, and both replay their witnesses. Follow-up searches use whichever method settled the result.
+The two methods build their transitions separately but share the parser, alphabet and comparison loop, so they guard against a wrong matcher, not a wrong parse. The parse is checked a different way: the fuzzer and the small-world test run every verdict in the real engines, and the [standalone checker](tools/replay.mjs) replays exported cases without importing any of this code. The reverse walk checks the forward answer, or takes over with the full budget. Patterns with lookaheads use the reverse search alone. Where both finish, they must agree on the verdict and the shortest length, and both replay their witnesses. Follow-up searches use whichever method settled the result.
 
 [Explanations](src/explain.js) switch individual rules off on the specific witness to find each cause. The [rewriter](src/fix.js) changes parsed tokens, keeps literal dollar signs intact and writes exact ranges for classes. Every rewrite must pass two proofs: the two languages agree on it, and JavaScript's original meaning is unchanged. The report can also show a string Python will start or stop accepting.
 

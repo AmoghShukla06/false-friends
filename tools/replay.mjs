@@ -108,9 +108,10 @@ function load(path) {
   if (!Array.isArray(evidence.cases) || evidence.cases.length === 0) fail('no cases: an empty test proves nothing');
   if (evidence.cases.length > MAX_CASES) fail(`more than ${MAX_CASES} cases`);
   evidence.cases.forEach((c, i) => {
-    const codePoint = (n) => Number.isInteger(n) && n >= 0 && n <= 0x10ffff;
+    // Unicode scalar values only: a lone surrogate is not a character either language can be given.
+    const codePoint = (n) => Number.isInteger(n) && n >= 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff);
     if (!Array.isArray(c?.input) || !c.input.every(codePoint)) {
-      fail(`case ${i + 1}: input must be a list of code points`);
+      fail(`case ${i + 1}: input must be a list of Unicode scalar values (no lone surrogates)`);
     }
     for (const r of evidence.runtimes) {
       if (typeof c.expect?.[r] !== 'boolean') fail(`case ${i + 1}: no answer for ${r}`);

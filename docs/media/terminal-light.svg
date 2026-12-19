@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 653" width="1000" height="653" role="img" xml:space="preserve">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 680" width="1000" height="680" role="img" xml:space="preserve">
 <title>Terminal: node src/cli.js on ^\d+$ prints DIFFERENT with the shortest string, the cause and a portable rewrite; the rewrite prints SAME.</title>
 <style>
 text { white-space: pre; } .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; } .serif { font-family: Charter, Cambria, Georgia, serif; }
@@ -16,7 +16,7 @@ text { white-space: pre; } .mono { font-family: ui-monospace, SFMono-Regular, Me
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>
-<rect width="1000" height="653" rx="18" fill="#f6f7fb" stroke="#d9dce8"/>
+<rect width="1000" height="680" rx="18" fill="#f6f7fb" stroke="#d9dce8"/>
 <path d="M0 50H1000" stroke="#d9dce8"/>
 <circle cx="32" cy="25" r="6" fill="#e8590c"/>
 <circle cx="54" cy="25" r="6" fill="#f59f00"/>
@@ -26,8 +26,8 @@ text { white-space: pre; } .mono { font-family: ui-monospace, SFMono-Regular, Me
 <text x="32" y="113" class="mono fade" font-size="18" fill="#1a1d33" style="animation-delay:1.60s">pattern        ^\d+$</text>
 <text x="32" y="140" class="mono fade" font-size="18" fill="#c2255c" font-weight="700" style="animation-delay:1.88s">DIFFERENT      Python 3.14 matches, JavaScript does not</text>
 <text x="32" y="167" class="mono fade" font-size="18" fill="#1a1d33" style="animation-delay:2.16s">shortest       &quot;\u0660&quot;  U+0660</text>
-<text x="32" y="194" class="mono fade" font-size="18" fill="#5a6079" style="animation-delay:2.44s">               Proved two ways: left to right and right to left find the same shortest</text>
-<text x="32" y="221" class="mono fade" font-size="18" fill="#5a6079" style="animation-delay:2.72s">               length.</text>
+<text x="32" y="194" class="mono fade" font-size="18" fill="#5a6079" style="animation-delay:2.44s">               Two matchers agree: left to right and right to left find the same</text>
+<text x="32" y="221" class="mono fade" font-size="18" fill="#5a6079" style="animation-delay:2.72s">               shortest length.</text>
 <text x="32" y="248" class="mono fade" font-size="18" fill="#5a6079" style="animation-delay:3.00s">why            Python's \d accepts digits from many scripts. JavaScript's is 0-9 only.</text>
 <text x="32" y="275" class="mono fade" font-size="18" fill="#5a6079" style="animation-delay:3.28s">also           &quot;0\n&quot;  (Python 3.14 only)</text>
 <text x="32" y="302" class="mono fade" font-size="18" fill="#5a6079" style="animation-delay:3.56s">               Python's $ also matches just before a newline at the very end.</text>
@@ -42,5 +42,6 @@ text { white-space: pre; } .mono { font-family: ui-monospace, SFMono-Regular, Me
 <text x="32" y="545" class="mono fade" font-size="18" fill="#1a1d33" style="animation-delay:7.52s">pattern        ^[0-9]+(?![\s\S])</text>
 <text x="32" y="572" class="mono fade" font-size="18" fill="#1098ad" font-weight="700" style="animation-delay:7.80s">SAME           Python 3.14 and JavaScript agree on every string</text>
 <text x="32" y="599" class="mono fade" font-size="18" fill="#1098ad" style="animation-delay:8.08s">proof          both languages read the pattern identically</text>
-<text x="32" y="626" class="mono fade" font-size="18" fill="#5a6079" style="animation-delay:8.36s">               Proved two ways: left to right and right to left each cover every string.</text>
+<text x="32" y="626" class="mono fade" font-size="18" fill="#5a6079" style="animation-delay:8.36s">               Two matchers agree: left to right and right to left each cover every</text>
+<text x="32" y="653" class="mono fade" font-size="18" fill="#5a6079" style="animation-delay:8.64s">               string.</text>
 </svg>

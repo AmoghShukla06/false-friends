@@ -155,7 +155,11 @@ test('an empty case list, and broken files, fail with a clear message', async ()
     [{ ...evidence, runtimes: ['ruby'] }, /unknown runtime "ruby"/],
     [
       { ...evidence, cases: [{ input: [0x110000], expect: evidence.cases[0].expect }] },
-      /input must be a list of code points/,
+      /input must be a list of Unicode scalar values/,
+    ],
+    [
+      { ...evidence, cases: [{ input: [0xd800], expect: evidence.cases[0].expect }] },
+      /input must be a list of Unicode scalar values \(no lone surrogates\)/,
     ],
     [{ ...evidence, cases: [{ input: [0x30], expect: { javascript: true } }] }, /no answer for 3\.12/],
     [{ ...evidence, python: { ...evidence.python, function: 'eval' } }, /python\.function must be/],

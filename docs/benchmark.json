@@ -25,5 +25,11 @@
       "missed": 796,
       "flagged": 0
     }
+  },
+  "linter": {
+    "rule": "flag \\d \\w \\s \\b or a capital anywhere, or an unescaped $ or . outside a class",
+    "caught": 1085,
+    "missed": 0,
+    "falseAlarms": 42
   }
 }

@@ -96,6 +96,31 @@ export function splitRows(install, rows) {
   return result;
 }
 
+// A ten-line linter, the cheap alternative a reviewer suggests: flag any pattern that uses a part
+// whose meaning differs between the languages somewhere: \d \w \s \b or their capitals anywhere,
+// or an unescaped `$` or `.` outside a class. It gives no string and no fix, and it cannot tell a
+// pattern where the part is harmless from one where it splits the languages.
+export function naiveLint(pattern) {
+  let inClass = false;
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i];
+    if (c === '\\') {
+      if ('dwsbDWSB'.includes(pattern[i + 1] ?? '')) return true;
+      i++;
+    } else if (inClass) {
+      if (c === ']') inClass = false;
+    } else if (c === '[') {
+      inClass = true;
+      // A `]` first in a class is a literal in Python; skip it so it does not end the class.
+      if (pattern[i + 1] === '^') i++;
+      if (pattern[i + 1] === ']') i++;
+    } else if (c === '$' || c === '.') {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function benchmark(install) {
   const census = JSON.parse(readFileSync(new URL('docs/census.json', ROOT), 'utf8'));
   const rows = census.rows.filter((r) => r.verdict === 'different' || r.verdict === 'same');
@@ -117,6 +142,18 @@ export function benchmark(install) {
     different: census.verdicts.different,
     same: census.verdicts.same,
     lists,
+    linter: lintRows(rows, census.verdicts.different),
+  };
+}
+
+function lintRows(rows, different) {
+  const flagged = rows.filter((r) => naiveLint(r.pattern));
+  const caught = flagged.filter((r) => r.verdict === 'different').length;
+  return {
+    rule: 'flag \\d \\w \\s \\b or a capital anywhere, or an unescaped $ or . outside a class',
+    caught,
+    missed: different - caught,
+    falseAlarms: flagged.filter((r) => r.verdict === 'same').length,
   };
 }
 

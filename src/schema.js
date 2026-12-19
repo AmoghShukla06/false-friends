@@ -20,6 +20,8 @@ export const SCHEMA_LIMITS = {
   bytes: 20 * 1024 * 1024,
   depth: 256,
   patterns: 20000,
+  // A whole scan stops after this long; patterns not reached are reported UNDECIDED, never skipped silently.
+  seconds: 120,
 };
 
 export class SchemaError extends Error {}
@@ -35,13 +37,32 @@ export function pointer(keys) {
   return keys.map((k) => `/${String(k).replaceAll('~', '~0').replaceAll('/', '~1')}`).join('');
 }
 
+/** The size of `text` in UTF-8 bytes, which is what a file size limit means. */
+export function utf8Length(text) {
+  let bytes = text.length;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
+      bytes += 2; // a surrogate pair: 4 bytes for 2 units
+      i++;
+    } else if (code >= 0x800) {
+      bytes += 2;
+    } else if (code >= 0x80) {
+      bytes += 1;
+    }
+  }
+  return bytes;
+}
+
 /**
  * Read JSON strictly: standard JSON only, no duplicate keys, limited depth.
  * @throws {SchemaError} with the line and column of the problem
  */
 export function readJson(text, limits = SCHEMA_LIMITS) {
   if (typeof text !== 'string') throw new SchemaError('The schema must be text.');
-  if (text.length > limits.bytes) throw new SchemaError(`The file is larger than ${limits.bytes / 1024 / 1024} MB.`);
+  if (utf8Length(text) > limits.bytes) {
+    throw new SchemaError(`The file is larger than ${limits.bytes / 1024 / 1024} MB.`);
+  }
   const reader = new JsonReader(text, limits);
   const result = reader.value([]);
   reader.space();
@@ -49,7 +70,8 @@ export function readJson(text, limits = SCHEMA_LIMITS) {
   return result;
 }
 
-const LITERAL = /^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/;
+// Sticky: read at the current position with no window, so a number of any length is read whole.
+const LITERAL = /(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/y;
 
 // One pass over the text. Each method reads one JSON form starting at `at`, and
 // leaves `at` just after it. `path` is where the value sits, for the messages.
@@ -80,7 +102,8 @@ class JsonReader {
     if (c === '{') return this.object(path);
     if (c === '[') return this.array(path);
     if (c === '"') return this.string();
-    const literal = LITERAL.exec(this.text.slice(this.at, this.at + 400));
+    LITERAL.lastIndex = this.at;
+    const literal = LITERAL.exec(this.text);
     if (!literal) {
       this.fail(this.at >= this.text.length ? 'the text ends too soon' : `unexpected ${JSON.stringify(c)}`);
     }
@@ -204,7 +227,15 @@ export function scanSchema(text, options = {}) {
     byPattern.get(found.pattern).push(found.path);
   }
   const { schemaLimits, ...analyzeOptions } = options;
-  const rows = [...byPattern].map(([pattern, paths]) => ({ pattern, paths, result: analyze(pattern, analyzeOptions) }));
+  const stopAt = Date.now() + limits.seconds * 1000;
+  const rows = [...byPattern].map(([pattern, paths]) => {
+    if (Date.now() > stopAt) {
+      const reason = `the scan's time budget of ${limits.seconds} s ran out before this pattern`;
+      const result = { pattern, python: options.python, verdict: 'undecided', reason, checkedLength: -1 };
+      return { pattern, paths, result };
+    }
+    return { pattern, paths, result: analyze(pattern, analyzeOptions) };
+  });
   const counts = {};
   for (const row of rows) counts[row.result.verdict] = (counts[row.result.verdict] ?? 0) + 1;
   return { patterns: patterns.length, distinct: rows.length, problems, rows, counts };

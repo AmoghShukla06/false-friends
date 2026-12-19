@@ -88,8 +88,8 @@ export function provedText(result) {
   const methods = result.methods ?? [];
   if (methods.length === 2) {
     return result.verdict === 'same'
-      ? 'Proved two ways: left to right and right to left each cover every string.'
-      : 'Proved two ways: left to right and right to left find the same shortest length.';
+      ? 'Two matchers agree: left to right and right to left each cover every string.'
+      : 'Two matchers agree: left to right and right to left find the same shortest length.';
   }
   if (methods.length !== 1) return null;
   const way = DIRECTIONS[methods[0]];

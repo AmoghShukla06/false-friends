@@ -153,11 +153,12 @@ export function renderCandidate(report) {
   out.row('pattern', shorten(report.original));
   out.row('candidate', shorten(report.candidate));
   if (report.refusal) {
-    out.row('REFUSED', report.refusal);
+    const label = { 'not-supported': 'NOT SUPPORTED', undecided: 'UNDECIDED' }[report.originalVerdict] ?? 'REFUSED';
+    out.row(label, report.refusal);
     return out.text();
   }
   const verdict = report.ok ? 'it passes both proofs: a safe portable version' : report.reason;
-  out.row(report.ok ? 'ACCEPTED' : 'REFUSED', verdict);
+  out.row(report.ok ? 'ACCEPTED' : report.undecidable ? 'NOT SUPPORTED' : 'REFUSED', verdict);
   const proofs = describeProofs(report);
   out.row('proof 1', proofs.agree);
   out.row('proof 2', proofs.unchanged);

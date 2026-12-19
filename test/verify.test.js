@@ -162,4 +162,22 @@ test('README test counts and verify time match docs/scorecard.json when present'
   assert.ok(readme.includes(`${card.numberedTests} numbered tests`), `README missing "${card.numberedTests} numbered"`);
   const timeText = `took ${card.durationSeconds.toFixed(1)} s`;
   assert.ok(readme.includes(timeText), `README missing "${timeText}"`);
+  // The quick-start table rounds the same number to the nearest 10 s.
+  const about = `About ${Math.round(card.durationSeconds / 10) * 10} s live`;
+  assert.ok(readme.includes(about), `README quick-start row should say "${about}"`);
+});
+
+test('every BUILD_LOG row gives the time of its own commit (where git has that commit)', (t) => {
+  const log = readFileSync(join(ROOT, 'docs', 'BUILD_LOG.md'), 'utf8');
+  const rows = [...log.matchAll(/^\| `([0-9a-f]{7})` \| (\d{4}-\d\d-\d\d \d\d:\d\d) \|/gm)];
+  assert.ok(rows.length > 0, 'no rows found');
+  let checked = 0;
+  for (const [, hash, logged] of rows) {
+    const git = spawnSync('git', ['log', '-1', '--format=%ad', '--date=format:%Y-%m-%d %H:%M', hash],
+      { cwd: ROOT, encoding: 'utf8', env: { ...process.env, TZ: 'Asia/Kolkata' } });
+    if (git.status !== 0 || !git.stdout.trim()) continue; // a shallow clone may not have it
+    assert.equal(logged, git.stdout.trim(), `BUILD_LOG time for ${hash}`);
+    checked++;
+  }
+  if (checked === 0) t.skip('git history is not available here');
 });

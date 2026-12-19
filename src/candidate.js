@@ -21,6 +21,15 @@ export function judgeCandidate(original, candidate, { python, config = {}, limit
   const base = { original, candidate, python };
   const before = analyze(original, { ...config, python });
   const suggested = before.fix?.pattern ?? null;
+  if (before.verdict === 'not-supported' || before.verdict === 'undecided') {
+    // The original's own meaning is unknown, so no candidate can be held to it. Say so about the
+    // original, never about the candidate.
+    const why = before.verdict === 'not-supported'
+      ? `uses ${before.feature}, which cannot be compared yet`
+      : `could not be decided (${before.reason})`;
+    return { ...base, ok: false, suggested, undecidable: true, originalVerdict: before.verdict,
+      refusal: `The original pattern ${why}, so there is no proved meaning for a fix to keep.` };
+  }
   if (!before.javascriptLoads) {
     // Proof 2 keeps JavaScript's meaning; with no meaning to keep, there is nothing to prove.
     return { ...base, ok: false, suggested, refusal: 'JavaScript does not load the original pattern, so there is'
@@ -31,7 +40,8 @@ export function judgeCandidate(original, candidate, { python, config = {}, limit
   if (agreeVerdict === 'not-supported' || agreeVerdict === 'wont-load') {
     const what = agreeVerdict === 'wont-load' ? 'does not load in both languages'
       : `uses ${featureOf(candidate, python, config)}, which cannot be compared yet`;
-    return { ...base, ok: false, suggested, proofs, failed: 'agree', reason: `The candidate ${what}.` };
+    return { ...base, ok: false, suggested, proofs, failed: 'agree', reason: `The candidate ${what}.`,
+      undecidable: agreeVerdict === 'not-supported' };
   }
   const failed = proofs.ok ? undefined : agreeVerdict === 'same' ? 'unchanged' : 'agree';
   return { ...base, ok: proofs.ok, suggested, proofs, failed, reason: proofs.reason };
@@ -68,5 +78,6 @@ function unchangedLine(unchanged) {
     return `failed: ${showString(unchanged.witness)} ${when}`;
   }
   if (unchanged.verdict === 'undecided') return 'did not finish: the search ran out of budget';
+  if (unchanged.verdict === 'not-supported') return `not reached: the candidate uses ${unchanged.feature}`;
   return 'not reached: the candidate could not be read as JavaScript';
 }

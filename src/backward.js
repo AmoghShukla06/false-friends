@@ -181,7 +181,12 @@ export class Backward {
   matches(text) {
     this.work = 0;
     let s = this.initial();
-    for (const c of Array.from(text).reverse()) s = this.step(s, this.alphabet.groupOf(c.codePointAt(0)));
+    for (const c of Array.from(text).reverse()) {
+      const group = this.alphabet.groupOf(c.codePointAt(0));
+      // The same guard as Machine.matches: the model covers Unicode scalar values only.
+      if (group < 0) throw new Error('strings with lone surrogates are outside the scope of this tool');
+      s = this.step(s, group);
+    }
     return this.acceptsAtEnd(s);
   }
 }

@@ -53,6 +53,9 @@ const CASES = [
   ['two patterns', ['a', 'b'], undefined, 3, 'single quotes'],
   ['unknown Python version', ['--python', '2.7', 'a'], undefined, 3, 'not supported'],
   ['missing file', ['--file', 'no/such/file.txt'], undefined, 3, 'no such file'],
+  ['a folder given as --file', ['--file', 'src'], undefined, 3, 'that is a folder, not a file'],
+  ['--tests onto an existing file', ['--tests', 'package.json', '^[0-9]+$'], undefined, 3, 'already there'],
+  ['--tests through a file', ['--tests', 'package.json/out', '^[0-9]+$'], undefined, 3, 'part of that path is a file'],
   // Huge
   ['100,000 characters', ['-'], 'a'.repeat(100000), 2, 'longer than 4,096'],
   // Real Python gives up with a RecursionError, so live it is WON'T LOAD;

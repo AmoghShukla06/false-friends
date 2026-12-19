@@ -43,5 +43,5 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `71dd5dd` | 2026-12-19 12:55 | Added generated animated SVGs, two-ink page styling, and clearer README. |
 | `de313bf` | 2026-12-19 13:35 | Added `--fix-candidate`, hand-written-test benchmark, and above-the-fold layout. |
 | `c4face0` | 2026-12-19 16:40 | Added `npm run verify` scorecard, break-it table, seeded fuzzer, threat/limit docs, Tour and Pages test. |
-| `a6dfe15` | 2026-12-19 18:10 | Tested the threat model's claims (`threats.test.js`), made the tour the first thing to click, and let `verify --record` run after a test change. |
-| `6a6f860` | 2026-12-19 18:50 | Fuzzer: half the patterns now use only syntax both engines load (WON'T LOAD fell from 79% to 38%), and every SAME answer is checked on 38 probe strings in both real engines. 20,000 patterns, 0 disagreements. |
+| `a6dfe15` | 2026-12-19 16:53 | Tested the threat model's claims (`threats.test.js`), made the tour the first thing to click, and let `verify --record` run after a test change. |
+| `6a6f860` | 2026-12-19 17:09 | Fuzzer: half the patterns now use only syntax both engines load (WON'T LOAD fell from 79% to 38%), and every SAME answer is checked on 38 probe strings in both real engines. 20,000 patterns, 0 disagreements. |

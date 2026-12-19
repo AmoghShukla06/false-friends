@@ -557,6 +557,11 @@ a.docs { font: 0.88rem var(--sans); white-space: nowrap; }
   .inks { display: none; }
 }
 
+/* Very narrow phones: the tour steps stack, so no word is cut off. */
+@media (max-width: 22rem) {
+  .tour-steps { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 600px) {
   .runtime-grid td, .runtime-grid th { padding-right: 0.45rem; }
   .runtime-grid td.answer .how { display: none; }

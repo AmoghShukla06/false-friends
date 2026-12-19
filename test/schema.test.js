@@ -241,3 +241,25 @@ test('census: a sample of rows gives the same verdict and string with the code a
     if (row.verdict === 'different') assert.equal(now.witness, row.witness, row.pattern);
   }
 });
+
+test('a number of any length is read whole, and the size limit counts UTF-8 bytes', () => {
+  for (const digits of [451, 100000]) {
+    const schema = `{"examples": [${'9'.repeat(digits)}], "pattern": "^a"}`;
+    assert.equal(scanSchema(schema, { python: '3.14' }).distinct, 1, `${digits} digits`);
+  }
+  // 4 bytes in UTF-8, 2 units in JavaScript: the limit is about bytes on disk.
+  const emoji = String.fromCodePoint(0x1f600);
+  const limits = { bytes: 10 };
+  assert.doesNotThrow(() => readJson(`"${emoji}${emoji}"`, { ...limits, depth: 4 }));
+  assert.throws(() => readJson(`"${emoji}${emoji}${emoji}"`, { ...limits, depth: 4 }), /larger than/);
+});
+
+test('a scan that runs out of time reports the rest UNDECIDED, never skips them', () => {
+  const schema = JSON.stringify({ properties: { a: { pattern: '^a$' }, b: { pattern: '^b$' } } });
+  const report = scanSchema(schema, { python: '3.14', schemaLimits: { seconds: -1 } });
+  assert.equal(report.distinct, 2);
+  for (const row of report.rows) {
+    assert.equal(row.result.verdict, 'undecided');
+    assert.match(row.result.reason, /time budget of -1 s ran out/);
+  }
+});

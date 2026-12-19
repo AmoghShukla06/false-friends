@@ -14,7 +14,7 @@
 // Proof 1 alone is not enough. ^0(?![\s\S]) is portable, but it is no fix for ^\d$.
 
 import { anchorMode } from './options.js';
-import { parse } from './parse.js';
+import { parse, Unsupported, LimitReached } from './parse.js';
 import { python, javascript } from './dialects.js';
 import { SCALARS, MAX_CODE_POINT } from './charset.js';
 import { showString } from './format.js';
@@ -155,8 +155,11 @@ export function checkFix(original, candidate, version, limits, { analyze, compar
       const acceptedBy = outcome.matchedBy === 'python' ? 'original' : 'candidate';
       Object.assign(unchanged, { witness: outcome.witness, acceptedBy });
     }
-  } catch {
-    unchanged = { verdict: 'wont-load' };
+  } catch (error) {
+    // Only a real syntax error means "does not load"; a feature or a size limit is named as such.
+    if (error instanceof Unsupported) unchanged = { verdict: 'not-supported', feature: error.feature };
+    else if (error instanceof LimitReached) unchanged = { verdict: 'undecided', reason: error.message };
+    else unchanged = { verdict: 'wont-load' };
   }
 
   const proofs = { agree, javascriptUnchanged: unchanged, samples: result.samples ?? [] };
@@ -182,6 +185,9 @@ function unchangedFailure(unchanged) {
   }
   if (unchanged.verdict === 'undecided') {
     return "The proof that JavaScript's meaning is unchanged did not finish in time.";
+  }
+  if (unchanged.verdict === 'not-supported') {
+    return `The rewritten pattern uses ${unchanged.feature}, not supported yet.`;
   }
   return 'JavaScript does not load the rewritten pattern.';
 }

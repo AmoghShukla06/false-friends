@@ -16,14 +16,14 @@
 // checks in real engines from src/cli-live.js.
 
 import { parseArgs } from 'node:util';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { analyze } from './analyze.js';
 import { acrossVersions } from './versions.js';
 import { runtimeMap } from './runtimes.js';
 import { evidenceFiles, cannotExport } from './evidence.js';
-import { scanSchema, SchemaError } from './schema.js';
+import { scanSchema, SchemaError, SCHEMA_LIMITS } from './schema.js';
 import { availablePythonVersions } from './dialects.js';
 import { findPythons } from './engines.js';
 import { asciiJson, copyFormats } from './format.js';
@@ -138,6 +138,7 @@ async function checkPattern(options) {
     result.versions = acrossVersions(pattern, config);
     if (live) await checkVersionsLive(pattern, result.versions, config);
   }
+  if (options.tests) checkTestsFolder(options.tests);
   if (options.runtimes || options.tests) {
     result.runtimes = runtimeMap(pattern, config);
     if (live) await checkRuntimesLive(pattern, result.runtimes, config);
@@ -147,7 +148,14 @@ async function checkPattern(options) {
     engines = await checkPatternLive(result, version);
     result = engines.result;
   }
-  if (options.tests) await writeTests(result, options.tests);
+  if (options.tests) {
+    try {
+      await writeTests(result, options.tests);
+    } catch (error) {
+      engines?.stop(); // live engine workers would otherwise keep the process running
+      throw error;
+    }
+  }
 
   if (options.json) {
     process.stdout.write(asciiJson(forJson(result), 2) + '\n');
@@ -163,6 +171,30 @@ async function checkPattern(options) {
   return exitCode(result);
 }
 
+// Refuses a --tests path that can never be a folder, before any engine starts: an existing file, or
+// a path that runs through a file.
+function checkTestsFolder(folderName) {
+  let path = resolve(folderName);
+  for (;;) {
+    let stats = null;
+    try {
+      stats = statSync(path);
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        throw new InputError(`Cannot write the tests to ${folderName}: ${fileProblem(error)}`);
+      }
+    }
+    if (stats) {
+      if (stats.isDirectory()) return;
+      const problem = path === resolve(folderName) ? { code: 'EEXIST' } : { code: 'ENOTDIR' };
+      throw new InputError(`Cannot write the tests to ${folderName}: ${fileProblem(problem)}`);
+    }
+    const parent = dirname(path);
+    if (parent === path) return;
+    path = parent;
+  }
+}
+
 // The --runtimes inputs as three test files, or a note saying why there are none.
 async function writeTests(result, folderName) {
   const problem = cannotExport(result.runtimes);
@@ -171,9 +203,19 @@ async function writeTests(result, folderName) {
     return;
   }
   const folder = resolve(folderName);
-  mkdirSync(folder, { recursive: true });
+  const cannotWrite = (error) => new InputError(`Cannot write the tests to ${folderName}: ${fileProblem(error)}`);
+  // The folder first, so a bad path is refused before any engine runs.
+  try {
+    mkdirSync(folder, { recursive: true });
+  } catch (error) {
+    throw cannotWrite(error);
+  }
   const files = await evidenceFiles(result.runtimes);
-  for (const [name, text] of Object.entries(files)) writeFileSync(join(folder, name), text);
+  try {
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(folder, name), text);
+  } catch (error) {
+    throw cannotWrite(error);
+  }
   result.testsWritten = Object.keys(files).map((name) => join(folder, name));
 }
 
@@ -210,7 +252,7 @@ async function checkSchema(options) {
     throw new InputError('A JSON Schema fixes how its patterns are used: re.search(pattern, text) against '
       + 'new RegExp(pattern, "u").test(text). Only --python, --json and --no-live go with --schema.');
   }
-  const text = decode(readBytes(options.schema), options.schema);
+  const text = decode(readBytes(options.schema, SCHEMA_LIMITS.bytes), options.schema);
   const version = await choosePython(options.python);
   let report;
   try {
@@ -258,8 +300,9 @@ function schemaExitCode(results) {
 
 // ---- your own fix ----------------------------------------------------------------
 
-// Exit 0 if the candidate passes both proofs, 1 if a proof fails, 2 if a proof did not finish,
-// 3 if there is nothing to prove (JavaScript cannot load the original), 4 if a real engine
+// Exit 0 if the candidate passes both proofs, 1 if a proof fails, 2 if a proof did not finish or a
+// pattern uses a feature not supported yet (the original or the candidate), 3 if there is nothing
+// to prove (JavaScript cannot load the original), 4 if a real engine
 // contradicts the calculation.
 async function checkCandidate(pattern, options, version, config) {
   if (options.versions || options.runtimes || options.tests) {
@@ -270,9 +313,11 @@ async function checkCandidate(pattern, options, version, config) {
   if (options.json) process.stdout.write(asciiJson(report, 2) + '\n');
   else process.stdout.write(renderCandidate(report) + '\n');
   if (report.live?.disagree) return 4;
+  if (report.undecidable) return 2;
   if (report.refusal) return 3;
   if (report.ok) return 0;
-  const undecided = [report.proofs.agree, report.proofs.javascriptUnchanged].some((p) => p.verdict === 'undecided');
+  const proofs = [report.proofs.agree, report.proofs.javascriptUnchanged];
+  const undecided = proofs.some((p) => p.verdict === 'undecided' || p.verdict === 'not-supported');
   return undecided ? 2 : 1;
 }
 
@@ -318,7 +363,7 @@ async function readPattern(options) {
   const positionals = options.positionals;
   if (options.file !== undefined) {
     if (positionals.length) throw new InputError('Give a pattern or --file, not both.');
-    return stripFinalNewline(decode(readBytes(options.file), options.file), notes);
+    return stripFinalNewline(decode(readBytes(options.file, MAX_PATTERN_FILE), options.file), notes);
   }
   if (positionals.length > 1) {
     throw new InputError(`Expected one pattern but got ${positionals.length}. Put the whole pattern in single quotes.`);
@@ -335,12 +380,33 @@ async function readPattern(options) {
   return { pattern: answer, notes };
 }
 
-function readBytes(path) {
+// A pattern is at most 4,096 characters, so a pattern file over 64 KiB is never needed.
+const MAX_PATTERN_FILE = 64 * 1024;
+
+// Checks the size before reading, so a huge file is refused without being loaded.
+function readBytes(path, maxBytes) {
   try {
+    const size = statSync(path).size;
+    if (size > maxBytes) throw new InputError(`${path} is ${size.toLocaleString('en-US')} bytes; the limit is `
+      + `${maxBytes.toLocaleString('en-US')}.`);
     return readFileSync(path);
   } catch (error) {
-    throw new InputError(`Cannot read ${path}: ${error.code === 'ENOENT' ? 'no such file' : error.message}`);
+    if (error instanceof InputError) throw error;
+    throw new InputError(`Cannot read ${path}: ${fileProblem(error)}`);
   }
+}
+
+// One plain sentence for the file errors people meet, the system's own words for the rest.
+function fileProblem(error) {
+  const words = {
+    ENOENT: 'no such file or folder',
+    EEXIST: 'a file with that name is already there',
+    ENOTDIR: 'part of that path is a file, not a folder',
+    EISDIR: 'that is a folder, not a file',
+    EACCES: 'permission denied',
+    EPERM: 'permission denied',
+  };
+  return words[error.code] ?? error.message;
 }
 
 // Text editors and `echo` add one newline at the end of a file or pipe. It is
