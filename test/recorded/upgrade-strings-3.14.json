@@ -1,0 +1,23 @@
+{
+  "^\\d+$": {"\ud803\udd40":true,"\ud807\udde0":false},
+  "^\\w+$": {"\ud87a\udff0":true,"\u1c89":true,"\u088f":false},
+  "\\b\\w+\\b": {"\ud87a\udff0":true,"\u1c89":true,"\u088f":false},
+  "\\W": {"\ud87a\udff0":false,"\u1c89":false,"\u088f":true},
+  "[^\\d]": {"\ud803\udd40":false,"\ud807\udde0":true},
+  "\\D+$": {"\ud803\udd40":false,"\ud807\udde0":true},
+  "^(?:\\w|-)+$": {"\ud87a\udff0":true,"\u1c89":true,"\u088f":false},
+  "\\B": {"\ud87a\udff0":false,"":true,"\u088f":true},
+  "^[\\w.]+@[\\w.]+$": {"0@\ud87a\udff0":true,"0@\u1c89":true,"0@\u088f":false},
+  "^\\d{3}-\\d{4}$": {"000-000\ud803\udd40":true,"000-000\ud807\udde0":false},
+  "a\\b": {"a\ud87a\udff0":false,"a\u1c89":false,"a\u088f":true},
+  "[\\d\\w]": {"\ud87a\udff0":true,"\u1c89":true,"\u088f":false},
+  "(?=\\w)\\D": {"\ud87a\udff0":true,"\u1c89":true,"\u088f":false},
+  "^(?!\\d)\\w+$": {"\ud87a\udff0":true,"\u1c89":true,"\u088f":false},
+  "^[\\w\\-.]+$": {"\ud87a\udff0":true,"\u1c89":true,"\u088f":false},
+  "^\\d+(\\.\\d+|\\*)?$": {"\ud803\udd40":true,"\ud807\udde0":false},
+  "(npm|pnpm|yarn|bun|aube|nub|utoo)@\\d+\\.\\d+\\.\\d+(-.+)?": {"bun@0.0.\ud803\udd40":true,"bun@0.0.\ud807\udde0":false},
+  "^CVE-\\d{4}-\\d{4,7}$": {"CVE-0000-000\ud803\udd40":true,"CVE-0000-000\ud807\udde0":false},
+  "^\\d+\\.\\d+\\.\\d+(?:[+-]\\S+)?$": {"0.0.\ud803\udd40":true,"0.0.\ud807\udde0":false},
+  "^(?:(?:>=|>|<=|<)\\d+\\.\\d+\\.\\d+(?:[+-]\\S+)?\\s*)+$": {"<0.0.\ud803\udd40":true,"<0.0.\ud807\udde0":false},
+  "^\\^\\d+\\.\\d+\\.\\d+(?:[+-]\\S+)?$": {"^0.0.\ud803\udd40":true,"^0.0.\ud807\udde0":false}
+}

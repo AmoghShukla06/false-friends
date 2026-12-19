@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { nonDefault, jsFlags, pythonCall, javascriptCall } from './options.js';
 import { analyze } from './analyze.js';
+import { acrossVersions } from './versions.js';
 import { availablePythonVersions, whyOf } from './dialects.js';
 import { JavaScriptEngine, PythonEngine, findPythons } from './engines.js';
 import { checkLive } from './live.js';
@@ -36,6 +37,8 @@ Options
   --ascii              Python re.ASCII
   --no-u               JavaScript legacy syntax and UTF-16 code units
   --mode <operation>   Python search (default), match or fullmatch
+  --versions           also answer for every Python version, and show what
+                       changes on each upgrade
   --json               print the result as JSON
   --no-live            skip the check in the real engines
   --help               show this help
@@ -69,6 +72,7 @@ async function main(argv) {
         ascii: { type: 'boolean' },
         'no-u': { type: 'boolean' },
         mode: { type: 'string', default: 'search' },
+        versions: { type: 'boolean', default: false },
         json: { type: 'boolean', default: false },
         'no-live': { type: 'boolean', default: false },
         file: { type: 'string' },
@@ -87,9 +91,14 @@ async function main(argv) {
   const { pattern, notes } = await readPattern(options);
   const version = await choosePython(options.python);
   if (!['search', 'match', 'fullmatch'].includes(options.mode)) throw new InputError('Use --mode search, match or fullmatch.');
-  let result = analyze(pattern, { python: version.version, ignoreCase: options['ignore-case'],
-    multiline: options.multiline, dotAll: options.dotall, ascii: options.ascii, legacy: options['no-u'], mode: options.mode });
+  const config = { ignoreCase: options['ignore-case'], multiline: options.multiline, dotAll: options.dotall,
+    ascii: options.ascii, legacy: options['no-u'], mode: options.mode };
+  let result = analyze(pattern, { python: version.version, ...config });
   result.notes = [...notes, ...(result.notes ?? [])];
+  if (options.versions) {
+    result.versions = acrossVersions(pattern, config);
+    if (!options['no-live']) await checkVersionsLive(pattern, result.versions, config);
+  }
 
   let python = null;
   let javascript = null;
@@ -109,7 +118,7 @@ async function main(argv) {
     process.stdout.write(asciiJson(forJson(result), 2) + '\n');
   } else {
     const names = python && result.verdict === 'different' ? await safeNames(python, result) : null;
-    process.stdout.write(render(result, names) + '\n');
+    process.stdout.write(render(result, names) + (result.versions ? '\n' + renderVersions(result.versions) : '') + '\n');
   }
   python?.stop();
   javascript?.stop();
@@ -185,6 +194,62 @@ async function safeNames(python, result) {
   } catch {
     return null;
   }
+}
+
+// Every string that changes meaning on an upgrade is run in both Pythons, when
+// both are installed here. Each answer is real Python's, never the tool's.
+async function checkVersionsLive(pattern, report, config) {
+  const engines = new Map();
+  const engineFor = async (version) => {
+    if (!engines.has(version)) {
+      const [install] = findPythons(version);
+      let engine = install ? new PythonEngine(install) : null;
+      try {
+        if (engine) await engine.ready();
+      } catch {
+        engine = null;
+      }
+      engines.set(version, engine);
+    }
+    return engines.get(version);
+  };
+  for (const change of report.changes) {
+    if (change.verdict !== 'different') continue;
+    change.live = {};
+    for (const version of [change.from, change.to]) {
+      const engine = await engineFor(version);
+      change.live[version] = engine ? (await engine.check(pattern, [change.witness], config)).results?.[0] ?? null : null;
+      // The newer Python knows the newer characters' names.
+      if (engine && version === change.to) change.names = await engine.names(change.witness).catch(() => undefined);
+    }
+  }
+  for (const engine of engines.values()) engine?.stop();
+}
+
+const VERSION_WORDS = { same: 'SAME', different: 'DIFFERENT', 'wont-load': "WON'T LOAD", 'not-supported': 'NOT SUPPORTED', undecided: 'UNDECIDED', error: 'ERROR' };
+
+/** The answer for every Python version, then what changes on each upgrade. */
+function renderVersions(report) {
+  const lines = [];
+  const row = (label, text) => lines.push(`${label.padEnd(15)}${text}`);
+  report.versions.forEach((v, k) => {
+    const who = v.verdict === 'different' ? `  ${showString(v.witness)}, ${v.matchedBy === 'python' ? 'Python' : 'JavaScript'} only` : '';
+    row(k === 0 ? 'every version' : '', `Python ${v.python} (Unicode ${v.unicode.replace(/\.0$/, '')})  ${VERSION_WORDS[v.verdict] ?? v.verdict}${who}`);
+  });
+  report.changes.forEach((c, k) => {
+    const label = k === 0 ? 'upgrades' : '';
+    const step = `${c.from} to ${c.to}`;
+    if (c.verdict === 'same') row(label, `${step}: same meaning, proved for every string`);
+    else if (c.verdict === 'different') {
+      row(label, `${step}: changes. ${describe(c.witness, c.names)} matches only in ${c.matchedBy}`);
+      if (c.live) {
+        const said = (v) => (c.live[v] === null ? 'not installed' : c.live[v] ? 'match' : 'no match');
+        row('', `run live: Python ${c.from}: ${said(c.from)}    Python ${c.to}: ${said(c.to)}`);
+      }
+    } else if (c.verdict === 'wont-load') row(label, `${step}: ${c.loadsIn ? `loads only in ${c.loadsIn}` : 'neither loads it'}`);
+    else row(label, `${step}: ${VERSION_WORDS[c.verdict] ?? c.verdict}${c.reason ? `, ${c.reason}` : ''}`);
+  });
+  return lines.join('\n');
 }
 
 // ---- text output -------------------------------------------------------------

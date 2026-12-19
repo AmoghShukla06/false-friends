@@ -100,6 +100,18 @@ test('hostile input: --json prints parseable ASCII JSON', async () => {
   assert.equal(result.witness.codePointAt(0), 0xaa);
 });
 
+test('hostile input: --versions on the command line, text and JSON', async () => {
+  const json = await cli(['--versions', '--no-live', '--json', raw`^\d+$`]);
+  assertNoCrash(json, '--versions --json');
+  const report = JSON.parse(json.stdout).versions;
+  assert.deepEqual(report.changes.map((c) => `${c.from}>${c.to} ${c.verdict}`), ['3.12>3.13 same', '3.13>3.14 different', '3.14>3.15 different']);
+  const text = await cli(['--versions', '--no-live', raw`^\d+$`]);
+  assertNoCrash(text, '--versions');
+  assert.match(text.stdout, /every version  Python 3\.12 \(Unicode 15\.0\)  DIFFERENT/);
+  assert.match(text.stdout, /3\.13 to 3\.14: changes\. .*U\+10D40.* matches only in 3\.14/);
+  for (const bad of ['(', '(?<=a)b', 'a'.repeat(5000)]) assertNoCrash(await cli(['--versions', '--no-live', bad]), `--versions ${bad.slice(0, 10)}`);
+});
+
 test('hostile input: analyze() never throws, whatever it is given', () => {
   const inputs = [undefined, null, 42, {}, [], 'a'.repeat(5000), nested(100), raw`\u{110000}`, String.fromCharCode(0xdc00) + 'a'];
   for (const input of inputs) {

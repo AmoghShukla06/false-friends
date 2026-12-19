@@ -14,6 +14,7 @@ import { VERSION, LIVE, python, stopPython } from './support/python.js';
 import { allStrings, encodeBits, SMALL_WORLD_CHARS } from './support/text.js';
 import { smallWorldPatterns, randomPatterns, LOOKAHEAD_PATTERNS } from './support/patterns.js';
 import { longStringCases } from './support/long-strings.js';
+import { UPGRADE_PATTERNS, upgradeStrings, upgradeWitnesses } from './support/upgrade-cases.js';
 import { SYNTAX_ROWS, READING_PATTERNS } from './support/reading-patterns.js';
 import { CLASS_CASES, LITERAL_TEXTS } from './support/fix-cases.js';
 import { asciiJson } from '../src/format.js';
@@ -71,4 +72,18 @@ save('fix-literals', literals);
 const long = {};
 for (const { pattern, strings } of longStringCases()) long[pattern] = encodeBits((await py.check(pattern, strings)).results);
 save('long-strings', long);
+// For test/upgrades.test.js: every character a Python upgrade adds to \d or \w.
+const upgradeTexts = upgradeStrings();
+const upgrades = {};
+for (const pattern of UPGRADE_PATTERNS) upgrades[pattern] = encodeBits((await py.check(pattern, upgradeTexts)).results);
+save('upgrades', upgrades);
+// And on each string the tool shows for an upgrade, whatever its shape.
+const changed = {};
+for (const pattern of UPGRADE_PATTERNS) {
+  const texts = upgradeWitnesses(pattern);
+  if (texts.length) changed[pattern] = Object.fromEntries(texts.map((text, k) => [text, null]));
+  const results = texts.length ? (await py.check(pattern, texts)).results : [];
+  texts.forEach((text, k) => { changed[pattern][text] = results[k]; });
+}
+save('upgrade-strings', changed);
 await stopPython();
