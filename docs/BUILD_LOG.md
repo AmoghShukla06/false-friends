@@ -53,3 +53,14 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `eff87f3` | 2026-12-19 18:45 | Page: Translate buttons under every answer, a box for a JavaScript text, and a fourth tour step. |
 | `02e17ea` | 2026-12-19 18:48 | README tells the story; the reference half moved to `docs/GUIDE.md`, checked by test 17. |
 | `803187d` | 2026-12-19 18:53 | Translated `\B` past V8's empty match inside an astral character: 3,751 fuzz translations, 0 disagreements. |
+| `dafa243` | 2026-12-19 18:53 | Added build-log rows for step 8. |
+| `8153c4b` | 2026-12-19 18:57 | Recorded the scorecard from clean `dafa243` and synced README counts. |
+| `eb0b705` | 2026-12-19 23:08 | Failed closed on live translation contradictions and proof errors, rejected bad options, printed Python literals, counted scalar lengths, and dropped refused attempts from JSON (`D01`, `Q04`, `F01`, `F02`, `F05`, `F10`, `F13`, `F14`). |
+| `64fcc7c` | 2026-12-19 23:16 | Pinned mutations M1-M4 with CLI and parser regression tests (`D03`, `D04`). |
+| `d39cda1` | 2026-12-19 23:20 | Settled browser live checks before showing translations, auto-ran on ready, labelled 3.12 calculated-only, and noted empty `#js=` (`F03`, `F06`, `D02`). |
+| `3857870` | 2026-12-19 23:23 | Aligned translation flag reasons, noted source `\p`, distinguished legacy lookbehind, made census writes atomic, and tightened translator fuzz pair assertions (`F04`, `F07`, `F08`, `D02`, `D06`, `D08`). |
+| `f041550` | 2026-12-19 23:26 | Isolated `--fix-candidate` proof-2 JavaScript replay in a worker and capped stdin bytes while reading (`D05`, `D12`). |
+| `4a846fa` | 2026-12-19 23:30 | Added 64-case seeded per-side differential test across lookbehind, negated property, and boundary families. |
+| `e8e6eaf` | 2026-12-19 23:34 | Merged input notes through all CLI modes, expanded `--help` exit codes, qualified docs claims, and fixed links and tour text (`D07`-`D10`, `F09`, `F11`, `F12`, `Q01`, `Q02`). |
+| `9b70294` | 2026-12-19 23:46 | Removed dead ternary and unused attempt fields in `src/translate.js` (`Q03`). |
+| `407078f` | 2026-12-20 00:02 | Rejected lone-surrogate patterns in `translate()` after full translator fuzz caught `z` + U+FEFF + U+DC00. |
