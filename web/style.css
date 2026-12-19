@@ -274,3 +274,12 @@ a.docs { font-size: 0.92rem; white-space: nowrap; }
   .runtime-grid td, .runtime-grid th { padding-right: 0.45rem; }
   .runtime-grid td.answer .how { display: none; }
 }
+.schema { margin: 2.5rem 0; }
+.schema-drop { display: block; border: 2px dashed var(--rule); padding: 1.25rem; text-align: center; color: var(--muted); cursor: pointer; }
+.schema-drop.over, .schema-drop:hover, .schema-drop:focus-within { border-color: var(--ink); color: var(--ink); }
+.schema-drop input { display: block; margin: 0.6rem auto 0; }
+.schema-table { border-collapse: collapse; width: 100%; margin: 0.75rem 0; }
+.schema-table th { text-align: left; padding: 0 0.75rem 0.3rem 0; border-bottom: 1px solid var(--rule); }
+.schema-table td { padding: 0.5rem 0.75rem 0.4rem 0; vertical-align: top; }
+.schema-table .how { display: block; color: var(--muted); font-size: 0.8rem; word-break: break-all; }
+.pattern-link { font: inherit; font-family: var(--mono, monospace); background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; cursor: pointer; text-align: left; word-break: break-all; }

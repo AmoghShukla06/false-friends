@@ -10,6 +10,7 @@ import { BrowserJavaScriptEngine, PyodideEngine } from './engines.js';
 import { cellsFor, namesLine } from './characters.js';
 import { EXAMPLES, FIRST, SEMVER } from './examples.js';
 import { runtimesPanel } from './runtimes-panel.js';
+import { setUpSchemaPanel } from './schema-panel.js';
 
 const $ = (selector) => document.querySelector(selector);
 const input = $('#pattern');
@@ -70,6 +71,17 @@ for (const example of EXAMPLES) {
 $('#see-semver').addEventListener('click', (event) => {
   event.preventDefault();
   setPattern(SEMVER);
+});
+
+setUpSchemaPanel({
+  drop: $('#schema-drop'),
+  input: $('#schema-file'),
+  output: $('#schema-result'),
+  python: () => versionSelect.value,
+  open: (pattern) => {
+    setPattern(pattern);
+    input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  },
 });
 
 input.addEventListener('input', () => changed());

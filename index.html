@@ -42,6 +42,15 @@
     <ul id="examples" class="examples"></ul>
   </nav>
 
+  <section class="schema" aria-labelledby="schema-heading">
+    <h2 class="small-heading" id="schema-heading">Check a whole schema</h2>
+    <p>Every <code>pattern</code> and <code>patternProperties</code> key in a JSON Schema, compared the way validators use them. The file is read in this page and never uploaded.</p>
+    <label id="schema-drop" class="schema-drop">Drop a JSON Schema file here, or click to choose one
+      <input type="file" id="schema-file" accept=".json,application/json,application/schema+json">
+    </label>
+    <div id="schema-result" class="schema-result" aria-live="polite"></div>
+  </section>
+
   <p id="engines" class="engines"></p>
 
   <section class="about">

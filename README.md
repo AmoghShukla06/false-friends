@@ -34,7 +34,7 @@ run live       500 strings built from the pattern: both engines agree
 engines        Python 3.14.11, JavaScript (Node 24.15.0)
 ```
 
-> Stage 7 supports JavaScript with and without Unicode mode, flags, both search directions, nested lookaheads and all four Python profiles. Stage 8 adds JSON Schema scanning.
+> **On real data it was not built on:** across 1,048 unseen SchemaStore schemas, 1,085 of 1,277 distinct regexes (85%) accept a different set of strings in Python 3.14 than in JavaScript. A proved portable version was found for 1,084 of them, and all 21,980 strings the tool showed were run in Node and real Python 3.12, 3.13, 3.14 and 3.15 with 0 disagreements. Most differ only through `$` (815); 270 also differ in digits, `.`, spaces or word characters. Full results: [docs/census.md](docs/census.md).
 
 ## Run it
 
@@ -49,6 +49,9 @@ node src/cli.js --file p.txt     # a pattern from a file
 node src/cli.js                  # asks for a pattern
 node src/cli.js -i --mode fullmatch '^[a-z]+$' # compare options
 node src/cli.js --json '^\w+$'   # machine-readable result
+node src/cli.js --runtimes '^\d+$'   # JavaScript and every Python at once
+node src/cli.js --tests out '^\d+$'  # those inputs as test files
+node src/cli.js --schema my.schema.json  # every regex in a JSON Schema
 npm test                         # the whole test suite, one command
 ```
 
@@ -100,6 +103,44 @@ ran   Python 3.15 (Python 3.15.3)
 `evidence.json` holds the pattern, how each language is called, and each input as exact code points with the answer each runtime should give, plus a SHA-256 of its own contents so a hand edit is caught. [`tools/replay.mjs`](tools/replay.mjs) is the second opinion: one file that imports only Node's own modules, so it can be copied anywhere with the evidence. It runs every cell in the real runtimes and names any cell that disagrees. It exits 0 only when every cell was run and matched; 1 when a cell disagrees or the file is broken, edited or empty; 2 when nothing disagreed but a runtime is not installed, because a cell that was not run never counts as a pass. The page has the same three files as downloads under the grid.
 
 `--versions` still prints the older report: each Python against JavaScript, and what changes on each upgrade.
+
+## Whole schemas
+
+A JSON Schema's `pattern` is meant as a JavaScript regex, matched anywhere in the string, but Python validators such as `jsonschema` run it with `re.search`. So a schema can accept a value in a Python service that the same schema rejects in a JavaScript one. `--schema` checks every regex in a schema file, as validators use them:
+
+```text
+$ node src/cli.js --schema pubspec.json
+schema         pubspec.json: 8 patterns, 8 distinct
+compared       re.search(pattern, text) in Python 3.14 against new RegExp(pattern, "u").test(text)
+verdicts       DIFFERENT 7    SAME 1
+
+DIFFERENT      ^.+\.(png|jpg|gif|webp)$
+               at /properties/screenshots/items/properties/path/pattern
+               "\r.gif" matches only in Python 3.14
+               run live: both engines agree
+               portable: ^[^\n\r\u2028\u2029]+\.(png|jpg|gif|webp)(?![\s\S])
+...
+```
+
+[`src/schema.js`](src/schema.js) finds each `pattern` value and each `patternProperties` key by following JSON Schema's own keywords (`properties`, `items`, `allOf`, `if`/`then`/`else`, `$defs`, `definitions` and the rest), so a property that happens to be named `pattern`, or a pattern quoted in `examples`, `enum`, `default` or `const`, is never taken for a rule. Each place is given as a JSON Pointer, with `~` and `/` in keys escaped. The file is read by a strict reader instead of `JSON.parse`, because `JSON.parse` silently keeps the last of two equal keys, so a rule could hide behind a duplicate: a duplicate key is refused with its line and column. Files over 20 MB, nesting deeper than 256 levels and more than 20,000 regexes are refused with a message. Each distinct regex is compared once, and every DIFFERENT string is run live. The page has the same check: drop a schema file under the examples, and it is read in the page, never uploaded.
+
+### The census
+
+[`tools/census.mjs`](tools/census.mjs) runs that check over every schema in SchemaStore at the commit test 4 uses, leaving out the 15 files opened while building the tool. The file list, [docs/census-files.txt](docs/census-files.txt), was fixed before the first run. It writes [docs/census.md](docs/census.md) and one row per distinct regex in [docs/census.json](docs/census.json). Every string it shows, the Python 3.14 difference and every cell of the five-runtime grid, is run in Node and each installed Python.
+
+| | |
+|---|---|
+| Schemas | 1,048 unseen; 508 contain regexes, none refused |
+| Regexes | 8,539, of which 1,277 distinct |
+| DIFFERENT, Python 3.14 against JavaScript | 1,085 (85%), used 4,688 times in 419 schemas |
+| Portable version proved | 1,084 of the 1,085 |
+| SAME, proved | 166 |
+| WON'T LOAD | 24, all JavaScript-only syntax: `(?<name>...)` groups and `\p{...}` classes |
+| UNDECIDED | 2, at 5,067 and 46,277 characters, past the 4,096 limit |
+| Change across Python 3.12 to 3.15 | 131 |
+| Live cells, Node and Python 3.12 to 3.15 | 21,980, 0 disagreements |
+
+To make it again: clone SchemaStore, check out commit `b195a869342b6510a541edaddae4b863a30ce188`, and run `node tools/census.mjs <checkout>` (about a minute). Test 15 checks the committed results without the checkout: the file list leaves out every development file, the numbers add up, and every 25th row gives the same verdict and string with the code as it is now.
 
 ## Comparison options
 
@@ -200,6 +241,7 @@ Each method is small where the other is huge. For `(?:a|b)*a(?:a|b){20}$`, left 
 | 12. Upgrades | [`test/upgrades.test.js`](test/upgrades.test.js) | For each upgrade, 3.12 to 3.13 to 3.14 to 3.15, and 66 patterns (the 50 real ones among them): a SAME is backed by real Python on both sides agreeing on all 19,322 strings made from the characters an upgrade adds, and every string the tool shows splits the two real Pythons the way it says. Answers are recorded from all four Pythons, and the installed one is run live |
 | 13. Every runtime | [`test/runtimes.test.js`](test/runtimes.test.js) | For 75 patterns (the 50 real ones among them), every input the grid shows gets exactly the claimed answer from all five real runtimes: Node live, each Python recorded from that real Python and the installed one live; the fewest inputs equal a brute-force search over every subset; each pair differs exactly when the two-way comparison says so |
 | 14. Take-away tests | [`test/evidence.test.js`](test/evidence.test.js) | For 10 patterns across every option, the exported evidence passes `tools/replay.mjs` copied alone into an empty folder, and the exported `node:test` and `unittest` files pass in Node and the installed Python. A flipped answer fails, naming the exact cell; so does a changed pattern; a hand edit is caught by the digest before anything runs; an empty case list and seven kinds of broken file fail with a clear message; a runtime that is not installed gives exit 2, never a pass. The checker imports only `node:` modules |
+| 15. Whole schemas | [`test/schema.test.js`](test/schema.test.js) | The walk finds patterns in every kind of subschema, escapes `~` and `/` in pointers, and ignores a property named `pattern` and patterns quoted in `examples`, `enum`, `default` or `const`; the strict reader matches `JSON.parse` on valid JSON, refuses duplicate keys with their line, and gives a line and column for 15 kinds of malformed file; size, depth and count limits; the tsconfig pattern ends UNDECIDED; `--schema` text, JSON and exit codes. The committed census: file list, totals, and a sample rerun against the code as it is now |
 | Versions | [`test/versions.test.js`](test/versions.test.js) | The answers recorded from Python 3.12 to 3.15 differ only where the two version rules say they should |
 | Vendored Pyodide | [`test/vendor.test.js`](test/vendor.test.js) | Every file in `vendor/pyodide` matches the checksum recorded when it was fetched, and it is Python 3.14.2 |
 | Answer key in the browser | [`test/browser.html`](test/browser.html) | Open it after `npm start`: every answer-key row for Python 3.14, run live in Pyodide and the browser (58 checks, including each portable version), plus a frozen JavaScript regex and a frozen Python regex, each stopped after 1.5 seconds with the next check still answered |

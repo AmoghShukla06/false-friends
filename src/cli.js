@@ -18,6 +18,7 @@ import { analyze } from './analyze.js';
 import { acrossVersions } from './versions.js';
 import { runtimeMap } from './runtimes.js';
 import { evidenceFiles, cannotExport } from './evidence.js';
+import { scanSchema, SchemaError } from './schema.js';
 import { availablePythonVersions, whyOf } from './dialects.js';
 import { JavaScriptEngine, PythonEngine, findPythons } from './engines.js';
 import { checkLive } from './live.js';
@@ -47,6 +48,8 @@ Options
   --tests <folder>     write the --runtimes inputs as tests: evidence.json,
                        test_regex.py and regex.test.mjs. Check them in the
                        real runtimes with: node tools/replay.mjs <folder>/evidence.json
+  --schema <file>      check every regex in a JSON Schema: each "pattern" value
+                       and "patternProperties" key, as validators use them
   --json               print the result as JSON
   --no-live            skip the check in the real engines
   --help               show this help
@@ -83,6 +86,7 @@ async function main(argv) {
         versions: { type: 'boolean', default: false },
         runtimes: { type: 'boolean', default: false },
         tests: { type: 'string' },
+        schema: { type: 'string' },
         json: { type: 'boolean', default: false },
         'no-live': { type: 'boolean', default: false },
         file: { type: 'string' },
@@ -98,6 +102,7 @@ async function main(argv) {
     return 0;
   }
 
+  if (options.schema !== undefined) return checkSchema(options);
   const { pattern, notes } = await readPattern(options);
   const version = await choosePython(options.python);
   if (!['search', 'match', 'fullmatch'].includes(options.mode)) throw new InputError('Use --mode search, match or fullmatch.');
@@ -493,6 +498,103 @@ function forJson(result) {
     out.fix = { ...fix, copy: copyFormats(fix.pattern, result.options) };
   }
   return out;
+}
+
+// ---- whole schemas -------------------------------------------------------------
+
+const SCHEMA_ORDER = ['different', 'wont-load', 'error', 'not-supported', 'undecided', 'same'];
+
+async function checkSchema(options) {
+  if (options.positionals.length || options.file) throw new InputError('Give --schema on its own, not with a pattern or --file.');
+  const changed = ['ignore-case', 'multiline', 'dotall', 'ascii', 'no-u', 'runtimes', 'versions'].filter((o) => options[o]);
+  if (changed.length || options.mode !== 'search' || options.tests) {
+    throw new InputError('A JSON Schema fixes how its patterns are used: re.search(pattern, text) against new RegExp(pattern, "u").test(text). Only --python, --json and --no-live go with --schema.');
+  }
+  let text;
+  try {
+    text = readFileSync(options.schema);
+  } catch (error) {
+    throw new InputError(`Cannot read ${options.schema}: ${error.code === 'ENOENT' ? 'no such file' : error.message}`);
+  }
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(text);
+  } catch {
+    throw new InputError(`${options.schema} is not valid UTF-8 text.`);
+  }
+  const version = await choosePython(options.python);
+  let report;
+  try {
+    report = scanSchema(text, { python: version.version });
+  } catch (error) {
+    if (error instanceof SchemaError) throw new InputError(`${options.schema}: ${error.message}`);
+    throw error;
+  }
+  report.rows.sort((a, b) => SCHEMA_ORDER.indexOf(a.result.verdict) - SCHEMA_ORDER.indexOf(b.result.verdict));
+  if (!options['no-live']) await checkSchemaLive(report, version);
+
+  if (options.json) {
+    const rows = report.rows.map(({ pattern, paths, result, live }) => ({ pattern, paths, ...pick(result), ...(live ? { live } : {}) }));
+    process.stdout.write(asciiJson({ schema: options.schema, python: version.version, patterns: report.patterns, distinct: report.distinct, counts: report.counts, problems: report.problems, rows }, 2) + '\n');
+  } else {
+    process.stdout.write(renderSchema(options.schema, version.version, report) + '\n');
+  }
+  const verdicts = report.rows.map((r) => r.result.verdict);
+  if (verdicts.includes('different') || report.rows.some((r) => r.result.verdict === 'wont-load' && (r.result.pythonLoads || r.result.javascriptLoads))) return 1;
+  if (verdicts.includes('error')) return 4;
+  return verdicts.some((v) => v !== 'same' && v !== 'wont-load') ? 2 : 0;
+}
+
+function pick(result) {
+  const keep = ['verdict', 'witness', 'matchedBy', 'reason', 'proof', 'pythonLoads', 'javascriptLoads', 'pythonError', 'javascriptError', 'feature'];
+  const out = Object.fromEntries(keep.filter((k) => result[k] !== undefined).map((k) => [k, result[k]]));
+  if (result.fix?.pattern) out.fix = result.fix.pattern;
+  return out;
+}
+
+// Every DIFFERENT string is run in real Python and real JavaScript.
+async function checkSchemaLive(report, version) {
+  const different = report.rows.filter((r) => r.result.verdict === 'different');
+  if (!different.length) return;
+  const javascript = new JavaScriptEngine();
+  const python = version.install ? new PythonEngine(version.install) : null;
+  try {
+    if (python) await python.ready().catch(() => null);
+    for (const row of different) {
+      const { witness } = row.result;
+      const js = (await javascript.check(row.pattern, [witness])).results?.[0];
+      const py = python ? (await python.check(row.pattern, [witness], {})).results?.[0] : null;
+      const expected = row.result.matchedBy === 'python';
+      row.live = { javascript: js, python: py, agrees: js === !expected && (py === null || py === expected) };
+    }
+  } finally {
+    python?.stop();
+    javascript.stop();
+  }
+}
+
+const SCHEMA_WORDS = { same: 'SAME', different: 'DIFFERENT', 'wont-load': "WON'T LOAD", 'not-supported': 'NOT SUPPORTED', undecided: 'UNDECIDED', error: 'ERROR' };
+
+function renderSchema(file, version, report) {
+  const lines = [];
+  const row = (label, text) => lines.push(`${label.padEnd(15)}${text}`);
+  row('schema', `${file}: ${report.patterns} pattern${report.patterns === 1 ? '' : 's'}, ${report.distinct} distinct`);
+  row('compared', `re.search(pattern, text) in Python ${version} against new RegExp(pattern, "u").test(text)`);
+  row('verdicts', SCHEMA_ORDER.filter((v) => report.counts[v]).map((v) => `${SCHEMA_WORDS[v]} ${report.counts[v]}`).join('    ') || 'no patterns');
+  for (const problem of report.problems) row('note', `${problem.path}: ${problem.message}`);
+  for (const r of report.rows) {
+    const { result } = r;
+    lines.push('');
+    row(SCHEMA_WORDS[result.verdict] ?? result.verdict, shorten(r.pattern));
+    row('', `at ${r.paths[0]}${r.paths.length > 1 ? ` (and ${r.paths.length - 1} more)` : ''}`);
+    if (result.verdict === 'different') {
+      row('', `${describe(result.witness)} matches only in ${result.matchedBy === 'python' ? `Python ${version}` : 'JavaScript'}`);
+      if (r.live) row('', r.live.agrees ? `run live: ${r.live.python === null ? 'JavaScript agrees (Python not installed here)' : 'both engines agree'}` : 'run live: THE ENGINES DISAGREE WITH THIS');
+      if (result.fix?.pattern) row('', `portable: ${shorten(result.fix.pattern)}`);
+    } else if (result.verdict === 'wont-load') {
+      row('', result.pythonLoads ? 'loads in Python only' : result.javascriptLoads ? 'loads in JavaScript only' : 'loads in neither');
+    } else if (result.verdict !== 'same' && result.reason) row('', result.reason);
+  }
+  return lines.join('\n');
 }
 
 function exitCode(result) {
