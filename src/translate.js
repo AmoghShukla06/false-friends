@@ -305,7 +305,7 @@ class Printer {
       case 'after': return look(node.set, true, false);
       case 'notAfter': return look(node.set, true, true);
       case 'boundary':
-      case 'nonBoundary': return boundary(node, (behind, negate) => look(node.wordChars, behind, negate));
+      case 'nonBoundary': return boundary(node, (behind, negate) => look(node.wordChars, behind, negate), this.to);
       default: throw new Unsupported(`the ${node.kind} anchor in a translation`);
     }
   }
@@ -342,13 +342,17 @@ const ASSERT_WHY = {
 };
 
 // \b and \B as lookarounds over the source's word set W. Python 3.12 and 3.13's \B also fails on
-// the empty string, so that case adds "some character on one side".
-function boundary(node, look) {
+// the empty string, so that case adds "some character on one side". In JavaScript's u mode, V8
+// also tries an empty match between the two halves of an astral character, where neither side has
+// a character, so "no word character on either side" would hold there; that branch adds "at the
+// start, or after a character", which is false at such a position and true everywhere else.
+function boundary(node, look, to) {
   const [after, notAfter] = [look(true, false), look(true, true)];
   const [before, notBefore] = [look(false, false), look(false, true)];
   if (node.kind === 'boundary') return `(?:${after}${notBefore}|${notAfter}${before})`;
   const notEmpty = node.emptyFails ? `(?:(?<=${ANY})|(?=${ANY}))` : '';
-  return `(?:${after}${before}|${notAfter}${notBefore}${notEmpty})`;
+  const notInside = to === 'javascript' && !node.emptyFails ? `(?:^|(?<=${ANY}))` : '';
+  return `(?:${after}${before}|${notAfter}${notBefore}${notEmpty}${notInside})`;
 }
 
 // A set prints as one class, escape, character or (?:...) group, so a quantifier can follow it.

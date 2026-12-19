@@ -118,6 +118,15 @@ test('the real engines agree with every translation on the probe strings', async
   if (LIVE) assert.equal(checked, rows.length);
 });
 
+test('\\B in JavaScript skips the empty match V8 tries inside an astral character', () => {
+  // U+10000 is a letter, so Python's \B matches nowhere in it; V8 in u mode also tries the position
+  // between its two halves, where neither side has a character.
+  const report = translate(raw`\B`, { from: 'python', python: '3.14' });
+  assert.equal(report.ok, true, report.refusal);
+  assert.equal(new RegExp(report.translation, 'u').test(String.fromCodePoint(0x10000)), false);
+  assert.equal(new RegExp(raw`(?<![\w])(?![\w])`, 'u').test(String.fromCodePoint(0x10000)), true);
+});
+
 test('Python 3.14 to JavaScript: \\b, \\B and lookbehinds over a corrected set stay one character wide', () => {
   for (const pattern of [raw`\bfoo\b`, raw`\Bx`, raw`(?<=\W)a`, raw`(?<!\W)a`, raw`(?<=\d)x`]) {
     const report = translate(pattern, { from: 'python', python: '3.14' });
