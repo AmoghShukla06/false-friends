@@ -145,9 +145,19 @@ select {
   padding: 0.2rem 0.4rem;
 }
 
-.options-box { margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--rule); }
-.options-box summary { cursor: pointer; font: 600 0.88rem var(--sans); width: fit-content; }
-#options-summary { font-weight: 400; color: var(--muted); margin-left: 0.3rem; }
+.options-box, .pair-box { margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--rule); }
+.options-box summary, .pair-box summary { cursor: pointer; font: 600 0.88rem var(--sans); width: fit-content; }
+#options-summary, #pair-summary { font-weight: 400; color: var(--muted); margin-left: 0.3rem; }
+.pair-intro { margin: 0.45rem 0; color: var(--muted); font-size: 0.88rem; max-width: 44em; }
+#js-pattern { min-height: 2.6rem; font-size: 1.1rem; padding: 0.5rem 0.8rem; }
+#js-pattern:focus { border-color: var(--javascript); }
+.pair-heads {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.2rem 0.8rem;
+  align-items: baseline;
+}
+.pair-heads .headword { font-size: 1.3rem; }
 .options {
   display: flex;
   flex-wrap: wrap;
@@ -156,7 +166,7 @@ select {
   margin-top: 0.6rem;
 }
 
-/* Three-step tour sits above the examples, as the first thing to click; state lives in memory only. */
+/* Four-step tour sits above the examples, as the first thing to click; state lives in memory only. */
 .tour { margin-top: 0.7rem; }
 .tour .small-heading { margin: 0 0 0.35rem; font-size: 0.88rem; }
 .tour-steps {
@@ -164,7 +174,7 @@ select {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.4rem;
 }
 .tour-steps button {
@@ -435,6 +445,31 @@ button.check:hover { background: var(--python); }
 }
 .candidate-proofs dt { font-weight: 600; }
 .candidate-proofs dd { margin: 0; overflow-wrap: anywhere; }
+/* ---- translate ---- */
+
+.translate {
+  margin-top: 1.6rem;
+  padding: 1.1rem 1.2rem;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+.translate h3 { margin: 0 0 0.3rem; font-size: 1.35rem; }
+.translate-intro { margin: 0 0 0.8rem; color: var(--muted); font-size: 0.92rem; max-width: 44em; }
+.translate-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+button.check:disabled { opacity: 0.45; cursor: not-allowed; background: var(--ink); }
+.translate-result:empty { display: none; }
+.translate-result { margin-top: 0.9rem; }
+.translate-verdict { margin: 0 0 0.5rem; padding-left: 0.7rem; border-left: 4px solid var(--rule); }
+.translate-verdict.accepted { border-color: var(--same); }
+.translate-verdict.accepted strong { color: var(--same); }
+.translate-verdict.refused { border-color: var(--different); }
+.translate-verdict.refused strong { color: var(--different); }
+.translate-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.75rem; margin: 0 0 0.4rem; }
+.translate-text code { font-size: 0.95rem; overflow-wrap: anywhere; min-width: 0; }
+.translate-changes { margin: 0.2rem 0 0.6rem; padding-left: 1.2rem; font-size: 0.92rem; }
+.translate-changes li { margin: 0.15rem 0; overflow-wrap: anywhere; }
+
 .candidate-instead { margin: 0.4rem 0 0; font-size: 0.92rem; }
 .candidate-instead code { overflow-wrap: anywhere; }
 

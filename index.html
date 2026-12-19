@@ -31,6 +31,12 @@
       <select id="python" aria-label="Python version"></select>
       <code id="python-call">re.search(pattern, text)</code> against JavaScript&rsquo;s <code id="js-call">new RegExp(pattern, "u").test(text)</code>, for every possible string.
     </p>
+    <details class="pair-box" id="pair-box">
+    <summary>A different text for JavaScript <span id="pair-summary">off</span></summary>
+    <p class="pair-intro">When a backend in Python and a frontend in JavaScript each write the same rule, put the JavaScript text here. The box above is then read only as Python.</p>
+    <label for="js-pattern" class="offscreen">JavaScript pattern</label>
+    <textarea id="js-pattern" rows="1" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="the JavaScript text of the same rule"></textarea>
+    </details>
     <details class="options-box" id="options-box">
     <summary>Options <span id="options-summary">none</span></summary>
     <div class="options" aria-label="Comparison options">

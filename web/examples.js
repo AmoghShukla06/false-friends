@@ -14,13 +14,27 @@ export const FIRST = raw`^\d+$`;
 const AVA_TIMEOUT = raw`^(\d+(?:\.\d+)?)(ms|s|m)?$`;
 const AVA_CANDIDATE = raw`^[0-9]+s(?![\s\S])`;
 
-// Three-step tour shown above the examples: false friend, proved fix, refused fix. The AVA step is
-// SchemaStore's AVA config schema, "timeout": the unit is optional, so "0" is valid, and the
-// candidate is the fix a person might write, which the fix box refuses with "0".
+// Home Assistant's entity-id rule, written twice: homeassistant/core.py at 8b4af9a7
+// (VALID_ENTITY_ID, used with re.match) and the frontend's src/common/entity/valid_entity_id.ts at
+// 0d515e23 (a literal with no flags, used with .test). Test 20 checks the answer.
+export const HOME_ASSISTANT = {
+  python: raw`^(?!.+__)(?!_)[\da-z_]+(?<!_)\.(?!_)[\da-z_]+(?<!_)\Z`,
+  javascript: raw`^(\w+)\.(\w+)$`,
+  options: { mode: 'match', legacy: true },
+};
+
+// Four-step tour shown above the examples: false friend, proved fix, refused fix, and one rule
+// written twice. The AVA step is SchemaStore's AVA config schema, "timeout": the unit is optional,
+// so "0" is valid, and the candidate is the fix a person might write, which the fix box refuses
+// with "0".
 export const TOUR = [
   { label: '1. A false friend', pattern: FIRST },
   { label: '2. The proved fix', pattern: raw`^[0-9]+(?![\s\S])` },
   { label: '3. A wrong fix, refused', pattern: AVA_TIMEOUT, candidate: AVA_CANDIDATE },
+  {
+    label: '4. Two projects, one rule', pattern: HOME_ASSISTANT.python, js: HOME_ASSISTANT.javascript,
+    options: HOME_ASSISTANT.options,
+  },
 ];
 
 export const EXAMPLES = [

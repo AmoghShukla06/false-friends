@@ -90,7 +90,8 @@ function highlighted(pattern, spans) {
   return dd;
 }
 
-async function copy(text, button, label, code) {
+/** Copies text, falling back to a selection the reader can copy by hand. */
+export async function copy(text, button, label, code) {
   let copied = false;
   try {
     await navigator.clipboard.writeText(text);

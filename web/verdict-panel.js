@@ -25,7 +25,15 @@ const NEVER = new Set(['backreferences']);
 /** The answer for one pattern, as an article: the pattern, the verdict, and its evidence. */
 export function verdictEntry(result, names = null) {
   const entry = el('article', `entry verdict-${result.verdict}`);
-  entry.append(headword(result.pattern), el('p', 'verdict', VERDICT_WORDS[result.verdict]));
+  if (result.pair) {
+    const both = el('div', 'pair-heads');
+    both.append(el('span', 'lang python', 'Python'), headword(result.pythonPattern));
+    both.append(el('span', 'lang javascript', 'JavaScript'), headword(result.javascriptPattern));
+    entry.append(both);
+  } else {
+    entry.append(headword(result.pattern));
+  }
+  entry.append(el('p', 'verdict', VERDICT_WORDS[result.verdict]));
   entry.append(...VERDICTS[result.verdict](result, `Python ${result.python}`, names));
   for (const note of [...(result.notes ?? []), ...(result.live?.notes ?? [])]) entry.append(el('p', 'note', note));
   entry.append(liveLine(result));
@@ -51,7 +59,8 @@ const VERDICTS = {
     const summary = `${winner} matches a string that ${loser} doesn't. No shorter string splits them.`;
     const nodes = [el('p', 'summary', summary)];
     if (provedText(result)) nodes.push(el('p', 'proof', provedText(result)));
-    nodes.push(stringsTable(result, names), fixSection(result, names));
+    nodes.push(stringsTable(result, names));
+    if (!result.pair) nodes.push(fixSection(result, names));
     return nodes;
   },
   'wont-load'(result, py) {

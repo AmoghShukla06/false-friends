@@ -12,9 +12,13 @@ import { verdictEntry, rowsOf } from './verdict-panel.js';
 import { el } from './dom.js';
 import { setUpSchemaPanel } from './schema-panel.js';
 import { presetCandidate } from './candidate-box.js';
+import { translateBox } from './translate-box.js';
 
 const $ = (selector) => document.querySelector(selector);
 const input = $('#pattern');
+// The JavaScript text of the same rule, when a project writes it twice: then the pattern box is
+// read only as Python, and the answer compares the two texts (src/pair.js).
+const jsInput = $('#js-pattern');
 const versionSelect = $('#python');
 const answer = $('#answer');
 const optionInputs = {
@@ -44,6 +48,10 @@ function showOptions() {
   if (options.mode !== 'search') on.push(`Python ${options.mode}`);
   $('#options-summary').textContent = on.length ? on.join(', ') : 'none';
   if (on.length) $('#options-box').open = true;
+  const pair = jsInput.value !== '';
+  $('#pair-summary').textContent = pair ? 'on' : 'off';
+  if (pair) $('#pair-box').open = true;
+  $('#js-call').textContent = javascriptCall(options).replace('(pattern,', pair ? '(jsPattern,' : '(pattern,');
 }
 const engineStatus = $('#engines');
 const PYODIDE_VERSION = '3.14';
@@ -85,7 +93,7 @@ TOUR.forEach((step, index) => {
     button.dataset.done = 'true';
     button.setAttribute('aria-pressed', 'true');
     if (step.candidate) presetCandidate(step.pattern, step.candidate);
-    setPattern(step.pattern, step.options);
+    setPattern(step.pattern, step.options, step.js);
   });
   const item = document.createElement('li');
   item.append(button);
@@ -123,6 +131,8 @@ setUpSchemaPanel({
 });
 
 input.addEventListener('input', () => changed());
+jsInput.addEventListener('input', () => changed());
+$('#pair-box').addEventListener('toggle', autoGrow);
 versionSelect.addEventListener('change', () => changed({ now: true }));
 for (const control of [...Object.values(optionInputs), modeInput]) {
   control.addEventListener('change', () => changed({ now: true }));
@@ -144,12 +154,14 @@ function readAddress() {
   // A shared link can carry a candidate fix: it goes in the fix box and is checked at once.
   if (params.has('fix')) presetCandidate(pattern, params.get('fix'));
   input.value = pattern;
+  jsInput.value = params.get('js') ?? '';
   autoGrow();
   changed({ now: true, keepAddress: true });
 }
 
 function writeAddress() {
   const params = new URLSearchParams({ p: input.value, python: versionSelect.value });
+  if (jsInput.value) params.set('js', jsInput.value);
   for (const [name, value] of Object.entries(getOptions())) {
     if (value === true) params.set(name, '1');
     else if (name === 'mode' && value !== 'search') params.set(name, value);
@@ -157,17 +169,21 @@ function writeAddress() {
   history.replaceState(null, '', `#${params}`);
 }
 
-function setPattern(pattern, options = {}) {
+function setPattern(pattern, options = {}, js = '') {
   setOptions(options);
   input.value = pattern;
+  jsInput.value = js;
   autoGrow();
   changed({ now: true });
   input.focus();
 }
 
 function autoGrow() {
-  input.style.height = 'auto';
-  input.style.height = `${input.scrollHeight}px`;
+  // A box inside a closed <details> has no height to measure; it is grown when it opens.
+  for (const box of [input, jsInput].filter((b) => b.offsetParent !== null)) {
+    box.style.height = 'auto';
+    box.style.height = `${box.scrollHeight}px`;
+  }
 }
 
 // ---- calculate -------------------------------------------------------------
@@ -214,7 +230,7 @@ function analyse(pattern, version, onRuntimes) {
       busyAnalysis = null;
       reject(new Error(event.message || 'the calculation worker failed to start'));
     };
-    worker.postMessage({ pattern, python: version, options: getOptions() });
+    worker.postMessage({ pattern, js: jsInput.value, python: version, options: getOptions() });
   });
 }
 
@@ -309,6 +325,9 @@ function render(result, names = null) {
   // The verdict's reveal plays once per pattern, not again when the live checks redraw it.
   if (revealed !== token) entry.classList.add('arrive');
   revealed = token;
+  if (!result.pair && result.verdict !== 'error') {
+    entry.append(translateBox(result, () => (pythonState.state === 'ready' ? python : null)));
+  }
   if (runtimesShown.token === token) entry.append(runtimesPanel(runtimesShown.report, runtimesLive));
   answer.replaceChildren(entry);
 }
