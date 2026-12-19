@@ -25,7 +25,8 @@ async function pythonResults(pattern) {
     const py = await python();
     const record = py ? null : recorded('small-world');
     if (!py) assert.ok(record, 'no live Python and no recorded answers');
-    pythonAnswers.set(pattern, py ? (await py.check(pattern, STRINGS)).results : decodeBits(record[pattern], STRINGS.length));
+    const answers = py ? (await py.check(pattern, STRINGS)).results : decodeBits(record[pattern], STRINGS.length);
+    pythonAnswers.set(pattern, answers);
   }
   return pythonAnswers.get(pattern);
 }
@@ -52,8 +53,9 @@ test('machines agree with both real engines on every small-world string', async 
     const regex = new RegExp(pattern, 'u');
     const pyReal = await pythonResults(pattern);
     STRINGS.forEach((s, k) => {
-      if (pm.matches(s) !== pyReal[k]) assert.fail(`Python ${VERSION}: ${showString(pattern)} on ${showString(s)} should be ${pyReal[k]}`);
-      if (jm.matches(s) !== regex.test(s)) assert.fail(`JavaScript: ${showString(pattern)} on ${showString(s)} should be ${regex.test(s)}`);
+      const where = `${showString(pattern)} on ${showString(s)}`;
+      if (pm.matches(s) !== pyReal[k]) assert.fail(`Python ${VERSION}: ${where} should be ${pyReal[k]}`);
+      if (jm.matches(s) !== regex.test(s)) assert.fail(`JavaScript: ${where} should be ${regex.test(s)}`);
     });
     checked += STRINGS.length;
   }
@@ -78,7 +80,8 @@ test('the tool never says SAME when the real engines split on a small-world stri
     const pyReal = await pythonResults(pattern);
     const regex = new RegExp(pattern, 'u');
     const split = STRINGS.find((s, k) => regex.test(s) !== pyReal[k]);
-    assert.equal(split, undefined, `${showString(pattern)} was called SAME but the engines split on ${showString(split ?? '')}`);
+    const why = `${showString(pattern)} was called SAME but the engines split on ${showString(split ?? '')}`;
+    assert.equal(split, undefined, why);
   }
   assert.ok(same > 100, `${same} patterns called SAME`);
 });

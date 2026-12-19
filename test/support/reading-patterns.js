@@ -19,9 +19,13 @@ export const SYNTAX_ROWS = [
   raw`[a-]`, raw`[-a]`, raw`[a-b-c]`, raw`[--a]`, raw`[a--]`, raw`a{4294967295}`, raw`a{2,1}`, raw`(?=a)*`,
   raw`(?![\s\S])*`, raw`[^\W\d]`, raw`\x4`, raw`\u12`, '(', '\\', raw`(?P<1>a)`, raw`(?P<n>a)(?P<n>b)`, raw`(a(?:b)\2)`,
   raw`[\A]`, raw`[\z]`, raw`a{1}?`, raw`a*?+`, raw`a*?*`, raw`(?<y>`, 'x{*', 'x{}', 'a{,}', '{1}', raw`[\8]`, raw`[\1]`,
-  raw`(?i)a`, raw`(?i:a)`, raw`(?ii:a)`, raw`(?-:a)`, raw`(?<a>x)(?<a>y)`, raw`(?<a>x)|(?<a>y)`, raw`\k<a>(?<a>x)`, raw`\k<b>(?<a>x)`,
-  raw`\2(a)(b)`, raw`[\d-]`, raw`[z-a]`, raw`\cJ`, raw`[\c]`, raw`\c1`, raw`\x{41}`, raw`[a&&b]`, raw`[[a]`, raw`a{01}`, raw`a{1,02}`,
+  raw`(?i)a`, raw`(?i:a)`, raw`(?ii:a)`, raw`(?-:a)`,
+  raw`(?<a>x)(?<a>y)`, raw`(?<a>x)|(?<a>y)`, raw`\k<a>(?<a>x)`, raw`\k<b>(?<a>x)`,
+  raw`\2(a)(b)`, raw`[\d-]`, raw`[z-a]`, raw`\cJ`, raw`[\c]`, raw`\c1`,
+  raw`\x{41}`, raw`[a&&b]`, raw`[[a]`, raw`a{01}`, raw`a{1,02}`,
 ];
 
 /** Everything test 7 checks for loading and shape. */
-export const READING_PATTERNS = [...new Set([...SYNTAX_ROWS, ...smallWorldPatterns().slice(0, 300), ...randomPatterns(3000)])];
+export const READING_PATTERNS = [
+  ...new Set([...SYNTAX_ROWS, ...smallWorldPatterns().slice(0, 300), ...randomPatterns(3000)]),
+];

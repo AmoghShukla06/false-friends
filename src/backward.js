@@ -167,7 +167,9 @@ export class Backward {
       byGraph.get(v.graph).push(v);
     }
     return { matched: false, seeds, byGraph, empty: false,
-      finalLF: s.empty && group === this.alphabet.newline, line: this.multiline ? this.lines[group] : 0, word: Boolean(this.word[group]) };
+      finalLF: s.empty && group === this.alphabet.newline,
+      line: this.multiline ? this.lines[group] : 0,
+      word: Boolean(this.word[group]) };
   }
 
   acceptsAtEnd(s) {

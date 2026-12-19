@@ -100,7 +100,9 @@ test('\\b and \\B get no fix, and the reason says why', () => {
 });
 
 for (const version of availablePythonVersions()) {
-  test(`Python ${version}: every answer-key DIFFERENT row gets a proved portable version, or the reason \\b or \\B has none`, (t) => {
+  const name = `Python ${version}: every answer-key DIFFERENT row gets a proved portable version, `
+    + 'or the reason \\b or \\B has none';
+  test(name, (t) => {
     let fixed = 0;
     for (const row of DIFFERENT) {
       if (row.versions && !row.versions.includes(version)) continue;
@@ -120,8 +122,11 @@ for (const version of availablePythonVersions()) {
       const again = fixOf(fix.pattern, version);
       assert.equal(again.verdict, 'same', name);
       assert.equal(again.fix, undefined, name);
-      assert.equal(rewrite(fix.pattern, FIXABLE.filter((rule) => fix.changes.some((c) => c.rules.includes(rule)))).changes.length, 0, name);
-      if (isAscii(row.pattern)) assert.ok(isAscii(fix.pattern), `${name}: ${showString(fix.pattern)} is not plain ASCII`);
+      const used = FIXABLE.filter((rule) => fix.changes.some((c) => c.rules.includes(rule)));
+      assert.equal(rewrite(fix.pattern, used).changes.length, 0, name);
+      if (isAscii(row.pattern)) {
+        assert.ok(isAscii(fix.pattern), `${name}: ${showString(fix.pattern)} is not plain ASCII`);
+      }
       fixed++;
     }
     t.diagnostic(`${fixed} portable versions proved`);
@@ -145,7 +150,7 @@ function javaScriptMembers(text) {
   return CharSet.fromBounds(bounds).intersect(SCALARS);
 }
 
-test('every class the fix writes means exactly its set on all 1,112,064 characters, in both real engines', async (t) => {
+test('every class the fix writes means exactly its set on all 1,112,064 characters, in both engines', async (t) => {
   const py = await python();
   const saved = py ? null : recorded('fix-classes');
   assert.ok(py || saved, 'no live Python and no recorded answers');
@@ -155,7 +160,8 @@ test('every class the fix writes means exactly its set on all 1,112,064 characte
     const reply = py ? await py.members(text) : saved[name];
     if (!py) assert.equal(reply.text, text, `recorded answers for ${name} are out of date: run node test/record.js`);
     assert.ok(reply.loads, `Python rejects ${showString(text)}: ${reply.error}`);
-    assert.ok(CharSet.fromBounds(reply.bounds).intersect(SCALARS).equals(want), `Python reads ${showString(text)} (${name}) differently`);
+    const members = CharSet.fromBounds(reply.bounds).intersect(SCALARS);
+    assert.ok(members.equals(want), `Python reads ${showString(text)} (${name}) differently`);
   }
   t.diagnostic(py ? `Python: live, ${py.version}` : 'Python: recorded answers');
 });

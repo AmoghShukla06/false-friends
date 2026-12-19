@@ -28,11 +28,15 @@ export const FIXABLE = ['dollar', 'digit', 'word', 'space', 'dot'];
 const NO_REPLACEMENT = {
   boundary: '\\b and \\B have no simple replacement that means the same in both languages.',
   emptyNonBoundary: '\\B on an empty string has no simple replacement that means the same in both languages.',
-  case: 'Ignoring case, the two languages treat different letters as equal, and no rewrite changes which letters a language folds together.',
-  lineStart: "With multi-line on, JavaScript's ^ also matches after CR, U+2028 and U+2029. Matching that in Python would need a lookbehind, which this tool does not write.",
-  matchMode: "The difference comes from the Python operation chosen (match or fullmatch), which a rewrite of the pattern can't change for JavaScript's test().",
+  case: 'Ignoring case, the two languages treat different letters as equal, '
+    + 'and no rewrite changes which letters a language folds together.',
+  lineStart: "With multi-line on, JavaScript's ^ also matches after CR, U+2028 and U+2029. "
+    + 'Matching that in Python would need a lookbehind, which this tool does not write.',
+  matchMode: 'The difference comes from the Python operation chosen (match or fullmatch), '
+    + "which a rewrite of the pattern can't change for JavaScript's test().",
   legacy: 'Without the u flag, JavaScript reads the pattern by UTF-16 code units. No rewrite was attempted for that.',
-  surrogateEscape: 'Without the u flag, JavaScript joins escaped surrogate halves into one character. No rewrite was attempted for that.',
+  surrogateEscape: 'Without the u flag, JavaScript joins escaped surrogate halves into one character. '
+    + 'No rewrite was attempted for that.',
 };
 
 /** "Nothing may follow": the true end of the string, read the same way by both. */
@@ -148,7 +152,8 @@ export function checkFix(original, candidate, version, limits, { analyze, compar
     const outcome = compareReadings(parse(original, js).ast, js, parse(candidate, js).ast, js, limits);
     unchanged = { verdict: outcome.verdict, states: outcome.states };
     if (outcome.verdict === 'different') {
-      Object.assign(unchanged, { witness: outcome.witness, acceptedBy: outcome.matchedBy === 'python' ? 'original' : 'candidate' });
+      const acceptedBy = outcome.matchedBy === 'python' ? 'original' : 'candidate';
+      Object.assign(unchanged, { witness: outcome.witness, acceptedBy });
     }
   } catch {
     unchanged = { verdict: 'wont-load' };
@@ -170,10 +175,14 @@ function agreeFailure(result, version) {
 
 function unchangedFailure(unchanged) {
   if (unchanged.verdict === 'different') {
-    const when = unchanged.acceptedBy === 'original' ? 'matched before and would not now' : 'would match now and did not before';
+    const when = unchanged.acceptedBy === 'original'
+      ? 'matched before and would not now'
+      : 'would match now and did not before';
     return `It would change what JavaScript accepts: ${showString(unchanged.witness)} ${when}.`;
   }
-  if (unchanged.verdict === 'undecided') return "The proof that JavaScript's meaning is unchanged did not finish in time.";
+  if (unchanged.verdict === 'undecided') {
+    return "The proof that JavaScript's meaning is unchanged did not finish in time.";
+  }
   return 'JavaScript does not load the rewritten pattern.';
 }
 
@@ -187,7 +196,11 @@ export function findFix(result, limits, tools) {
   const causes = result.causes ?? [];
   const causeRules = causes.flatMap((cause) => cause.rules);
   const unfixable = causeRules.filter((rule) => !FIXABLE.includes(rule));
-  if (unfixable.length) return { noFix: NO_REPLACEMENT[unfixable[0]] ?? 'The difference depends on the selected flags or match operation. No equivalent rewrite was proved.' };
+  if (unfixable.length) {
+    const noFix = NO_REPLACEMENT[unfixable[0]]
+      ?? 'The difference depends on the selected flags or match operation. No equivalent rewrite was proved.';
+    return { noFix };
+  }
 
   // The smallest change first: only the parts the found causes point to. If the
   // explanation was incomplete, every part a rule could affect.

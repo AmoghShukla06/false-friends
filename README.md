@@ -219,16 +219,20 @@ The two methods share the parser, the character groups and the side-by-side walk
 
 Each method is small where the other is huge. For `(?:a|b)*a(?:a|b){20}$`, left to right runs out of states; right to left finds a shortest difference of 22 characters, including the final newline. For `^(?:a|b){20}a` it is the other way round.
 
+## How the code is organised
+
+[DESIGN.md](DESIGN.md) maps the modules and which way they depend on each other, lists the rules every module follows, and says where to start reading. The calculation in `src/` runs unchanged in Node and in the browser, with no dependencies and no build step. Test 16 keeps the code readable: no line over 120 characters, no function over 80 lines, and every module opens with a comment saying what it is for. The longest function outside the tests is 72 lines.
+
 ## Tests
 
-`npm test` runs everything with `node --test`, in well under a minute, with no skipped tests.
+`npm test` runs everything with `node --test`, with no skipped tests: about a minute with Python installed, about 15 seconds on the recorded answers.
 
 | Test | File | What it proves |
 |---|---|---|
 | 1. Answer key | [`test/answer-key.test.js`](test/answer-key.test.js) | 58 rows (56 patterns) with answers found in the real engines, never by this tool: verdict, string length and direction, for each Python version, confirmed live |
 | 2. Every character | [`test/every-character.test.js`](test/every-character.test.js) | `\d \w \s`, the dot and the `\b` word set match each real engine on all 1,112,064 characters, and each version's table matches answers recorded from that version |
-| Stage 5 options | [test/options.test.js](test/options.test.js) | Real-engine checks for flag combinations, match modes and every Unicode scalar for selected case-insensitive classes across Python 3.12 through 3.15 and Node |
-| Stage 7 legacy | [test/legacy.test.js](test/legacy.test.js) | Native legacy syntax and match answers, both search directions, UTF-16 case equivalence over all 65,536 units, and exhaustive astral partition checks |
+| Options | [`test/options.test.js`](test/options.test.js) | Real-engine checks for flag combinations, match modes and every Unicode scalar for selected case-insensitive classes across Python 3.12 through 3.15 and Node |
+| Without the u flag | [`test/legacy.test.js`](test/legacy.test.js) | Native legacy syntax and match answers, both search directions, UTF-16 case equivalence over all 65,536 units, and exhaustive astral partition checks |
 | 3. Small world | [`test/small-world.test.js`](test/small-world.test.js) | 2,652 generated patterns on all 585 strings of length 0 to 3 over 8 tricky characters give each engine's real answer; no SAME where the engines split |
 | 4. Long strings | [`test/long-strings.test.js`](test/long-strings.test.js) | 4,642 strings of up to 40 characters, built by walking each of 103 patterns and changing a character or two, with a fixed seed: both methods give each real engine's answer, and every SAME is backed by both engines agreeing on all of its strings. The patterns are the answer key, the lookaheads, and 50 real patterns from 11 [SchemaStore](https://github.com/SchemaStore/schemastore) JSON schemas, each with a source link pinned to one commit ([`test/support/real-patterns.js`](test/support/real-patterns.js)) |
 | 5. Hostile input | [`test/hostile-input.test.js`](test/hostile-input.test.js) | Empty, malformed, huge and ambiguous input: a clear message and a documented exit code, never a crash |
@@ -242,6 +246,7 @@ Each method is small where the other is huge. For `(?:a|b)*a(?:a|b){20}$`, left 
 | 13. Every runtime | [`test/runtimes.test.js`](test/runtimes.test.js) | For 75 patterns (the 50 real ones among them), every input the grid shows gets exactly the claimed answer from all five real runtimes: Node live, each Python recorded from that real Python and the installed one live; the fewest inputs equal a brute-force search over every subset; each pair differs exactly when the two-way comparison says so |
 | 14. Take-away tests | [`test/evidence.test.js`](test/evidence.test.js) | For 10 patterns across every option, the exported evidence passes `tools/replay.mjs` copied alone into an empty folder, and the exported `node:test` and `unittest` files pass in Node and the installed Python. A flipped answer fails, naming the exact cell; so does a changed pattern; a hand edit is caught by the digest before anything runs; an empty case list and seven kinds of broken file fail with a clear message; a runtime that is not installed gives exit 2, never a pass. The checker imports only `node:` modules |
 | 15. Whole schemas | [`test/schema.test.js`](test/schema.test.js) | The walk finds patterns in every kind of subschema, escapes `~` and `/` in pointers, and ignores a property named `pattern` and patterns quoted in `examples`, `enum`, `default` or `const`; the strict reader matches `JSON.parse` on valid JSON, refuses duplicate keys with their line, and gives a line and column for 15 kinds of malformed file; size, depth and count limits; the tsconfig pattern ends UNDECIDED; `--schema` text, JSON and exit codes. The committed census: file list, totals, and a sample rerun against the code as it is now |
+| 16. Readable code | [`test/style.test.js`](test/style.test.js) | No line over 120 characters, every module opens with a comment saying what it is for, and no function over 80 lines, in every source, web, tool and test file; it also prints the largest file and the longest function |
 | Versions | [`test/versions.test.js`](test/versions.test.js) | The answers recorded from Python 3.12 to 3.15 differ only where the two version rules say they should |
 | Vendored Pyodide | [`test/vendor.test.js`](test/vendor.test.js) | Every file in `vendor/pyodide` matches the checksum recorded when it was fetched, and it is Python 3.14.2 |
 | Answer key in the browser | [`test/browser.html`](test/browser.html) | Open it after `npm start`: every answer-key row for Python 3.14, run live in Pyodide and the browser (58 checks, including each portable version), plus a frozen JavaScript regex and a frozen Python regex, each stopped after 1.5 seconds with the next check still answered |

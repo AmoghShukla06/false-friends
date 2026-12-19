@@ -19,7 +19,8 @@ const TEXT = /\.(js|mjs|py|json|md|html|css|yml|yaml|txt)$|^\.git(attributes|ign
 // minus what Git ignores. Without Git (a downloaded zip): every file.
 function projectFiles() {
   try {
-    const listed = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' });
+    const args = ['ls-files', '-z', '--cached', '--others', '--exclude-standard'];
+    const listed = execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
     return listed.split('\0').filter(Boolean)
       .filter((name) => !name.split('/').some((part) => SKIP.has(part)) && TEXT.test(name.split('/').pop()))
       .map((name) => join(ROOT, name)).filter((path) => existsSync(path));
@@ -47,7 +48,8 @@ test('every source, test, table and recorded file is plain ASCII with no invisib
       // .gitattributes keeps every file in LF form.
       if ((code >= 0x20 && code <= 0x7e) || code === 0x09 || code === 0x0a) continue;
       const line = text.slice(0, k).split('\n').length;
-      assert.fail(`${relative(ROOT, path)}:${line} has character U+${code.toString(16).toUpperCase().padStart(4, '0')}`);
+      const name = `U+${code.toString(16).toUpperCase().padStart(4, '0')}`;
+      assert.fail(`${relative(ROOT, path)}:${line} has character ${name}`);
     }
     checked++;
   }

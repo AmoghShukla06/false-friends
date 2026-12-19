@@ -2,24 +2,31 @@
 // confirm it. Every piece of user text is put on the page with textContent, never
 // as HTML, so a pattern can't inject markup.
 
-import { jsFlags, nonDefault, pythonCall, javascriptCall } from '../src/options.js';
-import { RULES, whyOf, availablePythonVersions } from '../src/dialects.js';
+import { jsFlags, pythonCall, javascriptCall } from '../src/options.js';
+import { availablePythonVersions } from '../src/dialects.js';
 import { checkLive } from '../src/live.js';
-import { showString, escapeChar, copyFormats, provedText } from '../src/format.js';
 import { BrowserJavaScriptEngine, PyodideEngine } from './engines.js';
-import { cellsFor, namesLine } from './characters.js';
 import { EXAMPLES, FIRST, SEMVER } from './examples.js';
 import { runtimesPanel } from './runtimes-panel.js';
+import { verdictEntry, rowsOf } from './verdict-panel.js';
+import { el } from './dom.js';
 import { setUpSchemaPanel } from './schema-panel.js';
 
 const $ = (selector) => document.querySelector(selector);
 const input = $('#pattern');
 const versionSelect = $('#python');
 const answer = $('#answer');
-const optionInputs = { ignoreCase: $('#ignore-case'), multiline: $('#multiline'), dotAll: $('#dotall'), ascii: $('#ascii'), legacy: $('#legacy') };
+const optionInputs = {
+  ignoreCase: $('#ignore-case'),
+  multiline: $('#multiline'),
+  dotAll: $('#dotall'),
+  ascii: $('#ascii'),
+  legacy: $('#legacy'),
+};
 const modeInput = $('#match-mode');
 function getOptions() {
-  return { ...Object.fromEntries(Object.entries(optionInputs).map(([name, el]) => [name, el.checked])), mode: modeInput.value };
+  const flags = Object.fromEntries(Object.entries(optionInputs).map(([name, box]) => [name, box.checked]));
+  return { ...flags, mode: modeInput.value };
 }
 function setOptions(options) {
   for (const [name, el] of Object.entries(optionInputs)) el.checked = options[name] === true;
@@ -86,7 +93,9 @@ setUpSchemaPanel({
 
 input.addEventListener('input', () => changed());
 versionSelect.addEventListener('change', () => changed({ now: true }));
-for (const el of [...Object.values(optionInputs), modeInput]) el.addEventListener('change', () => changed({ now: true }));
+for (const control of [...Object.values(optionInputs), modeInput]) {
+  control.addEventListener('change', () => changed({ now: true }));
+}
 window.addEventListener('hashchange', () => readAddress());
 autoGrow();
 readAddress();
@@ -99,7 +108,8 @@ function readAddress() {
   const version = params.get('python');
   if (version && availablePythonVersions().includes(version)) versionSelect.value = version;
   else versionSelect.value = availablePythonVersions().includes('3.14') ? '3.14' : availablePythonVersions()[0];
-  setOptions({ ...Object.fromEntries(Object.keys(optionInputs).map(name => [name, params.get(name) === '1'])), mode: params.get('mode') });
+  const flags = Object.fromEntries(Object.keys(optionInputs).map((name) => [name, params.get(name) === '1']));
+  setOptions({ ...flags, mode: params.get('mode') });
   input.value = pattern;
   autoGrow();
   changed({ now: true, keepAddress: true });
@@ -214,7 +224,8 @@ async function confirm(result, mine) {
   try {
     checked = await checkLive(result, engines);
   } catch (error) {
-    checked = { ...result, live: { javascript: javascript.name, python: null, notes: [`The live check failed: ${error.message}`] } };
+    const notes = [`The live check failed: ${error.message}`];
+    checked = { ...result, live: { javascript: javascript.name, python: null, notes } };
   }
   if (mine !== token) return;
   let names = null;
@@ -227,7 +238,9 @@ async function confirm(result, mine) {
 
 async function namesFor(result) {
   const texts = rowsOf(result).map((row) => row.text);
-  for (const text of [result.fix?.pythonStops, result.fix?.pythonStarts]) if (typeof text === 'string') texts.push(text);
+  for (const text of [result.fix?.pythonStops, result.fix?.pythonStarts]) {
+    if (typeof text === 'string') texts.push(text);
+  }
   const all = await Promise.all(texts.map((text) => python.names(text)));
   return new Map(texts.map((text, k) => [text, all[k]]));
 }
@@ -242,196 +255,26 @@ function startPython() {
 
 // ---- show ------------------------------------------------------------------
 
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
 function showWorking() {
   answer.replaceChildren(el('p', 'working', 'Calculating...'));
 }
 
 function showFailure(error) {
   const box = el('div', 'entry');
-  box.append(el('p', 'verdict error', 'Something went wrong'), el('p', 'summary', `The calculation stopped with an internal error. Please report it with the pattern. ${error.message.split('\n')[0]}`));
+  const detail = error.message.split('\n')[0];
+  box.append(
+    el('p', 'verdict error', 'Something went wrong'),
+    el('p', 'summary', `The calculation stopped with an internal error. Please report it with the pattern. ${detail}`),
+  );
   answer.replaceChildren(box);
 }
 
-const VERDICT_WORDS = {
-  same: 'Same',
-  different: 'Different',
-  'wont-load': "Won't load",
-  'not-supported': 'Not supported',
-  undecided: 'Undecided',
-  error: 'Error: no verdict',
-};
-
-// Refused for good; everything else not supported is planned for a later stage.
-const NEVER = new Set(['backreferences', 'lookbehind']);
-
+// The verdict, then the five-runtime grid once it has arrived for this pattern.
 function render(result, names = null) {
   lastDrawn = [result, names];
-  const py = `Python ${result.python}`;
-  const entry = el('article', `entry verdict-${result.verdict}`);
-  entry.append(headword(result.pattern));
-  entry.append(el('p', 'verdict', VERDICT_WORDS[result.verdict]));
-
-  switch (result.verdict) {
-    case 'same':
-      entry.append(el('p', 'summary', `${py} and JavaScript accept exactly the same strings.`));
-      entry.append(el('p', 'proof', result.proof === 'identical-reading'
-        ? 'Proof: both languages read every part of this pattern identically.'
-        : `Proof: every string was covered by walking both matching machines side by side (${result.states.toLocaleString('en')} pairs of states), and no pair splits them.`));
-      if (provedText(result)) entry.append(el('p', 'proof', provedText(result)));
-      break;
-    case 'different': {
-      const winner = result.matchedBy === 'python' ? py : 'JavaScript';
-      const loser = result.matchedBy === 'python' ? 'JavaScript' : py;
-      entry.append(el('p', 'summary', `${winner} matches a string that ${loser} doesn't. No shorter string splits them.`));
-      if (provedText(result)) entry.append(el('p', 'proof', provedText(result)));
-      entry.append(stringsTable(result, names));
-      entry.append(fixSection(result, names));
-      break;
-    }
-    case 'wont-load': {
-      const who = result.pythonLoads === false && result.javascriptLoads === false
-        ? 'Neither language loads this pattern.'
-        : result.javascriptLoads === false
-          ? `JavaScript rejects this pattern. ${py} ${result.pythonLoads === null ? 'may or may not load it: not checked live yet.' : 'loads it.'}`
-          : `${py} rejects this pattern. JavaScript loads it.`;
-      entry.append(el('p', 'summary', who));
-      const errors = el('dl', 'errors');
-      if (result.pythonError) errors.append(el('dt', 'lang python', py), el('dd', null, result.pythonError));
-      if (result.javascriptError) errors.append(el('dt', 'lang javascript', 'JavaScript'), el('dd', null, result.javascriptError));
-      entry.append(errors);
-      break;
-    }
-    case 'not-supported':
-      entry.append(el('p', 'summary', NEVER.has(result.feature)
-        ? `This pattern uses ${result.feature}, which False Friends does not compare. Rather than guess, it gives no verdict.`
-        : `This pattern uses ${result.feature}, which False Friends can't compare yet. Rather than guess, it gives no verdict.`));
-      break;
-    case 'undecided':
-      entry.append(el('p', 'summary', `The calculation stopped: ${result.reason}.`));
-      if (result.checkedLength >= 0) entry.append(el('p', 'proof', `Every string up to ${result.checkedLength} characters long gets the same answer in both.`));
-      break;
-    case 'error':
-      entry.append(el('p', 'summary', result.error));
-      break;
-  }
-
-  for (const note of [...(result.notes ?? []), ...(result.live?.notes ?? [])]) entry.append(el('p', 'note', note));
-  entry.append(liveLine(result));
+  const entry = verdictEntry(result, names);
   if (runtimesShown.token === token) entry.append(runtimesPanel(runtimesShown.report, runtimesLive));
   answer.replaceChildren(entry);
-}
-
-function headword(pattern) {
-  const head = el('h2', 'headword');
-  const chars = Array.from(pattern);
-  const code = el('code', null);
-  // Show printable ASCII as typed; anything else escaped, so nothing hides.
-  const shown = /^[\x21-\x7e]([\x20-\x7e]*[\x21-\x7e])?$/.test(pattern) ? pattern : showString(pattern);
-  if (chars.length > 160) {
-    code.textContent = Array.from(shown).slice(0, 120).join('') + '...';
-    const more = el('button', 'more', `Show all ${chars.length.toLocaleString('en')} characters`);
-    more.type = 'button';
-    more.addEventListener('click', () => {
-      code.textContent = shown;
-      more.remove();
-    });
-    head.append(code, more);
-  } else {
-    code.textContent = shown || '(empty pattern)';
-    head.append(code);
-  }
-  return head;
-}
-
-/** The strings to show for a DIFFERENT verdict, in order, with what each language does. */
-function rowsOf(result) {
-  const rows = [];
-  const [first, ...rest] = result.causes ?? [];
-  rows.push({ text: result.witness, python: result.matchedBy === 'python', javascript: result.matchedBy === 'javascript', label: 'Shortest string that splits them', cause: first });
-  if (result.otherWay) {
-    const { witness, matchedBy } = result.otherWay;
-    rows.push({ text: witness, python: matchedBy === 'python', javascript: matchedBy === 'javascript', label: 'Shortest the other way round' });
-  }
-  for (const cause of rest) {
-    rows.push({ text: cause.witness, python: cause.python, javascript: cause.javascript, label: 'Another cause', cause });
-  }
-  return rows;
-}
-
-function stringsTable(result, names) {
-  const py = `Python ${result.python}`;
-  const table = el('table', 'strings');
-  const head = el('tr');
-  head.append(el('th', null, 'String'), el('th', 'lang python', py), el('th', 'lang javascript', 'JavaScript'));
-  const thead = el('thead');
-  thead.append(head);
-  table.append(thead);
-  const body = el('tbody');
-  const live = result.live?.strings ?? [];
-  rowsOf(result).forEach((row, k) => {
-    const tr = el('tr');
-    const first = el('td', 'string');
-    const rowNames = names?.get(row.text) ?? null;
-    first.append(el('span', 'row-label', row.label), cellsFor(row.text, rowNames));
-    const line = namesLine(row.text, rowNames);
-    if (line) first.append(line);
-    tr.append(first, answerCell(row.python, live[k]?.python), answerCell(row.javascript, live[k]?.javascript));
-    body.append(tr);
-    if (row.cause) {
-      const why = el('tr', 'why');
-      const td = el('td', null);
-      td.colSpan = 3;
-      if (row.cause.rules.length) {
-        for (const rule of row.cause.rules) td.append(`${whyOf(rule, result.options)} `, docsLink(RULES[rule].docs), ' ');
-      } else {
-        td.textContent = 'Several rules together cause this; no single rule or pair explains it.';
-      }
-      why.append(td);
-      body.append(why);
-    }
-  });
-  table.append(body);
-  return table;
-}
-
-function answerCell(calculated, live) {
-  const td = el('td', calculated ? 'answer matches' : 'answer no-match');
-  td.append(el('span', 'word', calculated ? 'matches' : 'no match'));
-  td.append(el('span', 'how', live === undefined ? 'calculated' : 'confirmed live'));
-  return td;
-}
-
-function liveLine(result) {
-  const line = el('p', 'live-line');
-  const live = result.live;
-  if (!live) {
-    line.textContent = 'Checking in the real engines...';
-    return line;
-  }
-  const parts = [];
-  if (result.verdict === 'same' && live.checked) {
-    parts.push(live.samplesAgree
-      ? `${live.checked} strings built from the pattern give the same answer in ${live.python} and ${live.javascript}.`
-      : `${live.checked} strings built from the pattern were checked in ${live.javascript}; Python is still to come.`);
-  } else if (live.python || live.javascript) {
-    parts.push(`Checked live in ${[live.javascript, live.python].filter(Boolean).join(' and ')}.`);
-  }
-  line.textContent = parts.join(' ');
-  return line;
-}
-
-function docsLink(url) {
-  const link = el('a', 'docs', url.includes('tc39.es') ? 'ECMAScript specification' : 'Python documentation');
-  link.href = url;
-  link.rel = 'noopener';
-  return link;
 }
 
 // ---- every runtime -----------------------------------------------------------------
@@ -463,112 +306,7 @@ async function checkRuntimesLive(report, pattern, mine) {
   if (mine === token && lastDrawn) render(...lastDrawn);
 }
 
-// ---- the portable version ------------------------------------------------------
-
-function fixSection(result, names) {
-  const section = el('section', 'fix');
-  section.append(el('h3', null, 'Portable version'));
-  const { fix } = result;
-  if (!fix) {
-    section.append(el('p', null, `None is offered. ${result.noFix ?? ''}`.trim()));
-    return section;
-  }
-  const py = `Python ${result.python}`;
-  section.append(el('p', 'fix-intro', `The same pattern with JavaScript's meaning, written so that ${py} reads it the same way.`));
-
-  const pair = el('dl', 'before-after');
-  pair.append(el('dt', null, 'Before'), highlighted(result.pattern, fix.changes.map((c) => [c.start, c.end])));
-  pair.append(el('dt', null, 'After'), highlighted(fix.pattern, fix.changes.map((c) => [c.newStart, c.newEnd])));
-  section.append(pair);
-
-  section.append(el('p', 'proof', `Proved over every string: ${py} and JavaScript agree on it, and JavaScript matches exactly what it matched before.`));
-  for (const [text, words] of [[fix.pythonStops, `${py} stops matching`], [fix.pythonStarts, `${py} starts matching`]]) {
-    if (typeof text !== 'string') continue;
-    const line = el('div', 'change');
-    line.append(el('span', 'row-label', `${words}, shortest example:`), cellsFor(text, names?.get(text) ?? null));
-    const named = namesLine(text, names?.get(text) ?? null);
-    if (named) line.append(named);
-    section.append(line);
-  }
-
-  const copies = el('dl', 'copies');
-  const formats = copyFormats(fix.pattern, result.options);
-  for (const [key, label] of [['json', 'JSON'], ['javascript', 'JavaScript'], ['python', 'Python']]) {
-    const value = el('dd', null);
-    const code = el('code', null, formats[key]);
-    const button = el('button', 'copy', `Copy ${label}`);
-    button.type = 'button';
-    button.addEventListener('click', () => copy(formats[key], button, label, code));
-    value.append(code, button);
-    copies.append(el('dt', null, label), value);
-  }
-  section.append(copies);
-  if (nonDefault(result.options)) section.append(el('p', 'note', 'The JSON copy contains only the regex text. Use the selected options wherever you run it.'));
-
-  const live = result.live?.fix;
-  if (live) {
-    section.append(el('p', 'live-line', live.python
-      ? `Confirmed live on ${live.checked} strings: both engines agree, and JavaScript answers as before.`
-      : `Checked live in JavaScript on ${live.checked} strings; Python is still to come.`));
-  }
-  return section;
-}
-
-/** A pattern with the given [start, end) spans marked; unusual characters escaped. */
-function highlighted(pattern, spans) {
-  const dd = el('dd', null);
-  const code = el('code', null);
-  let at = 0;
-  let plain = '';
-  const flush = () => {
-    if (plain) code.append(plain);
-    plain = '';
-  };
-  const shown = (text) => Array.from(text, (c) => (/^[\x20-\x7e]$/.test(c) ? c : escapeChar(c))).join('');
-  for (const [start, end] of spans) {
-    plain += shown(pattern.slice(at, start));
-    flush();
-    code.append(el('mark', null, shown(pattern.slice(start, end))));
-    at = end;
-  }
-  plain += shown(pattern.slice(at));
-  flush();
-  dd.append(code);
-  return dd;
-}
-
-async function copy(text, button, label, code) {
-  let copied = false;
-  try {
-    await navigator.clipboard.writeText(text);
-    copied = true;
-  } catch {
-    // Some browsers refuse the clipboard API: copy from a hidden selection instead.
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.setAttribute('readonly', '');
-    area.className = 'offscreen';
-    document.body.append(area);
-    area.select();
-    try {
-      copied = document.execCommand('copy');
-    } catch {
-      copied = false;
-    }
-    area.remove();
-  }
-  if (!copied) {
-    // Last resort: select the text on the page, ready for the keyboard.
-    const range = document.createRange();
-    range.selectNodeContents(code);
-    getSelection().removeAllRanges();
-    getSelection().addRange(range);
-  }
-  button.textContent = copied ? 'Copied' : 'Selected: copy with Ctrl+C or Cmd+C';
-  setTimeout(() => {
-    button.textContent = `Copy ${label}`;
-  }, 2500);
-}
+// ---- engines -----------------------------------------------------------------
 
 function showEngines() {
   const words = {
@@ -576,7 +314,8 @@ function showEngines() {
     loading: 'Python 3.14 is loading in this page. Answers appear first and are confirmed when it is ready.',
     ready: `Python ${pythonState.detail} is running in this page, through Pyodide.`,
     restarting: 'A pattern froze Python, so it was stopped after 1.5 seconds. A fresh Python is taking over.',
-    failed: `Python could not load here (${pythonState.detail}). Answers are still calculated and checked in JavaScript.`,
+    failed: `Python could not load here (${pythonState.detail}). `
+      + 'Answers are still calculated and checked in JavaScript.',
   };
   engineStatus.textContent = `JavaScript is this browser's own. ${words[pythonState.state]}`;
   engineStatus.dataset.state = pythonState.state;

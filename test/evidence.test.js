@@ -110,7 +110,8 @@ test('a flipped answer fails, naming the exact cell', async () => {
   flipped.cases[2].expect.javascript = !flipped.cases[2].expect.javascript;
   const result = await replay(flipped);
   assert.equal(result.code, 1, result.stdout);
-  assert.match(result.stdout, /^FAIL {2}JavaScript on case 3, input U\+0660: file says match, real JavaScript gives no match$/m);
+  const line = /^FAIL {2}JavaScript on case 3, input U\+0660: file says match, real JavaScript gives no match$/m;
+  assert.match(result.stdout, line);
 
   // The exported JavaScript test fails the same way.
   const folder = sandbox();
@@ -152,7 +153,10 @@ test('an empty case list, and broken files, fail with a clear message', async ()
     [{ ...evidence, cases: [] }, /no cases: an empty test proves nothing/],
     [{ ...evidence, format: 'something-else' }, /format is "something-else"/],
     [{ ...evidence, runtimes: ['ruby'] }, /unknown runtime "ruby"/],
-    [{ ...evidence, cases: [{ input: [0x110000], expect: evidence.cases[0].expect }] }, /input must be a list of code points/],
+    [
+      { ...evidence, cases: [{ input: [0x110000], expect: evidence.cases[0].expect }] },
+      /input must be a list of code points/,
+    ],
     [{ ...evidence, cases: [{ input: [0x30], expect: { javascript: true } }] }, /no answer for 3\.12/],
     [{ ...evidence, python: { ...evidence.python, function: 'eval' } }, /python\.function must be/],
     [{ ...evidence, python: { ...evidence.python, flags: ['__import__'] } }, /python\.flags must name re flags/],
@@ -191,7 +195,8 @@ test('--tests on the command line writes the three files, or nothing with a reas
 
   const refusedFolder = join(folder, 'refused');
   const refused = await run(process.execPath, [CLI, '--no-live', '--tests', refusedFolder, '(?<=a)b'], folder);
-  assert.match(refused.stdout, /No tests to write: the pattern uses a feature the comparison does not cover \(lookbehind\)\./);
+  const why = /No tests to write: the pattern uses a feature the comparison does not cover \(lookbehind\)\./;
+  assert.match(refused.stdout, why);
   assert.ok(!existsSync(refusedFolder));
   const empty = await run(process.execPath, [CLI, '--no-live', '--tests', ' ', 'a'], folder);
   assert.equal(empty.code, 3);

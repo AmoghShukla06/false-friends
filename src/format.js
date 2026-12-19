@@ -1,9 +1,10 @@
-import { jsFlags, nonDefault } from './options.js';
 // Shows strings and results as plain ASCII text.
 //
 // A witness is often an invisible or look-alike character, such as U+FEFF or
 // U+0660. Printing it raw would hide the very thing the user needs to see, and
 // could be mangled by the terminal. Everything outside printable ASCII is escaped.
+
+import { jsFlags, nonDefault } from './options.js';
 
 const BACKSLASH = '\\';
 const SHORT_ESCAPES = { 0x09: 't', 0x0a: 'n', 0x0d: 'r', 0x22: '"', 0x5c: BACKSLASH };
@@ -70,7 +71,9 @@ export function copyFormats(pattern, options = {}) {
   return {
     json: asciiJson(pattern),
     javascript: `new RegExp(${asciiJson(pattern)}, "${jsFlags(options)}")`,
-    python: nonDefault(options) ? `re.${mode}(${pythonString(pattern)}, text${flags.length ? ", " + flags.join(" | ") : ""})` : pythonString(pattern),
+    python: nonDefault(options)
+      ? `re.${mode}(${pythonString(pattern)}, text${flags.length ? ", " + flags.join(" | ") : ""})`
+      : pythonString(pattern),
   };
 }
 
@@ -92,6 +95,8 @@ export function provedText(result) {
   const way = DIRECTIONS[methods[0]];
   if (result.oneWay === 'lookahead') return `Proved one way, ${way}: only that method reads lookaheads.`;
   const other = result.oneWay ? DIRECTIONS[result.oneWay.method] : null;
-  if (other) return `Proved one way, ${way}. ${other[0].toUpperCase()}${other.slice(1)} stopped at ${result.oneWay.reason}.`;
+  if (other) {
+    return `Proved one way, ${way}. ${other[0].toUpperCase()}${other.slice(1)} stopped at ${result.oneWay.reason}.`;
+  }
   return `Proved one way, ${way}.`;
 }

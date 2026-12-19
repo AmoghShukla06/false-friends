@@ -36,11 +36,14 @@ export function analyze(pattern, options = {}) {
   try {
     return calculate(pattern, options);
   } catch (error) {
-    if (error instanceof LimitReached) return { pattern, python: options.python ?? availablePythonVersions()[0], verdict: 'undecided', reason: error.message, checkedLength: -1 };
-    throw error;
+    if (!(error instanceof LimitReached)) throw error;
+    const python = options.python ?? availablePythonVersions()[0];
+    return { pattern, python, verdict: 'undecided', reason: error.message, checkedLength: -1 };
   }
 }
 
+// Three stages: read the pattern in both languages, compare the two readings
+// over every string, and, for a difference, find what else the user needs.
 function calculate(pattern, options) {
   const version = options.python ?? availablePythonVersions()[0];
   const limits = { ...DEFAULT_SEARCH_LIMITS, ...options.limits };
@@ -51,18 +54,43 @@ function calculate(pattern, options) {
     return { pattern, python: version, verdict: 'wont-load', input: error.message, notes: [] };
   }
   const base = { pattern, python: version, options: config, notes: hintsFor(pattern) };
+  const readings = readBoth(pattern, version, config, options, base);
+  if (readings.refusal) return readings.refusal;
 
+  const { py, js } = readings;
+  const outcome = compareReadings(py.ast, py.dialect, js.ast, js.dialect, limits, undefined, options.method ?? 'both');
+  if (outcome.verdict === 'error') return { ...base, ...outcome };
+  if (outcome.verdict === 'undecided') {
+    return { ...base, verdict: 'undecided', reason: outcome.reason, checkedLength: outcome.checkedLength };
+  }
+  const { methods, oneWay, states } = outcome;
+  if (outcome.verdict === 'same') {
+    const samples = options.verdictOnly ? [] : samplesFor(py.ast, py.dialect, js.ast, js.dialect);
+    return { ...base, verdict: 'same', proof: outcome.proof, methods, oneWay, states, samples };
+  }
+  const { witness, matchedBy } = outcome;
+  const result = { ...base, verdict: 'different', witness, matchedBy, methods, oneWay, states };
+  if (options.verdictOnly) return result;
+  return describeDifference(result, readings, limits, options);
+}
+
+/**
+ * Read the pattern as Python and as JavaScript.
+ * @returns {{refusal: object} | {py: object, js: object}} a refusal is the final
+ *   answer: it won't load, it uses a feature the tool can't compare, or it is too
+ *   large. Otherwise both readings, each with its dialect.
+ */
+function readBoth(pattern, version, config, options, base) {
   if (typeof pattern !== 'string') {
-    return { ...base, verdict: 'wont-load', input: 'the pattern must be a string' };
+    return { refusal: { ...base, verdict: 'wont-load', input: 'the pattern must be a string' } };
   }
   if (hasLoneSurrogate(pattern)) {
-    return { ...base, verdict: 'not-supported', feature: 'lone surrogate characters in the pattern' };
+    return { refusal: { ...base, verdict: 'not-supported', feature: 'lone surrogate characters in the pattern' } };
   }
-
   const pyDialect = python(version, config);
   const jsDialect = javascript(config);
-  const py = read(pattern, pyDialect);
-  const js = read(pattern, jsDialect);
+  const py = { ...read(pattern, pyDialect), dialect: pyDialect };
+  const js = { ...read(pattern, jsDialect), dialect: jsDialect };
 
   // JavaScript's answer to "does it load?" comes from the real engine, always.
   // If the engine loads a pattern our reader rejects, our model of JavaScript is
@@ -71,82 +99,61 @@ function calculate(pattern, options) {
   if (jsEngineError !== null) {
     Object.assign(js, { status: 'error', message: jsEngineError });
   } else if (js.status === 'error') {
-    return {
-      ...base,
-      verdict: 'not-supported',
-      feature: 'a JavaScript syntax this tool reads differently from the engine',
-    };
+    const feature = 'a JavaScript syntax this tool reads differently from the engine';
+    return { refusal: { ...base, verdict: 'not-supported', feature } };
   }
-
   if (py.status === 'error' || js.status === 'error') {
     return {
-      ...base,
-      verdict: 'wont-load',
-      // null means "not known": the reader stopped at a feature it doesn't model
-      // before reaching the end, so only the real engine can say.
-      pythonLoads: py.status === 'error' ? false : py.status === 'ok' ? true : null,
-      javascriptLoads: js.status !== 'error',
-      pythonError: py.status === 'error' ? describeError(py) : undefined,
-      javascriptError: js.status === 'error' ? js.message : undefined,
+      refusal: {
+        ...base,
+        verdict: 'wont-load',
+        // null means "not known": the reader stopped at a feature it doesn't model
+        // before reaching the end, so only the real engine can say.
+        pythonLoads: py.status === 'error' ? false : py.status === 'ok' ? true : null,
+        javascriptLoads: js.status !== 'error',
+        pythonError: py.status === 'error' ? describeError(py) : undefined,
+        javascriptError: js.status === 'error' ? js.message : undefined,
+      },
     };
   }
   // From here on, both load. Python's "loads" is known only if our reader got to the end.
   base.pythonLoads = py.status === 'ok' ? true : null;
   base.javascriptLoads = true;
   for (const side of [py, js]) {
-    if (side.status === 'unsupported') return { ...base, verdict: 'not-supported', feature: side.feature };
+    if (side.status === 'unsupported') return { refusal: { ...base, verdict: 'not-supported', feature: side.feature } };
   }
   for (const side of [py, js]) {
-    if (side.status === 'limit') return { ...base, verdict: 'undecided', reason: side.message };
+    if (side.status === 'limit') return { refusal: { ...base, verdict: 'undecided', reason: side.message } };
   }
-
   py.ast = anchorMode(py.ast, config.mode);
-  const samples = () => (options.verdictOnly ? [] : samplesFor(py.ast, pyDialect, js.ast, jsDialect));
-  const outcome = compareReadings(py.ast, pyDialect, js.ast, jsDialect, limits, undefined, options.method ?? 'both');
-  if (outcome.verdict === 'error') return { ...base, ...outcome };
-  if (outcome.verdict === 'same') {
-    return {
-      ...base,
-      verdict: 'same',
-      proof: outcome.proof,
-      methods: outcome.methods,
-      oneWay: outcome.oneWay,
-      states: outcome.states,
-      samples: samples(),
-    };
-  }
-  if (outcome.verdict === 'undecided') {
-    return { ...base, verdict: 'undecided', reason: outcome.reason, checkedLength: outcome.checkedLength };
-  }
-  const result = {
-    ...base,
-    verdict: 'different',
-    witness: outcome.witness,
-    matchedBy: outcome.matchedBy,
-    methods: outcome.methods,
-    oneWay: outcome.oneWay,
-    states: outcome.states,
-  };
-  if (options.verdictOnly) return result;
-  // Every follow-up search uses the method that settled the answer.
-  const method = outcome.methods.includes('forward') ? 'forward' : 'backward';
+  return { py, js };
+}
+
+// For a DIFFERENT answer: the shortest string the other way round, the causes,
+// and the portable version. Every follow-up search uses the method that settled
+// the answer.
+function describeDifference(result, { py, js }, limits, options) {
+  const config = result.options;
+  const method = result.methods.includes('forward') ? 'forward' : 'backward';
   const follow = (pa, pd, ja, jd, lim, only) => compareReadings(pa, pd, ja, jd, lim, only, method);
   const tools = { analyze: (p, o) => analyze(p, { ...config, ...o, method }), compareReadings: follow, config };
   // The shortest string the other way round, if there is one: for \bcaf\u00e9\b,
   // "caf\u00e9" matches only in Python but "caf\u00e90" matches only in JavaScript.
-  const otherSide = outcome.matchedBy === 'python' ? 'b' : 'a';
-  const other = follow(py.ast, pyDialect, js.ast, jsDialect, extraLimits(limits), otherSide);
-  if (other.verdict === 'error') return { ...base, ...other };
+  const otherSide = result.matchedBy === 'python' ? 'b' : 'a';
+  const other = follow(py.ast, py.dialect, js.ast, js.dialect, extraLimits(limits), otherSide);
+  if (other.verdict === 'error') return { ...result, ...other };
   if (other.verdict === 'different') result.otherWay = { witness: other.witness, matchedBy: other.matchedBy };
 
   if (options.explain !== false) {
-    const causes = explainDifferences(pattern, version, outcome.witness, limits, follow, config);
+    const causes = explainDifferences(result.pattern, result.python, result.witness, limits, follow, config);
     // Later causes were found with earlier rules switched. Record what the real,
     // unswitched languages do on each cause's string, so it can be checked live.
-    const alphabet = new Alphabet([...setsOf(py.ast, pyDialect), ...setsOf(js.ast, jsDialect)]);
-    const pm = matcher(py.ast, pyDialect, alphabet);
-    const jm = matcher(js.ast, jsDialect, alphabet);
-    result.causes = causes.map((cause) => ({ ...cause, python: pm.matches(cause.witness), javascript: jm.matches(cause.witness) }));
+    const alphabet = new Alphabet([...setsOf(py.ast, py.dialect), ...setsOf(js.ast, js.dialect)]);
+    const pm = matcher(py.ast, py.dialect, alphabet);
+    const jm = matcher(js.ast, js.dialect, alphabet);
+    result.causes = causes.map((cause) => ({
+      ...cause, python: pm.matches(cause.witness), javascript: jm.matches(cause.witness),
+    }));
   }
   if (options.fix !== false) Object.assign(result, findFix(result, limits, tools));
   return result;
@@ -167,7 +174,9 @@ export const CROSS_CHECK_STATES = 4096;
  *   only the method that settled the answer. Lookaheads always go right to left.
  */
 export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits, only = undefined, how = 'both') {
-  const identical = Boolean(pyDialect.codeUnits) === Boolean(jsDialect.codeUnits) && sameReading(pyAst, jsAst) && hasInteriorMatch(pyAst, pyDialect) === hasInteriorMatch(jsAst, jsDialect);
+  const identical = Boolean(pyDialect.codeUnits) === Boolean(jsDialect.codeUnits)
+    && sameReading(pyAst, jsAst)
+    && hasInteriorMatch(pyAst, pyDialect) === hasInteriorMatch(jsAst, jsDialect);
   // Identical readings behave identically. For the answer shown, the walks run
   // anyway, as a check on that shortcut.
   if (identical && how !== 'both') return { verdict: 'same', proof: 'identical-reading', methods: [] };
@@ -175,11 +184,17 @@ export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits, only
   function run(method, budget) {
     try {
       const Type = METHODS[method];
-      const answer = compareMachines(buildMachine(Type, pyAst, pyDialect, alphabet), buildMachine(Type, jsAst, jsDialect, alphabet), budget, only);
+      const pyMachine = buildMachine(Type, pyAst, pyDialect, alphabet);
+      const jsMachine = buildMachine(Type, jsAst, jsDialect, alphabet);
+      const answer = compareMachines(pyMachine, jsMachine, budget, only);
       if (answer.verdict !== 'different') return answer;
       const groups = method === 'backward' ? answer.groups.reverse() : answer.groups;
-      return { verdict: 'different', witness: groups.map((g) => String.fromCodePoint(alphabet.examples[g])).join(''),
-        matchedBy: answer.acceptedBy === 'a' ? 'python' : 'javascript', states: answer.states };
+      return {
+        verdict: 'different',
+        witness: groups.map((g) => String.fromCodePoint(alphabet.examples[g])).join(''),
+        matchedBy: answer.acceptedBy === 'a' ? 'python' : 'javascript',
+        states: answer.states,
+      };
     } catch (error) {
       if (error instanceof LimitReached) return { verdict: 'undecided', reason: error.message, checkedLength: -1 };
       throw error;
@@ -191,7 +206,8 @@ export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits, only
   const runs = [[order[0], run(order[0], limits)]];
   if (order[1]) {
     const firstDone = runs[0][1].verdict !== 'undecided';
-    runs.push([order[1], run(order[1], firstDone ? { ...limits, states: Math.min(limits.states, CROSS_CHECK_STATES) } : limits)]);
+    const checkOnly = { ...limits, states: Math.min(limits.states, CROSS_CHECK_STATES) };
+    runs.push([order[1], run(order[1], firstDone ? checkOnly : limits)]);
   }
   const complete = runs.filter(([, r]) => r.verdict !== 'undecided');
   const methods = complete.map(([method]) => method);
@@ -206,7 +222,9 @@ export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits, only
   }
   const best = complete[0][1];
   if (complete.some(([, r]) => r.verdict !== best.verdict)) return failure;
-  if (best.verdict === 'same') return { ...best, methods, oneWay, proof: identical ? 'identical-reading' : 'every-string' };
+  if (best.verdict === 'same') {
+    return { ...best, methods, oneWay, proof: identical ? 'identical-reading' : 'every-string' };
+  }
   const length = (text) => Array.from(text).length;
   if (identical || complete.some(([, r]) => length(r.witness) !== length(best.witness))) return failure;
   // The walks worked on groups of characters, and ties can give different
@@ -215,7 +233,9 @@ export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits, only
     const a = buildMachine(METHODS[method], pyAst, pyDialect, alphabet);
     const b = buildMachine(METHODS[method], jsAst, jsDialect, alphabet);
     for (const [, r] of complete) {
-      if (a.matches(r.witness) !== (r.matchedBy === 'python') || b.matches(r.witness) !== (r.matchedBy === 'javascript')) return failure;
+      const replayed = a.matches(r.witness) === (r.matchedBy === 'python')
+        && b.matches(r.witness) === (r.matchedBy === 'javascript');
+      if (!replayed) return failure;
     }
   }
   return { ...best, methods, oneWay };
@@ -226,7 +246,8 @@ function samplesFor(pyAst, pyDialect, jsAst, jsDialect) {
   try {
     const alphabet = new Alphabet([...setsOf(pyAst, pyDialect), ...setsOf(jsAst, jsDialect)]);
     const Type = hasLook(pyAst) || hasLook(jsAst) ? Backward : Machine;
-    return sampleStrings(buildMachine(Type, pyAst, pyDialect, alphabet), buildMachine(Type, jsAst, jsDialect, alphabet));
+    const pyMachine = buildMachine(Type, pyAst, pyDialect, alphabet);
+    return sampleStrings(pyMachine, buildMachine(Type, jsAst, jsDialect, alphabet));
   } catch (error) {
     if (error instanceof LimitReached) return [];
     throw error;

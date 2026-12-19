@@ -1,3 +1,8 @@
+// JavaScript without the u flag (legacy syntax, UTF-16 code units).
+// The legacy reader and machines are checked against native JavaScript, the
+// Python side against answers recorded from real Python, and every verdict on a
+// small corpus against both real engines.
+
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -164,14 +169,18 @@ test('legacy product search does not miss native differences in the small corpus
     const js = new RegExp(pattern, jsFlags(options));
     const split = legacyStrings.find((s,k)=>js.test(s)!==(expected[k]==='1'));
     const result = analyze(pattern,{...options,python:VERSION,verdictOnly:true});
-    assert.ok(['same','different'].includes(result.verdict), JSON.stringify([pattern,options,result.verdict,result.reason]));
+    const about = JSON.stringify([pattern, options, result.verdict, result.reason]);
+    assert.ok(['same', 'different'].includes(result.verdict), about);
     if (split !== undefined) {
       assert.equal(result.verdict,'different',pattern);
       assert.ok([...result.witness].length <= [...split].length,pattern);
     }
     if (result.verdict === 'different') {
       assert.equal(js.test(result.witness),result.matchedBy==='javascript',pattern);
-      if (pyEngine) assert.equal((await pyEngine.check(pattern,[result.witness],options)).results[0],result.matchedBy==='python',pattern);
+      if (pyEngine) {
+        const [inPython] = (await pyEngine.check(pattern, [result.witness], options)).results;
+        assert.equal(inPython, result.matchedBy === 'python', pattern);
+      }
     }
     compared++;
   }

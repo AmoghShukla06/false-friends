@@ -3,7 +3,9 @@
 const raw = String.raw;
 
 // Pieces both languages load. Each targets a known difference or a tricky rule.
-const REPEATABLE = ['a', '0', raw`\d`, raw`\D`, raw`\w`, raw`\W`, raw`\s`, raw`\S`, '.', raw`\n`, '[a0]', raw`[^a]`, raw`[\d\s]`];
+const REPEATABLE = [
+  'a', '0', raw`\d`, raw`\D`, raw`\w`, raw`\W`, raw`\s`, raw`\S`, '.', raw`\n`, '[a0]', raw`[^a]`, raw`[\d\s]`,
+];
 const ANCHORS = ['^', '$', raw`\b`, raw`\B`, raw`(?![\s\S])`];
 const QUANTIFIERS = ['*', '+', '?', '{2}', '*?'];
 
@@ -16,7 +18,8 @@ export function smallWorldPatterns() {
   for (const piece of REPEATABLE.slice(0, 9)) {
     for (const q of QUANTIFIERS.slice(0, 3)) units.push(piece + q);
   }
-  for (const [x, y] of [['a', '$'], [raw`\d`, raw`\w`], ['.', raw`\n`], [raw`\s`, '$'], [raw`\b`, 'a'], ['^', raw`\B`]]) {
+  const pairs = [['a', '$'], [raw`\d`, raw`\w`], ['.', raw`\n`], [raw`\s`, '$'], [raw`\b`, 'a'], ['^', raw`\B`]];
+  for (const [x, y] of pairs) {
     units.push(`(?:${x}|${y})`);
   }
   const out = new Set(units);
@@ -25,8 +28,11 @@ export function smallWorldPatterns() {
 }
 
 // Characters that make up regex syntax, for random syntax-heavy patterns.
-const SYNTAX = ['a', 'b', '0', '1', '-', ',', ':', '=', '!', '<', '>', 'P', 'd', 'w', 's', 'b', 'B', 'A', 'Z', 'z', 'x', 'u', 'k', 'c',
-  '\\', '\\', '\\', '^', '$', '.', '*', '+', '?', '{', '}', '[', ']', '(', ')', '(', ')', '|', ' ', '\n'];
+const SYNTAX = [
+  'a', 'b', '0', '1', '-', ',', ':', '=', '!', '<', '>', 'P', 'd', 'w', 's', 'b', 'B', 'A', 'Z', 'z',
+  'x', 'u', 'k', 'c', '\\', '\\', '\\', '^', '$', '.', '*', '+', '?', '{', '}', '[', ']', '(', ')',
+  '(', ')', '|', ' ', '\n',
+];
 
 /** Random syntax-heavy patterns with a fixed seed, so every run tests the same ones. */
 export function randomPatterns(count, seed = 7) {

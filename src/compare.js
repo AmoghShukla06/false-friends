@@ -46,7 +46,8 @@ export function compareMachines(a, b, limits = DEFAULT_SEARCH_LIMITS, only = und
   for (let head = 0; head < queue.length; head++) {
     const entry = queue[head];
     if ((head & 15) === 0 && Date.now() - started > limits.milliseconds) {
-      return { verdict: 'undecided', checkedLength: entry.depth - 1, reason: `more than ${limits.milliseconds / 1000} seconds`, states: seen.size };
+      const reason = `more than ${limits.milliseconds / 1000} seconds`;
+      return { verdict: 'undecided', checkedLength: entry.depth - 1, reason, states: seen.size };
     }
     const acceptsA = a.acceptsAtEnd(entry.sa);
     const acceptsB = b.acceptsAtEnd(entry.sb);

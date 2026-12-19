@@ -29,11 +29,14 @@ after(async () => {
 
 const RUNTIMES = runtimeList();
 const PYTHONS = RUNTIMES.slice(1).map((r) => r.id);
-const RECORDED = Object.fromEntries(PYTHONS.map((v) => [v, JSON.parse(readFileSync(new URL(`./recorded/runtimes-${v}.json`, import.meta.url), 'utf8'))]));
+const recording = (v) => JSON.parse(readFileSync(new URL(`./recorded/runtimes-${v}.json`, import.meta.url), 'utf8'));
+const RECORDED = Object.fromEntries(PYTHONS.map((v) => [v, recording(v)]));
 const MAPS = new Map(RUNTIME_PATTERNS.map((pattern) => [pattern, runtimeMap(pattern)]));
 const raw = String.raw;
 
-test(`${RUNTIME_PATTERNS.length} patterns: every walk finishes or names its limit, and none contradicts the pairwise comparison`, () => {
+const EVERY_WALK = `${RUNTIME_PATTERNS.length} patterns: every walk finishes or names its limit, `
+  + 'and none contradicts the pairwise comparison';
+test(EVERY_WALK, () => {
   for (const [pattern, map] of MAPS) {
     if (map.status === 'undecided') {
       assert.ok(pattern.length > 4096, `${showString(pattern)} stopped: ${map.reason}`);
@@ -57,7 +60,8 @@ test('every string shown gets the claimed answer from all five real runtimes', a
       assert.equal(js[i], b.answers[0], `JavaScript, ${where}`);
       PYTHONS.forEach((version, k) => {
         const recorded = RECORDED[version][pattern]?.[b.witness];
-        assert.equal(typeof recorded, 'boolean', `no real Python ${version} answer recorded for ${where}: run node test/record.js`);
+        const missing = `no real Python ${version} answer recorded for ${where}`;
+        assert.equal(typeof recorded, 'boolean', `${missing}: run node test/record.js`);
         assert.equal(recorded, b.answers[k + 1], `Python ${version} (recorded), ${where}`);
         if (live && version === VERSION) assert.equal(live[i], b.answers[k + 1], `Python ${version} (live), ${where}`);
       });
@@ -109,14 +113,16 @@ test('real schema rules: pubspec needs 2 inputs for 4 behaviours, codecov needs 
   assert.deepEqual(pubspec.tests.map((i) => pubspec.behaviours[i].answers.map(Number).join('')), ['00011', '10001']);
   const codecov = runtimeMap(raw`^[\w\-.]+$`);
   assert.equal(codecov.tests.length, 4);
-  assert.deepEqual(codecov.tests.map((i) => codecov.behaviours[i].answers.map(Number).join('')), ['00001', '00011', '00111', '01111']);
+  const rows = codecov.tests.map((i) => codecov.behaviours[i].answers.map(Number).join(''));
+  assert.deepEqual(rows, ['00001', '00011', '00111', '01111']);
 });
 
 test('fewestTests: order of runtimes and duplicate runtimes do not change the answer', () => {
   const answers = [[0, 0, 0, 1, 1], [1, 0, 0, 0, 1], [0, 1, 1, 1, 1], [1, 1, 1, 1, 1]].map((a) => a.map(Boolean));
   const behaviours = answers.map((a, k) => ({ answers: a, witness: 'x'.repeat(k + 1) }));
   const size = fewestTests(5, behaviours).length;
-  const permuted = behaviours.map((b) => ({ ...b, answers: [b.answers[4], b.answers[2], b.answers[0], b.answers[3], b.answers[1]] }));
+  const order = [4, 2, 0, 3, 1];
+  const permuted = behaviours.map((b) => ({ ...b, answers: order.map((k) => b.answers[k]) }));
   assert.equal(fewestTests(5, permuted).length, size);
   const duplicated = behaviours.map((b) => ({ ...b, answers: [...b.answers, b.answers[4]] }));
   assert.equal(fewestTests(6, duplicated).length, size);

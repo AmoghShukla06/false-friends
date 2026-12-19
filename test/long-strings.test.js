@@ -28,7 +28,8 @@ after(async () => {
 
 const CASES = longStringCases();
 
-test(`${NOTICE}: machines match both real engines on ${CASES.length} patterns, strings up to 40 characters`, async (t) => {
+const NAME = `${NOTICE}: machines match both real engines on ${CASES.length} patterns, strings up to 40 characters`;
+test(NAME, async (t) => {
   const py = await python();
   const record = py ? null : recorded('long-strings');
   let strings = 0;
@@ -49,13 +50,17 @@ test(`${NOTICE}: machines match both real engines on ${CASES.length} patterns, s
         const machine = new Type(ast, dialect, alphabet);
         texts.forEach((text, k) => {
           if (machine.matches(text) !== real[k]) {
-            assert.fail(`${dialect.name}, ${Type.name}: ${showString(pattern)} on ${showString(text)} should be ${real[k]}`);
+            const where = `${dialect.name}, ${Type.name}: ${showString(pattern)} on ${showString(text)}`;
+            assert.fail(`${where} should be ${real[k]}`);
           }
         });
       }
     }
     if (analyze(pattern, { python: VERSION, verdictOnly: true }).verdict === 'same') {
-      texts.forEach((text, k) => assert.equal(pyReal[k], jsReal[k], `SAME, but the engines split on ${showString(text)}: ${showString(pattern)}`));
+      texts.forEach((text, k) => {
+        const why = `SAME, but the engines split on ${showString(text)}: ${showString(pattern)}`;
+        assert.equal(pyReal[k], jsReal[k], why);
+      });
       sameBacked++;
     }
     strings += texts.length;
@@ -65,11 +70,15 @@ test(`${NOTICE}: machines match both real engines on ${CASES.length} patterns, s
 
 test('every real pattern gets a verdict, each with a pinned source link', () => {
   assert.ok(REAL_PATTERNS.length >= 50);
+  // Every pattern links to the exact file and commit it was copied from.
+  const SOURCE = new RegExp(String.raw`^https://github\.com/SchemaStore/schemastore/blob/[0-9a-f]{40}`
+    + String.raw`/src/schemas/json/[\w.-]+\.json$`);
   const tally = {};
   for (const row of REAL_PATTERNS) {
-    assert.match(sourceOf(row), /^https:\/\/github\.com\/SchemaStore\/schemastore\/blob\/[0-9a-f]{40}\/src\/schemas\/json\/[\w.-]+\.json$/);
+    assert.match(sourceOf(row), SOURCE);
     const result = analyze(row.pattern, { python: VERSION, verdictOnly: true });
-    assert.ok(['same', 'different', 'undecided'].includes(result.verdict), `${result.verdict}: ${showString(row.pattern)}`);
+    const known = ['same', 'different', 'undecided'].includes(result.verdict);
+    assert.ok(known, `${result.verdict}: ${showString(row.pattern)}`);
     // The one UNDECIDED is a real tsconfig pattern over the 4,096-character limit.
     if (result.verdict === 'undecided') assert.ok(row.pattern.length > 4096, showString(row.pattern));
     tally[result.verdict] = (tally[result.verdict] ?? 0) + 1;

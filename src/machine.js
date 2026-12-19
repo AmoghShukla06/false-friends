@@ -56,7 +56,9 @@ export class Alphabet {
     const distinct = [...new Map([...sets, CharSet.of(NEWLINE)].map(set => [set.key(), set])).values()];
     const cuts = new Set(domain.bounds);
     for (const set of distinct) for (const point of set.bounds) cuts.add(point);
-    if (cuts.size * distinct.length > 8000000) throw new LimitReached('character alphabet construction exceeds its work budget');
+    if (cuts.size * distinct.length > 8000000) {
+      throw new LimitReached('character alphabet construction exceeds its work budget');
+    }
     const groups = partition(distinct, domain);
     const examples = groups.map(exampleOf);
     const order = groups.map((_, k) => k).sort((p, q) => compareFriendliness(examples[p], examples[q]));
@@ -365,7 +367,8 @@ export class Machine {
     // A match that ended just before a final newline: it counts only if the
     // string ends right after that newline.
     if (acceptNote === ONE_FINAL_NEWLINE && group === this.newline) add(this.accept, NOTHING);
-    const prev = (this.hasBoundary && this.wordMask[group] ? WORD : OTHER) | (this.dialect.config?.multiline ? this.lines[group] : 0);
+    const kind = this.hasBoundary && this.wordMask[group] ? WORD : OTHER;
+    const prev = kind | (this.dialect.config?.multiline ? this.lines[group] : 0);
     return { matched: false, prev, places };
   }
 

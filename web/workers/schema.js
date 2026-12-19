@@ -11,7 +11,10 @@ self.onmessage = ({ data: { text, python } }) => {
   try {
     found = findPatterns(readJson(text));
   } catch (error) {
-    self.postMessage({ error: error instanceof SchemaError ? error.message : `Could not read the schema: ${error?.message ?? error}` });
+    const message = error instanceof SchemaError
+      ? error.message
+      : `Could not read the schema: ${error?.message ?? error}`;
+    self.postMessage({ error: message });
     return;
   }
   const byPattern = new Map();
@@ -28,5 +31,6 @@ self.onmessage = ({ data: { text, python } }) => {
     rows.push(row);
     self.postMessage({ progress: ++done, of: byPattern.size });
   }
-  self.postMessage({ report: { patterns: found.patterns.length, distinct: rows.length, problems: found.problems, rows } });
+  const report = { patterns: found.patterns.length, distinct: rows.length, problems: found.problems, rows };
+  self.postMessage({ report });
 };

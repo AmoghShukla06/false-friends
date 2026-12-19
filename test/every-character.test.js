@@ -59,7 +59,8 @@ test(`Python ${VERSION}: \\d \\w \\s, the dot and the \\b word set match re on e
   let real;
   if (LIVE) {
     const [install] = findPythons(VERSION);
-    real = JSON.parse(execFileSync(install.command, [...install.args, '-X', 'utf8', '-I', GENERATOR, '--json'], { encoding: 'utf8', maxBuffer: 1 << 26 }));
+    const args = [...install.args, '-X', 'utf8', '-I', GENERATOR, '--json'];
+    real = JSON.parse(execFileSync(install.command, args, { encoding: 'utf8', maxBuffer: 1 << 26 }));
   } else {
     real = recorded('every-character');
     assert.ok(real, `no live Python ${VERSION} and no recorded answers`);

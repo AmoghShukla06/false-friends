@@ -15,15 +15,19 @@ export function hintsFor(pattern) {
   const literal = LITERAL.exec(pattern);
   if (literal && pattern.length > 2) {
     const flags = literal[2] ? ` The flags "${literal[2]}" are ignored when typed this way.` : '';
-    notes.push(`This looks like a JavaScript regex literal. Did you mean ${literal[1]} without the slashes? It was compared exactly as typed.${flags}`);
+    const question = `This looks like a JavaScript regex literal. Did you mean ${literal[1]} without the slashes?`;
+    notes.push(`${question} It was compared exactly as typed.${flags}`);
   }
   if (/\r?\n$/.test(pattern) && pattern.trim() !== '') {
-    notes.push('The pattern ends with a newline, which counts as part of the pattern. Remove it if it came from copying.');
+    notes.push('The pattern ends with a newline, which counts as part of the pattern. '
+      + 'Remove it if it came from copying.');
   }
   if (pattern.includes('(?P<')) {
-    notes.push('Python writes named groups as (?P<name>...), JavaScript as (?<name>...). Remove the names to compare the rest.');
+    notes.push('Python writes named groups as (?P<name>...), JavaScript as (?<name>...). '
+      + 'Remove the names to compare the rest.');
   } else if (/\(\?<[^=!]/.test(pattern)) {
-    notes.push('JavaScript writes named groups as (?<name>...), Python as (?P<name>...). Remove the names to compare the rest.');
+    notes.push('JavaScript writes named groups as (?<name>...), Python as (?P<name>...). '
+      + 'Remove the names to compare the rest.');
   }
   return notes;
 }

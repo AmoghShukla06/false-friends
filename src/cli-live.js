@@ -1,0 +1,125 @@
+// The command line's checks in the real engines: Node's own RegExp, and each
+// Python installed here. Every answer recorded here is the engine's, never the
+// tool's, so a report can say "run live" and mean it. A Python that is missing
+// or fails to start is recorded as null (not run), never as agreement.
+
+import { jsFlags } from './options.js';
+import { JavaScriptEngine, PythonEngine, findPythons } from './engines.js';
+import { checkLive } from './live.js';
+
+/** Start the Python for a version, or null if it is not installed or will not start. */
+async function startPython(install) {
+  if (!install) return null;
+  const engine = new PythonEngine(install);
+  try {
+    await engine.ready();
+    return engine;
+  } catch {
+    engine.stop();
+    return null;
+  }
+}
+
+/**
+ * Run one pattern's strings in Node and in the chosen Python.
+ * @returns {Promise<{result: object, python: PythonEngine | null, stop: () => void}>}
+ *   python stays running, so its Unicode names can be asked for; call stop() after.
+ */
+export async function checkPatternLive(result, version) {
+  const javascript = new JavaScriptEngine();
+  const python = await startPython(version.install);
+  const checked = await checkLive(result, { javascript, python });
+  if (!python) {
+    checked.live.notes.push(`Python ${version.version} is not installed here, so Python was not checked live.`);
+  }
+  return {
+    result: checked,
+    python,
+    stop: () => {
+      python?.stop();
+      javascript.stop();
+    },
+  };
+}
+
+/** Unicode names, from real Python, for every string a DIFFERENT answer shows. */
+export async function unicodeNames(python, result) {
+  try {
+    const texts = [result.witness, ...(result.causes ?? []).slice(1).map((c) => c.witness)];
+    if (result.otherWay) texts.push(result.otherWay.witness);
+    for (const text of [result.fix?.pythonStops, result.fix?.pythonStarts]) {
+      if (typeof text === 'string') texts.push(text);
+    }
+    const names = await Promise.all(texts.map((t) => python.names(t)));
+    return new Map(texts.map((text, k) => [text, names[k]]));
+  } catch {
+    return null;
+  }
+}
+
+// Every string that changes meaning on an upgrade is run in both Pythons, when
+// both are installed here.
+export async function checkVersionsLive(pattern, report, config) {
+  const engines = new Map();
+  const engineFor = async (version) => {
+    if (!engines.has(version)) engines.set(version, await startPython(findPythons(version).next().value));
+    return engines.get(version);
+  };
+  for (const change of report.changes) {
+    if (change.verdict !== 'different') continue;
+    change.live = {};
+    for (const version of [change.from, change.to]) {
+      const engine = await engineFor(version);
+      const answers = engine ? (await engine.check(pattern, [change.witness], config)).results : null;
+      change.live[version] = answers?.[0] ?? null;
+      // The newer Python knows the newer characters' names.
+      if (engine && version === change.to) change.names = await engine.names(change.witness).catch(() => undefined);
+    }
+  }
+  for (const engine of engines.values()) engine?.stop();
+}
+
+// Every input in the grid is run in Node and in each Python installed here.
+// live[k][i] is runtime k's real answer on input i, or null if not run.
+export async function checkRuntimesLive(pattern, report, config) {
+  if (!report.behaviours.length) return;
+  const texts = report.behaviours.map((b) => b.witness);
+  report.live = report.runtimes.map(() => null);
+  const javascript = new JavaScriptEngine();
+  try {
+    report.live[0] = (await javascript.check(pattern, texts, jsFlags(config))).results ?? null;
+  } finally {
+    javascript.stop();
+  }
+  for (let k = 1; k < report.runtimes.length; k++) {
+    const engine = await startPython(findPythons(report.runtimes[k].id).next().value);
+    if (!engine) continue;
+    try {
+      report.live[k] = (await engine.check(pattern, texts, config)).results ?? null;
+    } catch {
+      report.live[k] = null;
+    } finally {
+      engine.stop();
+    }
+  }
+}
+
+// Every DIFFERENT string in a schema is run in real Python and real JavaScript.
+export async function checkSchemaLive(report, version) {
+  const different = report.rows.filter((r) => r.result.verdict === 'different');
+  if (!different.length) return;
+  const javascript = new JavaScriptEngine();
+  const python = await startPython(version.install);
+  try {
+    for (const row of different) {
+      const { witness } = row.result;
+      const js = (await javascript.check(row.pattern, [witness])).results?.[0];
+      const py = python ? (await python.check(row.pattern, [witness], {})).results?.[0] : null;
+      const expected = row.result.matchedBy === 'python';
+      row.live = { javascript: js, python: py, agrees: js === !expected && (py === null || py === expected) };
+    }
+  } finally {
+    python?.stop();
+    javascript.stop();
+  }
+}

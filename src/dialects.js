@@ -53,13 +53,15 @@ export function whyOf(rule, options = {}) {
 export const RULES = {
   surrogateEscape: {
     label: 'surrogate escapes',
-    why: 'Python reads the two escaped surrogate halves as separate code points. JavaScript can match them as the UTF-16 encoding of an astral character.',
+    why: 'Python reads the two escaped surrogate halves as separate code points. '
+      + 'JavaScript can match them as the UTF-16 encoding of an astral character.',
     docs: 'https://docs.python.org/3/library/re.html#regular-expression-syntax',
     option: 'legacy',
   },
   legacy: {
     label: 'JavaScript legacy mode',
-    why: 'Without the u flag, JavaScript consumes UTF-16 code units and uses legacy escape syntax. Python consumes Unicode code points.',
+    why: 'Without the u flag, JavaScript consumes UTF-16 code units and uses legacy escape syntax. '
+      + 'Python consumes Unicode code points.',
     docs: 'https://tc39.es/ecma262/2025/#sec-patterns',
     option: 'legacy',
   },
@@ -77,14 +79,16 @@ export const RULES = {
   },
   matchMode: {
     label: 'Python match operation',
-    why: 'Python match starts at the beginning and fullmatch consumes the entire input. JavaScript test searches anywhere.',
+    why: 'Python match starts at the beginning and fullmatch consumes the entire input. '
+      + 'JavaScript test searches anywhere.',
     docs: 'https://docs.python.org/3/library/re.html#re.match',
     option: 'mode',
   },
   dollar: {
     label: '$',
     why: "Python's $ also matches just before a newline at the very end. JavaScript's $ matches only at the end.",
-    multilineWhy: "With multi-line on, Python's $ matches before LF or at the end. JavaScript's also matches before CR, U+2028 and U+2029.",
+    multilineWhy: "With multi-line on, Python's $ matches before LF or at the end. "
+      + "JavaScript's also matches before CR, U+2028 and U+2029.",
     docs: 'https://docs.python.org/3/library/re.html#regular-expression-syntax',
   },
   digit: {
@@ -109,7 +113,8 @@ export const RULES = {
   },
   boundary: {
     label: '\\b and \\B',
-    why: "\\b and \\B use each language's own idea of a word character. Python counts letters from every script. JavaScript counts A-Z, a-z, 0-9 and _ only.",
+    why: "\\b and \\B use each language's own idea of a word character. "
+      + 'Python counts letters from every script. JavaScript counts A-Z, a-z, 0-9 and _ only.',
     docs: 'https://docs.python.org/3/library/re.html#regular-expression-syntax',
   },
   emptyNonBoundary: {

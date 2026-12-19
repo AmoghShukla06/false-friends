@@ -1,3 +1,10 @@
+// Which characters are equal when case is ignored, in each language.
+//
+// Python's groups come from tables made by each Python version itself
+// (src/tables/case-<version>.js, written by tools/make-case.py). JavaScript's are
+// discovered from the running engine: its casing operations propose candidates
+// and RegExp itself decides which of them are equal.
+
 import { CharSet } from './charset.js';
 import py312 from './tables/case-3.12.js';
 import py313 from './tables/case-3.13.js';

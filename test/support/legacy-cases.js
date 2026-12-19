@@ -1,3 +1,7 @@
+// The legacy-mode test corpus: flag sets, patterns, strings and answer-key rows
+// for JavaScript without the u flag, where surrogate halves are separate
+// characters. Used by test/legacy.test.js and test/support/legacy-oracle.js.
+
 import { allStrings } from './text.js';
 const raw = String.raw;
 const cp = String.fromCodePoint;
@@ -21,7 +25,8 @@ export const legacyPatterns = [
   raw`[\d-a]`, raw`[a-\d]`, '[]', '[^]', '{', '}', ']', 'a{', 'a{,2}', 'a{2}',
   raw`\k<z>`, raw`\08`, raw`\012`, raw`\101`, raw`\377`, raw`\400`,
   raw`\8`, raw`\9`, raw`[\7-\11]`, raw`[\8]`, raw`[\c1]`,
-  raw`\a`, raw`\xq`, raw`\u{2}`, raw`\uqqqq`, raw`\p{L}`, raw`\cA`, raw`\c`, raw`\c1`, raw`\c*`, raw`[\c]`, raw`[\c-]`, raw`[\c_]`,
+  raw`\a`, raw`\xq`, raw`\u{2}`, raw`\uqqqq`,
+  raw`\p{L}`, raw`\cA`, raw`\c`, raw`\c1`, raw`\c*`, raw`[\c]`, raw`[\c-]`, raw`[\c_]`,
   '^[a-z]$', '^[^a-z]$', raw`^\w$`, raw`\b[a-z]\b`,
   '^'+emoji+'$', '^'+emoji+'+$', '^['+emoji+']$', '^(?:'+emoji+')+$',
 ];

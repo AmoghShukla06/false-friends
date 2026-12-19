@@ -86,7 +86,8 @@ test('JavaScript: our reader loads exactly what V8 loads', () => {
     const ours = readStatus(pattern, dialect).status;
     const real = realJavaScriptLoads(pattern);
     if (ours === 'unsupported' || ours === 'limit') continue; // makes no claim
-    assert.equal(ours === 'ok', real, `${showString(pattern)}: V8 ${real ? 'loads' : 'rejects'} it, our reader says ${ours}`);
+    const why = `${showString(pattern)}: V8 ${real ? 'loads' : 'rejects'} it, our reader says ${ours}`;
+    assert.equal(ours === 'ok', real, why);
   }
 });
 
@@ -101,7 +102,8 @@ test(`Python ${VERSION}: our reader loads exactly what re loads, with the same s
     const real = py ? await py.check(pattern, []) : record[pattern];
     assert.ok(real, `${showString(pattern)} missing from recorded answers; run node test/record.js`);
     if (ours.status === 'unsupported' || ours.status === 'limit') continue;
-    assert.equal(ours.status === 'ok', real.loads, `${showString(pattern)}: Python ${real.loads ? 'loads' : 'rejects'} it, our reader says ${ours.status}`);
+    const why = `${showString(pattern)}: Python ${real.loads ? 'loads' : 'rejects'} it, our reader says ${ours.status}`;
+    assert.equal(ours.status === 'ok', real.loads, why);
     if (ours.status !== 'ok') continue;
     const shape = py ? await py.shape(pattern) : record[pattern];
     const [lo, hi] = widthOf(ours.ast);
@@ -124,13 +126,17 @@ test('generated patterns behave like both real engines on the small-world string
     if (pr.status === 'ok') {
       const machine = matcher(pr.ast, pyDialect, new Alphabet(setsOf(pr.ast, pyDialect)));
       const real = py ? (await py.check(pattern, STRINGS)).results : decodeBits(record[pattern].bits, STRINGS.length);
-      STRINGS.forEach((s, k) => assert.equal(machine.matches(s), real[k], `Python: ${showString(pattern)} on ${showString(s)}`));
+      STRINGS.forEach((s, k) => {
+        assert.equal(machine.matches(s), real[k], `Python: ${showString(pattern)} on ${showString(s)}`);
+      });
       compared++;
     }
     if (jr.status === 'ok') {
       const machine = matcher(jr.ast, jsDialect, new Alphabet(setsOf(jr.ast, jsDialect)));
       const regex = new RegExp(pattern, 'u');
-      STRINGS.forEach((s) => assert.equal(machine.matches(s), regex.test(s), `JavaScript: ${showString(pattern)} on ${showString(s)}`));
+      STRINGS.forEach((s) => {
+        assert.equal(machine.matches(s), regex.test(s), `JavaScript: ${showString(pattern)} on ${showString(s)}`);
+      });
       compared++;
     }
   }

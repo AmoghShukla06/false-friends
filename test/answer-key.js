@@ -8,7 +8,12 @@
 import { text } from './support/text.js';
 
 const raw = String.raw;
-const SEMVER = raw`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$`;
+// In three parts: the version, the pre-release label and the build label.
+const SEMVER = [
+  raw`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)`,
+  raw`(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?`,
+  raw`(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$`,
+].join('');
 
 const py = (...parts) => ({ text: text(...parts), only: 'python' });
 const js = (...parts) => ({ text: text(...parts), only: 'javascript' });
@@ -66,8 +71,10 @@ export const BOTH_MATCH = [
 ];
 
 export const WONT_LOAD = [
-  ...[raw`a{,2}`, raw`[]a]`, raw`\A`, raw`\Z`, raw`a++`, raw`\-`, '}', raw`(?P<y>a)`].map((pattern) => ({ pattern, python: true, javascript: false })),
-  ...[raw`(?<y>a)`, raw`[^]`, raw`\p{L}`, raw`\cA`, raw`\u{61}`].map((pattern) => ({ pattern, python: false, javascript: true })),
+  ...[raw`a{,2}`, raw`[]a]`, raw`\A`, raw`\Z`, raw`a++`, raw`\-`, '}', raw`(?P<y>a)`]
+    .map((pattern) => ({ pattern, python: true, javascript: false })),
+  ...[raw`(?<y>a)`, raw`[^]`, raw`\p{L}`, raw`\cA`, raw`\u{61}`]
+    .map((pattern) => ({ pattern, python: false, javascript: true })),
   ...['[', raw`[\d-a]`, raw`^*`, raw`a**`].map((pattern) => ({ pattern, python: false, javascript: false })),
   // \z arrived in Python 3.14, as another name for \Z. JavaScript has neither.
   { pattern: raw`a\z`, python: false, javascript: false, versions: OLD },

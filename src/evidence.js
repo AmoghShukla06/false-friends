@@ -22,12 +22,19 @@ import { asciiJson } from './format.js';
 
 export const FORMAT = 'false-friends-evidence/1';
 
-const PYTHON_FLAG_NAMES = [['ignoreCase', 'IGNORECASE'], ['multiline', 'MULTILINE'], ['dotAll', 'DOTALL'], ['ascii', 'ASCII']];
+const PYTHON_FLAG_NAMES = [
+  ['ignoreCase', 'IGNORECASE'], ['multiline', 'MULTILINE'], ['dotAll', 'DOTALL'], ['ascii', 'ASCII'],
+];
 
 /** Why no files can be made for this report, or null when they can. */
 export function cannotExport(report) {
   if (report.status === 'complete' || report.status === 'partial') return null;
-  const what = { 'wont-load': 'a runtime does not load the pattern', 'not-supported': 'the pattern uses a feature the comparison does not cover', undecided: 'the comparison stopped', error: 'the two ways of comparing runtimes disagree' }[report.status] ?? report.status;
+  const what = {
+    'wont-load': 'a runtime does not load the pattern',
+    'not-supported': 'the pattern uses a feature the comparison does not cover',
+    undecided: 'the comparison stopped',
+    error: 'the two ways of comparing runtimes disagree',
+  }[report.status] ?? report.status;
   return `No tests to write: ${what}${report.reason ? ` (${report.reason})` : ''}.`;
 }
 
@@ -87,7 +94,8 @@ function quoted(text) {
   return asciiJson(text).replaceAll("'", '\\' + 'u0027');
 }
 
-const describe = (codes) => (codes.length ? codes.map((c) => `U+${c.toString(16).toUpperCase().padStart(4, '0')}`).join(' ') : 'the empty string');
+const codePoint = (c) => `U+${c.toString(16).toUpperCase().padStart(4, '0')}`;
+const describe = (codes) => (codes.length ? codes.map(codePoint).join(' ') : 'the empty string');
 
 /** A unittest file. Each Python checks its own column and skips the rest. */
 export function pythonTests(evidence) {
@@ -131,7 +139,10 @@ if __name__ == "__main__":
 
 /** A node:test file for JavaScript. */
 export function javascriptTests(evidence) {
-  const rows = evidence.cases.map((c) => `  [[${c.input.map((n) => `0x${n.toString(16)}`).join(', ')}], ${c.expect.javascript}], // ${describe(c.input)}`);
+  const rows = evidence.cases.map((c) => {
+    const codes = c.input.map((n) => `0x${n.toString(16)}`).join(', ');
+    return `  [[${codes}], ${c.expect.javascript}], // ${describe(c.input)}`;
+  });
   return `// Made by False Friends from evidence.json. Run: node --test regex.test.mjs
 // Checks ${evidence.javascript.call} with flags "${evidence.javascript.flags}" for each input.
 // Inputs are code points, so the file is plain ASCII.

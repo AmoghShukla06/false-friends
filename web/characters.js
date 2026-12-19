@@ -32,7 +32,8 @@ export function cellsFor(text, names = null) {
   row.className = 'cells';
   const chars = Array.from(text);
   row.setAttribute('role', 'img');
-  row.setAttribute('aria-label', chars.length ? chars.map((c, k) => describe(c, names?.[k])).join(', ') : 'the empty string');
+  const label = chars.length ? chars.map((c, k) => describe(c, names?.[k])).join(', ') : 'the empty string';
+  row.setAttribute('aria-label', label);
   if (chars.length === 0) {
     row.append(cell('', 'empty', 'empty string'));
     return row;
@@ -40,9 +41,10 @@ export function cellsFor(text, names = null) {
   chars.forEach((c, k) => {
     const code = c.codePointAt(0);
     const name = names?.[k] || null;
-    if (code in SHORT || INVISIBLE.test(c)) row.append(cell(SHORT[code] ?? codePointLabel(code), 'invisible', codePointLabel(code), name));
-    else if (MARK.test(c)) row.append(cell(DOTTED_CIRCLE + c, 'mark', codePointLabel(code), name));
-    else row.append(cell(c, code > 0x7e ? 'unusual' : 'plain', codePointLabel(code), name));
+    const label = codePointLabel(code);
+    if (code in SHORT || INVISIBLE.test(c)) row.append(cell(SHORT[code] ?? label, 'invisible', label, name));
+    else if (MARK.test(c)) row.append(cell(DOTTED_CIRCLE + c, 'mark', label, name));
+    else row.append(cell(c, code > 0x7e ? 'unusual' : 'plain', label, name));
   });
   return row;
 }

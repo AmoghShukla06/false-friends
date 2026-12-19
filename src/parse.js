@@ -381,7 +381,9 @@ class Parser {
     if (c === 'u') return this.readHex(4, start, 'u');
     if (c === 'U') {
       const value = this.readHex(8, start, 'U');
-      if (value > 0x10ffff) throw this.error(`bad escape ${this.pattern.slice(this.offset(start), this.offset())}`, start);
+      if (value > 0x10ffff) {
+        throw this.error(`bad escape ${this.pattern.slice(this.offset(start), this.offset())}`, start);
+      }
       return value;
     }
     if (c === 'N') throw new Unsupported('\\N{...} character names');
@@ -456,7 +458,9 @@ class Parser {
           set = set.union(first.set ?? this.fold(CharSet.of(first.code))).union(CharSet.of(0x2d));
           break;
         }
-        const second = that === '\\' ? this.pythonClassEscape(thatStart, rules) : { code: that.codePointAt(0), text: that };
+        const second = that === '\\'
+          ? this.pythonClassEscape(thatStart, rules)
+          : { code: that.codePointAt(0), text: that };
         if (first.set || second.set) throw this.error(`bad character range ${first.text}-${second.text}`, itemStart);
         if (second.code < first.code) throw this.error(`bad character range ${first.text}-${second.text}`, itemStart);
         set = set.union(this.fold(CharSet.range(first.code, second.code)));
@@ -712,7 +716,9 @@ class Parser {
       this.i++;
       let digits = '';
       while (!this.eof() && HEX.test(this.peek())) digits += this.next();
-      if (!digits || this.peek() !== '}' || parseInt(digits, 16) > 0x10ffff) throw this.error('Invalid Unicode escape', start);
+      if (!digits || this.peek() !== '}' || parseInt(digits, 16) > 0x10ffff) {
+        throw this.error('Invalid Unicode escape', start);
+      }
       this.i++;
       return parseInt(digits, 16);
     }
@@ -910,7 +916,8 @@ class Parser {
   // or (?![\d\D]), means "nothing may follow": the true end of the string.
   // It is recognised by meaning, not spelling: (?![.\n]) is not one of them.
   lookahead(negate, item, start) {
-    if (negate && item.type === 'set' && (this.legacy ? item.set.intersect(UNIT_CHECK).equals(UNIT_CHECK) : everyScalar(item.set))) {
+    const coversAll = (set) => (this.legacy ? set.intersect(UNIT_CHECK).equals(UNIT_CHECK) : everyScalar(set));
+    if (negate && item.type === 'set' && coversAll(item.set)) {
       return { type: 'assert', kind: 'end', fromLookahead: true, start: this.offset(start), end: this.offset() };
     }
     return { type: 'look', assertion: true, negate, item, start: this.offset(start), end: this.offset() };

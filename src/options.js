@@ -1,18 +1,30 @@
-// Options shared by the parser, both real engines and the public entry points.
+// Options shared by the parser, both real engines and the public entry points:
+// the flags (case, multi-line, dot-all, ASCII, legacy JavaScript syntax) and the
+// Python operation (search, match or fullmatch).
+
+const FLAGS = ['ignoreCase', 'multiline', 'dotAll', 'ascii', 'legacy'];
+const MODES = ['search', 'match', 'fullmatch'];
+
+/** Every option present, as a boolean, with search as the default operation. */
 export function normalizeOptions(options = {}) {
-  const { ignoreCase = false, multiline = false, dotAll = false, ascii = false, legacy = false, mode = 'search' } = options;
-  if (!['search', 'match', 'fullmatch'].includes(mode)) throw new RangeError('Python mode must be search, match or fullmatch');
-  return { ignoreCase: Boolean(ignoreCase), multiline: Boolean(multiline), dotAll: Boolean(dotAll), ascii: Boolean(ascii), legacy: Boolean(legacy), mode };
+  const mode = options.mode ?? 'search';
+  if (!MODES.includes(mode)) throw new RangeError('Python mode must be search, match or fullmatch');
+  const flags = Object.fromEntries(FLAGS.map((name) => [name, Boolean(options[name])]));
+  return { ...flags, mode };
 }
 
+/** The JavaScript flags string: u unless legacy, then i, m and s. */
 export function jsFlags(options = {}) {
-  return (options.legacy ? '' : 'u') + (options.ignoreCase ? 'i' : '') + (options.multiline ? 'm' : '') + (options.dotAll ? 's' : '');
+  const letters = [[!options.legacy, 'u'], [options.ignoreCase, 'i'], [options.multiline, 'm'], [options.dotAll, 's']];
+  return letters.filter(([on]) => on).map(([, letter]) => letter).join('');
 }
 
+/** True if anything differs from re.search against new RegExp(pattern, "u").test. */
 export function nonDefault(options = {}) {
-  return options.ignoreCase || options.multiline || options.dotAll || options.ascii || options.legacy || (options.mode && options.mode !== 'search');
+  return FLAGS.some((name) => options[name]) || Boolean(options.mode && options.mode !== 'search');
 }
 
+/** The pattern as Python's match (anchored at the start) or fullmatch (both ends) uses it. */
 export function anchorMode(ast, mode) {
   if (mode === 'search') return ast;
   const items = [{ type: 'assert', kind: 'start' }, ast];

@@ -58,7 +58,8 @@ async function run(pattern) {
 function shown(result) {
   const list = [{ text: result.witness, only: result.matchedBy }];
   for (const cause of (result.causes ?? []).slice(1)) {
-    if (cause.python !== cause.javascript) list.push({ text: cause.witness, only: cause.python ? 'python' : 'javascript' });
+    const only = cause.python ? 'python' : 'javascript';
+    if (cause.python !== cause.javascript) list.push({ text: cause.witness, only });
   }
   if (result.otherWay) list.push({ text: result.otherWay.witness, only: result.otherWay.matchedBy });
   return list;
@@ -78,9 +79,11 @@ for (const row of DIFFERENT) {
     assert(result.verdict === 'different', `verdict ${result.verdict}`);
     assert(length(result.witness) === Math.min(...strings.map(length)), `shortest ${showString(result.witness)}`);
     for (const want of row.strings) {
-      assert(shown(result).some((s) => s.only === want.only && length(s.text) === length(want.text)), `no ${want.only}-only string like ${showString(want.text)}`);
+      const found = shown(result).some((s) => s.only === want.only && length(s.text) === length(want.text));
+      assert(found, `no ${want.only}-only string like ${showString(want.text)}`);
     }
-    assert(result.live.python && result.live.strings.every((s) => s.python !== undefined && s.javascript !== undefined), 'not confirmed live in both');
+    const both = result.live.strings.every((s) => s.python !== undefined && s.javascript !== undefined);
+    assert(result.live.python && both, 'not confirmed live in both');
     // The portable version, where there is one, must also be confirmed in both engines.
     assert(result.fix || /\\B/.test(result.noFix ?? ''), `no portable version: ${result.noFix}`);
     if (result.fix) assert(result.live.fix?.python, 'portable version not confirmed live in both');
@@ -119,7 +122,8 @@ for (const row of optionRows) {
     if (row.same) assert(result.live.samplesAgree, 'samples not confirmed by both engines');
     else {
       assert(result.matchedBy === row.only && length(result.witness) === length(row.witness), 'wrong witness');
-      assert(result.live.strings.every(s => s.python !== undefined && s.javascript !== undefined), 'missing live results');
+      const both = result.live.strings.every((s) => s.python !== undefined && s.javascript !== undefined);
+      assert(both, 'missing live results');
     }
   });
 }
@@ -133,7 +137,8 @@ for (const row of legacyRows) {
     else {
       const py = await python.check(row.pattern,[row.text],options);
       const js = await javascript.check(row.pattern,[row.text],jsFlags(options));
-      assert(py.results[0] === (row.only === 'python') && js.results[0] === (row.only === 'javascript'), 'native answer-key split');
+      const split = py.results[0] === (row.only === 'python') && js.results[0] === (row.only === 'javascript');
+      assert(split, 'native answer-key split');
       assert(length(result.witness) <= length(row.text), 'shortest length');
       if (row.other) assert(result.otherWay?.witness === row.other, 'opposite witness');
     }

@@ -16,7 +16,8 @@ const raw = String.raw;
 /** Run the CLI; resolves with its exit code and output, never rejects. */
 function cli(args, { input, timeout = 30000 } = {}) {
   return new Promise((resolve) => {
-    const child = execFile(process.execPath, [CLI, ...args], { encoding: 'utf8', timeout, maxBuffer: 1 << 24 }, (error, stdout, stderr) => {
+    const options = { encoding: 'utf8', timeout, maxBuffer: 1 << 24 };
+    const child = execFile(process.execPath, [CLI, ...args], options, (error, stdout, stderr) => {
       resolve({ code: error ? error.code : 0, stdout, stderr, killed: error?.killed });
     });
     if (input !== undefined) child.stdin.end(input);
@@ -26,7 +27,8 @@ function cli(args, { input, timeout = 30000 } = {}) {
 
 function assertNoCrash(run, label) {
   assert.ok(!run.killed, `${label}: timed out`);
-  assert.ok(!/internal error|TypeError|RangeError|at file:/.test(run.stderr + run.stdout), `${label} crashed:\n${run.stderr}${run.stdout}`);
+  const crashed = /internal error|TypeError|RangeError|at file:/.test(run.stderr + run.stdout);
+  assert.ok(!crashed, `${label} crashed:\n${run.stderr}${run.stdout}`);
   assert.ok([0, 1, 2, 3].includes(run.code), `${label}: exit code ${run.code}\n${run.stderr}`);
 }
 
@@ -104,12 +106,15 @@ test('hostile input: --versions on the command line, text and JSON', async () =>
   const json = await cli(['--versions', '--no-live', '--json', raw`^\d+$`]);
   assertNoCrash(json, '--versions --json');
   const report = JSON.parse(json.stdout).versions;
-  assert.deepEqual(report.changes.map((c) => `${c.from}>${c.to} ${c.verdict}`), ['3.12>3.13 same', '3.13>3.14 different', '3.14>3.15 different']);
+  const changes = report.changes.map((c) => `${c.from}>${c.to} ${c.verdict}`);
+  assert.deepEqual(changes, ['3.12>3.13 same', '3.13>3.14 different', '3.14>3.15 different']);
   const text = await cli(['--versions', '--no-live', raw`^\d+$`]);
   assertNoCrash(text, '--versions');
   assert.match(text.stdout, /every version  Python 3\.12 \(Unicode 15\.0\)  DIFFERENT/);
   assert.match(text.stdout, /3\.13 to 3\.14: changes\. .*U\+10D40.* matches only in 3\.14/);
-  for (const bad of ['(', '(?<=a)b', 'a'.repeat(5000)]) assertNoCrash(await cli(['--versions', '--no-live', bad]), `--versions ${bad.slice(0, 10)}`);
+  for (const bad of ['(', '(?<=a)b', 'a'.repeat(5000)]) {
+    assertNoCrash(await cli(['--versions', '--no-live', bad]), `--versions ${bad.slice(0, 10)}`);
+  }
 });
 
 test('hostile input: --runtimes on the command line, text and JSON', async () => {
@@ -117,18 +122,25 @@ test('hostile input: --runtimes on the command line, text and JSON', async () =>
   assertNoCrash(json, '--runtimes --json');
   const report = JSON.parse(json.stdout).runtimes;
   assert.equal(report.status, 'complete');
-  assert.deepEqual(report.tests.map((i) => report.behaviours[i].answers.map(Number).join('')), ['00001', '00011', '01111']);
+  const rows = report.tests.map((i) => report.behaviours[i].answers.map(Number).join(''));
+  assert.deepEqual(rows, ['00001', '00011', '01111']);
   const text = await cli(['--runtimes', '--no-live', raw`^\d+$`]);
   assertNoCrash(text, '--runtimes');
-  assert.match(text.stdout, /every runtime  3 inputs tell apart all 9 pairs of runtimes that differ \(of 10\); no fewer can/);
+  const summary = /every runtime  3 inputs tell apart all 9 pairs of runtimes that differ \(of 10\); no fewer can/;
+  assert.match(text.stdout, summary);
   assert.match(text.stdout, /same always    3\.12 = 3\.13/);
   const refused = await cli(['--runtimes', '--no-live', '(?<=a)b']);
   assert.match(refused.stdout, /every runtime  NOT SUPPORTED: lookbehind/);
-  for (const bad of ['(', '\\', '[', 'a'.repeat(5000), '']) assertNoCrash(await cli(['--runtimes', '--no-live', bad]), `--runtimes ${bad.slice(0, 10)}`);
+  for (const bad of ['(', '\\', '[', 'a'.repeat(5000), '']) {
+    assertNoCrash(await cli(['--runtimes', '--no-live', bad]), `--runtimes ${bad.slice(0, 10)}`);
+  }
 });
 
 test('hostile input: analyze() never throws, whatever it is given', () => {
-  const inputs = [undefined, null, 42, {}, [], 'a'.repeat(5000), nested(100), raw`\u{110000}`, String.fromCharCode(0xdc00) + 'a'];
+  const inputs = [
+    undefined, null, 42, {}, [], 'a'.repeat(5000), nested(100),
+    raw`\u{110000}`, String.fromCharCode(0xdc00) + 'a',
+  ];
   for (const input of inputs) {
     const result = analyze(input);
     assert.ok(['same', 'different', 'wont-load', 'not-supported', 'undecided'].includes(result.verdict), String(input));

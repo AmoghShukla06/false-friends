@@ -42,10 +42,13 @@ console.log(`recording ${py.name}`);
 
 const [install] = findPythons(VERSION);
 const generator = fileURLToPath(new URL('../tools/make-tables.py', import.meta.url));
-save('every-character', JSON.parse(execFileSync(install.command, [...install.args, '-X', 'utf8', '-I', generator, '--json'], { encoding: 'utf8', maxBuffer: 1 << 26 })));
+const tableArgs = [...install.args, '-X', 'utf8', '-I', generator, '--json'];
+save('every-character', JSON.parse(execFileSync(install.command, tableArgs, { encoding: 'utf8', maxBuffer: 1 << 26 })));
 
 const small = {};
-for (const pattern of [...smallWorldPatterns(), ...LOOKAHEAD_PATTERNS]) small[pattern] = encodeBits((await py.check(pattern, STRINGS)).results);
+for (const pattern of [...smallWorldPatterns(), ...LOOKAHEAD_PATTERNS]) {
+  small[pattern] = encodeBits((await py.check(pattern, STRINGS)).results);
+}
 save('small-world', small);
 
 const reading = {};
@@ -71,7 +74,9 @@ for (const text of LITERAL_TEXTS) literals[text] = await py.literal(text);
 save('fix-literals', literals);
 // For test/long-strings.test.js (test 4).
 const long = {};
-for (const { pattern, strings } of longStringCases()) long[pattern] = encodeBits((await py.check(pattern, strings)).results);
+for (const { pattern, strings } of longStringCases()) {
+  long[pattern] = encodeBits((await py.check(pattern, strings)).results);
+}
 save('long-strings', long);
 // For test/upgrades.test.js: every character a Python upgrade adds to \d or \w.
 const upgradeTexts = upgradeStrings();

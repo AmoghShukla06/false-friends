@@ -65,7 +65,8 @@ export function explainDifferences(pattern, version, firstWitness, limits, compa
     switched.push(...found);
 
     const pyDialect = python(version, { ...config, asJavaScript: switched });
-    const next = compareReadings(anchorMode(parse(pattern, pyDialect).ast, pyDialect.config.mode), pyDialect, jsAst, js, limits);
+    const pyAst = anchorMode(parse(pattern, pyDialect).ast, pyDialect.config.mode);
+    const next = compareReadings(pyAst, pyDialect, jsAst, js, limits);
     witness = next.verdict === 'different' ? next.witness : null;
   }
   return causes;

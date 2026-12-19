@@ -35,7 +35,8 @@ async function run(pattern, version) {
 function shown(result) {
   const list = [{ text: result.witness, only: result.matchedBy }];
   for (const cause of (result.causes ?? []).slice(1)) {
-    if (cause.python !== cause.javascript) list.push({ text: cause.witness, only: cause.python ? 'python' : 'javascript' });
+    const only = cause.python ? 'python' : 'javascript';
+    if (cause.python !== cause.javascript) list.push({ text: cause.witness, only });
   }
   if (result.otherWay) list.push({ text: result.otherWay.witness, only: result.otherWay.matchedBy });
   return list;
@@ -66,12 +67,14 @@ for (const version of availablePythonVersions()) {
       const list = shown(result);
       for (const want of row.strings) {
         const match = list.find((s) => s.only === want.only && length(s.text) === length(want.text));
-        assert.ok(match, `expected a ${want.only}-only string like ${showString(want.text)}; shown: ${list.map((s) => showString(s.text)).join(', ')}`);
+        const all = list.map((s) => showString(s.text)).join(', ');
+        assert.ok(match, `expected a ${want.only}-only string like ${showString(want.text)}; shown: ${all}`);
       }
     });
   }
 
-  test(`Python ${version}, SemVer: the causes come out in order, $ first and then \\d, with these exact strings`, async () => {
+  const name = `Python ${version}, SemVer: the causes come out in order, $ first, then \\d, with these exact strings`;
+  test(name, async () => {
     const semver = DIFFERENT.find((row) => row.name?.startsWith('SemVer'));
     const result = await run(semver.pattern, version);
     assert.deepEqual(result.causes.map((c) => c.rules), [['dollar'], ['digit']]);
@@ -87,7 +90,8 @@ for (const version of availablePythonVersions()) {
   }
 
   for (const { pattern, text } of BOTH_MATCH) {
-    test(`Python ${version}, SAME and not empty: ${showString(pattern)} matches ${showString(text)} in both`, async () => {
+    const name = `Python ${version}, SAME and not empty: ${showString(pattern)} matches ${showString(text)} in both`;
+    test(name, async () => {
       const { python: py } = await engines(version);
       assert.equal((await javascript.check(pattern, [text])).results[0], true);
       if (py) assert.equal((await py.check(pattern, [text])).results[0], true);

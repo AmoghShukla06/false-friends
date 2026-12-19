@@ -43,7 +43,8 @@ export function acrossVersions(pattern, options = {}) {
   });
   const changes = [];
   for (let k = 0; k + 1 < versions.length; k++) {
-    changes.push({ from: versions[k], to: versions[k + 1], ...compareVersions(pattern, versions[k], versions[k + 1], options) });
+    const [from, to] = [versions[k], versions[k + 1]];
+    changes.push({ from, to, ...compareVersions(pattern, from, to, options) });
   }
   return { pattern, options: normalizeOptions(options), versions: answers, changes };
 }
@@ -75,7 +76,8 @@ export function compareVersions(pattern, from, to, options = {}) {
   // identical readings behave identically: no walk is needed.
   if (sameReading(a.ast, b.ast)) return { verdict: 'same', proof: 'identical-reading' };
   try {
-    const outcome = compareReadings(anchorMode(a.ast, config.mode), a.dialect, anchorMode(b.ast, config.mode), b.dialect, limits);
+    const [aAst, bAst] = [anchorMode(a.ast, config.mode), anchorMode(b.ast, config.mode)];
+    const outcome = compareReadings(aAst, a.dialect, bAst, b.dialect, limits);
     if (outcome.verdict === 'different') {
       return { verdict: 'different', witness: outcome.witness, matchedBy: outcome.matchedBy === 'python' ? from : to };
     }

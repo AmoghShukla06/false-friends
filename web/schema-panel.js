@@ -5,17 +5,14 @@
 // Every piece of text goes in with textContent, never as HTML.
 
 import { showString } from '../src/format.js';
+import { el } from './dom.js';
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const ORDER = ['different', 'wont-load', 'error', 'not-supported', 'undecided', 'same'];
-const WORDS = { same: 'Same', different: 'Different', 'wont-load': "Won't load", 'not-supported': 'Not supported', undecided: 'Undecided', error: 'Error' };
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
+const WORDS = {
+  same: 'Same', different: 'Different', 'wont-load': "Won't load",
+  'not-supported': 'Not supported', undecided: 'Undecided', error: 'Error',
+};
 
 /**
  * @param {{drop: HTMLElement, input: HTMLInputElement, output: HTMLElement,
@@ -35,14 +32,16 @@ export function setUpSchemaPanel({ drop, input, output, python, open }) {
     try {
       text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
     } catch {
-      output.replaceChildren(el('p', 'summary', `${file.name} is not UTF-8 text, so it is not a JSON Schema this page can read.`));
+      const message = `${file.name} is not UTF-8 text, so it is not a JSON Schema this page can read.`;
+      output.replaceChildren(el('p', 'summary', message));
       return;
     }
     const version = python();
     worker = new Worker(new URL('./workers/schema.js', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       if (data.progress) {
-        output.replaceChildren(el('p', 'summary', `Comparing ${data.progress} of ${data.of} distinct patterns in ${file.name}...`));
+        const progress = `Comparing ${data.progress} of ${data.of} distinct patterns in ${file.name}...`;
+        output.replaceChildren(el('p', 'summary', progress));
       } else if (data.error) {
         output.replaceChildren(el('p', 'summary', `${file.name}: ${data.error}`));
         worker.terminate();
@@ -69,43 +68,55 @@ export function setUpSchemaPanel({ drop, input, output, python, open }) {
 }
 
 function render(name, version, report, open) {
-  const nodes = [];
   const counts = {};
   for (const row of report.rows) counts[row.verdict] = (counts[row.verdict] ?? 0) + 1;
   const verdicts = ORDER.filter((v) => counts[v]).map((v) => `${WORDS[v]} ${counts[v]}`).join(', ');
-  nodes.push(el('p', 'summary', `${name}: ${report.patterns} regex${report.patterns === 1 ? '' : 'es'}, ${report.distinct} distinct, compared as re.search in Python ${version} against new RegExp(pattern, "u").test. ${verdicts || 'No patterns found.'}`));
+  const regexes = `${report.patterns} regex${report.patterns === 1 ? '' : 'es'}, ${report.distinct} distinct`;
+  const how = `compared as re.search in Python ${version} against new RegExp(pattern, "u").test`;
+  const nodes = [el('p', 'summary', `${name}: ${regexes}, ${how}. ${verdicts || 'No patterns found.'}`)];
   for (const problem of report.problems) nodes.push(el('p', 'note', `${problem.path}: ${problem.message}`));
   if (!report.rows.length) return nodes;
 
   const rows = [...report.rows].sort((a, b) => ORDER.indexOf(a.verdict) - ORDER.indexOf(b.verdict));
-  const table = el('table', 'schema-table');
   const head = el('tr');
   head.append(el('th', null, 'Verdict'), el('th', null, 'Pattern and where'), el('th', null, 'Shortest difference'));
   const thead = el('thead');
   thead.append(head);
   const body = el('tbody');
-  for (const row of rows) {
-    const tr = el('tr');
-    tr.append(el('td', `verdict-word verdict-${row.verdict}`, WORDS[row.verdict] ?? row.verdict));
-    const where = el('td');
-    const link = el('button', 'pattern-link', row.pattern.length > 120 ? `${row.pattern.slice(0, 117)}...` : row.pattern);
-    link.type = 'button';
-    link.title = 'Check this pattern above, live in both engines';
-    link.addEventListener('click', () => open(row.pattern));
-    where.append(link, el('span', 'how', `${row.paths[0]}${row.paths.length > 1 ? ` and ${row.paths.length - 1} more` : ''}`));
-    const detail = el('td');
-    if (row.verdict === 'different') {
-      detail.append(el('code', null, showString(row.witness)), ` ${row.matchedBy === 'python' ? 'Python' : 'JavaScript'} only`);
-      if (row.fix) detail.append(el('span', 'how', `Portable: ${row.fix}`));
-    } else if (row.verdict === 'wont-load') {
-      detail.append(row.pythonLoads ? 'Loads in Python only' : row.javascriptLoads ? 'Loads in JavaScript only' : 'Loads in neither');
-    } else if (row.verdict !== 'same' && row.reason) detail.append(row.reason);
-    tr.append(where, detail);
-    body.append(tr);
-  }
+  for (const row of rows) body.append(resultRow(row, open));
+  const table = el('table', 'schema-table');
   table.append(thead, body);
   const scroller = el('div', 'grid-scroll');
   scroller.append(table);
-  nodes.push(scroller, el('p', 'note', 'Calculated in this page. Click a pattern to check it above, where its difference is run live in real Python and JavaScript.'));
+  const note = 'Calculated in this page. Click a pattern to check it above, '
+    + 'where its difference is run live in real Python and JavaScript.';
+  nodes.push(scroller, el('p', 'note', note));
   return nodes;
+}
+
+// One distinct regex: its verdict, the pattern as a button that loads it into
+// the main box, where it is used, and the shortest difference with the fix.
+function resultRow(row, open) {
+  const tr = el('tr');
+  tr.append(el('td', `verdict-word verdict-${row.verdict}`, WORDS[row.verdict] ?? row.verdict));
+  const where = el('td');
+  const link = el('button', 'pattern-link', row.pattern.length > 120 ? `${row.pattern.slice(0, 117)}...` : row.pattern);
+  link.type = 'button';
+  link.title = 'Check this pattern above, live in both engines';
+  link.addEventListener('click', () => open(row.pattern));
+  const more = row.paths.length > 1 ? ` and ${row.paths.length - 1} more` : '';
+  where.append(link, el('span', 'how', `${row.paths[0]}${more}`));
+  const detail = el('td');
+  if (row.verdict === 'different') {
+    const only = ` ${row.matchedBy === 'python' ? 'Python' : 'JavaScript'} only`;
+    detail.append(el('code', null, showString(row.witness)), only);
+    if (row.fix) detail.append(el('span', 'how', `Portable: ${row.fix}`));
+  } else if (row.verdict === 'wont-load') {
+    const side = row.pythonLoads ? 'Python only' : row.javascriptLoads ? 'JavaScript only' : 'neither';
+    detail.append(`Loads in ${side}`);
+  } else if (row.verdict !== 'same' && row.reason) {
+    detail.append(row.reason);
+  }
+  tr.append(where, detail);
+  return tr;
 }

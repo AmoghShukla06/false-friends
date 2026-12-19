@@ -18,9 +18,11 @@ function load(name, version) {
 /** Every recorded pattern with its recorded behaviour, as one comparable string. */
 function behaviour(version) {
   const answers = new Map();
-  for (const [pattern, bits] of Object.entries(load('small-world', version))) answers.set(`small-world ${pattern}`, JSON.stringify(bits));
-  for (const [pattern, answer] of Object.entries(load('reading', version))) answers.set(`reading ${pattern}`, JSON.stringify(answer));
-  for (const [pattern, bits] of Object.entries(load('long-strings', version))) answers.set(`long-strings ${pattern}`, JSON.stringify(bits));
+  for (const name of ['small-world', 'reading', 'long-strings']) {
+    for (const [pattern, answer] of Object.entries(load(name, version))) {
+      answers.set(`${name} ${pattern}`, JSON.stringify(answer));
+    }
+  }
   return answers;
 }
 

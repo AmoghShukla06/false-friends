@@ -59,8 +59,9 @@ function main(argv) {
         return;
       }
       failed++;
-      const got = typeof run.answers[i] === 'boolean' ? (run.answers[i] ? 'match' : 'no match') : String(run.answers[i]);
-      console.log(`FAIL  ${label(runtime)} on case ${i + 1}, input ${show(c.input)}: file says ${expected ? 'match' : 'no match'}, real ${label(runtime)} gives ${got}`);
+      const word = (answer) => (typeof answer === 'boolean' ? (answer ? 'match' : 'no match') : String(answer));
+      const where = `${label(runtime)} on case ${i + 1}, input ${show(c.input)}`;
+      console.log(`FAIL  ${where}: file says ${word(expected)}, real ${label(runtime)} gives ${word(run.answers[i])}`);
     });
     console.log(`ran   ${label(runtime)} (${run.version})`);
   }
@@ -89,18 +90,31 @@ function load(path) {
     throw new Unusable(`${path}: ${why}`);
   };
   if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) fail('not an evidence file');
-  if (evidence.format !== FORMAT) fail(`format is ${JSON.stringify(evidence.format)}, expected ${JSON.stringify(FORMAT)}`);
+  if (evidence.format !== FORMAT) {
+    fail(`format is ${JSON.stringify(evidence.format)}, expected ${JSON.stringify(FORMAT)}`);
+  }
   if (typeof evidence.pattern !== 'string') fail('pattern is not a string');
-  if (typeof evidence.javascript?.flags !== 'string' || !/^[dgimsuvy]*$/.test(evidence.javascript.flags)) fail('javascript.flags is missing or not regex flags');
+  if (typeof evidence.javascript?.flags !== 'string' || !/^[dgimsuvy]*$/.test(evidence.javascript.flags)) {
+    fail('javascript.flags is missing or not regex flags');
+  }
   if (!PYTHON_FUNCTIONS.has(evidence.python?.function)) fail('python.function must be search, match or fullmatch');
-  if (!Array.isArray(evidence.python.flags) || !evidence.python.flags.every((f) => PYTHON_FLAGS.has(f))) fail('python.flags must name re flags');
+  if (!Array.isArray(evidence.python.flags) || !evidence.python.flags.every((f) => PYTHON_FLAGS.has(f))) {
+    fail('python.flags must name re flags');
+  }
   if (!Array.isArray(evidence.runtimes) || evidence.runtimes.length === 0) fail('no runtimes listed');
-  for (const r of evidence.runtimes) if (r !== 'javascript' && !/^3\.\d{1,2}$/.test(r)) fail(`unknown runtime ${JSON.stringify(r)}`);
+  for (const r of evidence.runtimes) {
+    if (r !== 'javascript' && !/^3\.\d{1,2}$/.test(r)) fail(`unknown runtime ${JSON.stringify(r)}`);
+  }
   if (!Array.isArray(evidence.cases) || evidence.cases.length === 0) fail('no cases: an empty test proves nothing');
   if (evidence.cases.length > MAX_CASES) fail(`more than ${MAX_CASES} cases`);
   evidence.cases.forEach((c, i) => {
-    if (!Array.isArray(c?.input) || !c.input.every((n) => Number.isInteger(n) && n >= 0 && n <= 0x10ffff)) fail(`case ${i + 1}: input must be a list of code points`);
-    for (const r of evidence.runtimes) if (typeof c.expect?.[r] !== 'boolean') fail(`case ${i + 1}: no answer for ${r}`);
+    const codePoint = (n) => Number.isInteger(n) && n >= 0 && n <= 0x10ffff;
+    if (!Array.isArray(c?.input) || !c.input.every(codePoint)) {
+      fail(`case ${i + 1}: input must be a list of code points`);
+    }
+    for (const r of evidence.runtimes) {
+      if (typeof c.expect?.[r] !== 'boolean') fail(`case ${i + 1}: no answer for ${r}`);
+    }
   });
   const { sha256, ...body } = evidence;
   const actual = createHash('sha256').update(canonical(body)).digest('hex');
@@ -121,7 +135,8 @@ function canonical(value) {
 function runJavaScript(evidence, inputs) {
   const context = vm.createContext({ pattern: evidence.pattern, flags: evidence.javascript.flags, inputs });
   try {
-    const answers = vm.runInContext('const r = new RegExp(pattern, flags); inputs.map((s) => r.test(s))', context, { timeout: 10000 });
+    const code = 'const r = new RegExp(pattern, flags); inputs.map((s) => r.test(s))';
+    const answers = vm.runInContext(code, context, { timeout: 10000 });
     return { answers: Array.from(answers), version: `Node ${process.versions.node}` };
   } catch (error) {
     return { answers: inputs.map(() => `an error: ${error.message}`), version: `Node ${process.versions.node}` };
@@ -145,10 +160,16 @@ print(json.dumps({"version": sys.version.split()[0], "answers": answers}))
 
 /** One Python version, found the usual ways, run once for all inputs. */
 function runPython(version, evidence, inputs) {
-  const job = JSON.stringify({ pattern: evidence.pattern, flags: evidence.python.flags, function: evidence.python.function, inputs: evidence.cases.map((c) => c.input) });
+  const job = JSON.stringify({
+    pattern: evidence.pattern,
+    flags: evidence.python.flags,
+    function: evidence.python.function,
+    inputs: evidence.cases.map((c) => c.input),
+  });
   const commands = [['py', [`-${version}`]], [`python${version}`, []], ['python3', []], ['python', []]];
   for (const [command, args] of commands) {
-    const run = spawnSync(command, [...args, '-I', '-c', PYTHON], { input: job, encoding: 'utf8', timeout: 30000, windowsHide: true });
+    const options = { input: job, encoding: 'utf8', timeout: 30000, windowsHide: true };
+    const run = spawnSync(command, [...args, '-I', '-c', PYTHON], options);
     if (run.status !== 0 || !run.stdout) continue;
     let reply;
     try {
@@ -164,6 +185,7 @@ function runPython(version, evidence, inputs) {
 }
 
 const label = (runtime) => (runtime === 'javascript' ? 'JavaScript' : `Python ${runtime}`);
-const show = (codes) => (codes.length ? codes.map((n) => `U+${n.toString(16).toUpperCase().padStart(4, '0')}`).join(' ') : '(empty string)');
+const codePointName = (n) => `U+${n.toString(16).toUpperCase().padStart(4, '0')}`;
+const show = (codes) => (codes.length ? codes.map(codePointName).join(' ') : '(empty string)');
 
 process.exitCode = main(process.argv.slice(2));

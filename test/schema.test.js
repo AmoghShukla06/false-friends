@@ -50,7 +50,8 @@ test('the walk finds pattern values and patternProperties keys in every kind of 
   };
   const all = found(schema);
   assert.equal(all.length, 21);
-  for (const expected of ['/pattern ^a$', '/patternProperties/^p- ^p-', '/patternProperties/^p-/pattern ^inner$', '/items/1/pattern ^tuple1$',
+  for (const expected of ['/pattern ^a$', '/patternProperties/^p- ^p-', '/patternProperties/^p-/pattern ^inner$',
+    '/items/1/pattern ^tuple1$',
     '/dependencies/k/pattern ^olddep$', '/else/pattern ^else$', '/propertyNames/pattern ^names$']) {
     assert.ok(all.includes(expected), expected);
   }
@@ -63,15 +64,20 @@ test('keys with "/" and "~" become escaped JSON Pointers', () => {
   assert.equal(pointer(['', 'a/b~']), '//a~1b~0');
 });
 
-test('a property named "pattern" is a property, and patterns quoted in examples, enum, default or const are not rules', () => {
-  assert.deepEqual(found({ properties: { pattern: { type: 'string', pattern: '^real$' } } }), ['/properties/pattern/pattern ^real$']);
+test('a property named "pattern" is a property; patterns in examples, enum, default or const are not rules', () => {
+  const named = { properties: { pattern: { type: 'string', pattern: '^real$' } } };
+  assert.deepEqual(found(named), ['/properties/pattern/pattern ^real$']);
   assert.deepEqual(found({
-    examples: [{ pattern: '^ex$' }], enum: [{ pattern: '^en$' }], default: { pattern: '^de$' }, const: { pattern: '^co$' },
+    examples: [{ pattern: '^ex$' }],
+    enum: [{ pattern: '^en$' }],
+    default: { pattern: '^de$' },
+    const: { pattern: '^co$' },
     'x-vendor': { pattern: '^vendor$' }, description: 'use pattern ^d$',
     properties: { a: { examples: ['^q$'], default: { pattern: '^nested-default$' } } },
   }), []);
   const { problems } = findPatterns({ properties: { n: { pattern: 42 } } });
-  assert.deepEqual(problems, [{ path: '/properties/n/pattern', message: '"pattern" is not a string, so no validator can use it' }]);
+  const message = '"pattern" is not a string, so no validator can use it';
+  assert.deepEqual(problems, [{ path: '/properties/n/pattern', message }]);
   assert.deepEqual(found(true), []);
   assert.deepEqual(found([{ pattern: 'x' }]), []);
 });
@@ -85,22 +91,31 @@ test('the strict reader matches JSON.parse on valid JSON', () => {
   for (const text of samples) assert.deepEqual(readJson(text), JSON.parse(text), text.slice(0, 40));
   assert.deepEqual(readJson(String.fromCharCode(0xfeff) + '{"bom": 1}'), { bom: 1 });
   assert.deepEqual(readJson('{"__proto__": {"pattern": "x"}}'), JSON.parse('{"__proto__": {"pattern": "x"}}'));
-  assert.deepEqual(found(readJson('{"properties": {"__proto__": {"pattern": "^p$"}}}')), ['/properties/__proto__/pattern ^p$']);
+  const proto = readJson('{"properties": {"__proto__": {"pattern": "^p$"}}}');
+  assert.deepEqual(found(proto), ['/properties/__proto__/pattern ^p$']);
 });
 
 test('a duplicate key is refused, with where it is', () => {
+  const where = /The key "pattern" appears twice in the object at \/properties\/a \(line 2, column \d+\)/;
   assert.throws(() => readJson('{\n  "properties": {"a": {"pattern": "^safe$", "pattern": "^hidden$"}}\n}'),
-    (error) => error instanceof SchemaError && /The key "pattern" appears twice in the object at \/properties\/a \(line 2, column \d+\)/.test(error.message));
+    (error) => error instanceof SchemaError && where.test(error.message));
 });
 
 test('malformed, huge and deeply nested files get a clear message', () => {
-  const bad = ['', '   ', '{', '{"a":1,}', "{'a':1}", '[1 2]', 'NaN', '{"a":"\u0001"}', '{"a":1} x', '{"a" 1}', '"unterminated', '{"a":"\\q"}', '01', '[-]', '{,}'];
+  const bad = [
+    '', '   ', '{', '{"a":1,}', "{'a':1}", '[1 2]', 'NaN',
+    '{"a":"\u0001"}', '{"a":1} x', '{"a" 1}', '"unterminated',
+    '{"a":"\\q"}', '01', '[-]', '{,}',
+  ];
+  const where = /^Not valid JSON at line \d+, column \d+: /;
+  const clear = (error) => error instanceof SchemaError && where.test(error.message);
   for (const text of bad) {
-    assert.throws(() => readJson(text), (error) => error instanceof SchemaError && /^Not valid JSON at line \d+, column \d+: /.test(error.message), JSON.stringify(text));
+    assert.throws(() => readJson(text), clear, JSON.stringify(text));
   }
   assert.throws(() => readJson('['.repeat(300) + ']'.repeat(300)), /nested more than 256 levels deep/);
   assert.throws(() => readJson('{"a": "' + 'x'.repeat(2000) + '"}', { bytes: 1000, depth: 256 }), /larger than/);
-  const many = { properties: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`p${i}`, { pattern: `^${i}$` }])) };
+  const properties = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`p${i}`, { pattern: `^${i}$` }]));
+  const many = { properties };
   assert.throws(() => findPatterns(many, { patterns: 20 }), /more than 20 patterns/);
   assert.throws(() => readJson(42), /must be text/);
 });
@@ -130,7 +145,8 @@ test('the 5,067-character tsconfig pattern ends as UNDECIDED, not a crash or a w
 
 test('--schema on the command line: text, JSON, exit codes and bad files', async () => {
   const same = file('same.json', JSON.stringify({ properties: { a: { pattern: '^[a-z]' } } }));
-  const differs = file('differs.json', JSON.stringify({ properties: { v: { pattern: '^\\d+$' } }, patternProperties: { '^x-': {} } }));
+  const differing = { properties: { v: { pattern: '^\\d+$' } }, patternProperties: { '^x-': {} } };
+  const differs = file('differs.json', JSON.stringify(differing));
   const ok = await cli(['--schema', same, '--no-live']);
   assert.equal(ok.code, 0, ok.stderr);
   assert.match(ok.stdout, /^verdicts {7}SAME 1$/m);
@@ -164,7 +180,9 @@ test('--schema on the command line: text, JSON, exit codes and bad files', async
 // The census (tools/census.mjs, docs/) needs a SchemaStore checkout, so it is not
 // rerun here. These checks keep what is committed honest without it.
 const CENSUS = JSON.parse(readFileSync(new URL('../docs/census.json', import.meta.url), 'utf8'));
-const CENSUS_FILES = readFileSync(new URL('../docs/census-files.txt', import.meta.url), 'utf8').split('\n').filter((l) => l && !l.startsWith('#'));
+const CENSUS_FILES = readFileSync(new URL('../docs/census-files.txt', import.meta.url), 'utf8')
+  .split('\n')
+  .filter((l) => l && !l.startsWith('#'));
 
 test('census: the file list leaves out every file the tool was built on', () => {
   assert.equal(CENSUS_FILES.length, CENSUS.files.listed);

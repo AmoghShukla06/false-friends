@@ -1,3 +1,8 @@
+// The comparison options (ignore case, multi-line, dot-all, ASCII, and
+// Python's match and fullmatch). Every flag's character sets are checked on all
+// Unicode scalars against real Python and native JavaScript, and an answer key of
+// flag-specific differences is checked live.
+
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -32,7 +37,9 @@ function nativeSet(pattern, options) {
 
 function compareSet(pattern, dialect, expected) {
   const actual = parse(pattern, dialect).ast.set.intersect(SCALARS);
-  assert.ok(actual.equals(expected), [pattern, dialect.name, JSON.stringify(dialect.config), actual.subtract(expected).first(), expected.subtract(actual).first()].join(' '));
+  const extra = actual.subtract(expected).first();
+  const missing = expected.subtract(actual).first();
+  assert.ok(actual.equals(expected), [pattern, dialect.name, JSON.stringify(dialect.config), extra, missing].join(' '));
 }
 
 function checkMachine(pattern, dialect, expected) {
@@ -50,22 +57,30 @@ function checkMachine(pattern, dialect, expected) {
 
 for (const version of availablePythonVersions()) {
   test('Python ' + version + ' flag semantics and all Unicode scalars for ignore-case classes', () => {
-    const record = LIVE && version === VERSION ? oracle(version) : JSON.parse(readFileSync(new URL('./recorded/options-' + version + '.json', import.meta.url)));
+    const saved = () => JSON.parse(readFileSync(new URL(`./recorded/options-${version}.json`, import.meta.url)));
+    const record = LIVE && version === VERSION ? oracle(version) : saved();
     assert.equal(record.version.split('.').slice(0, 2).join('.'), version);
-    for (const [i,[pattern,options]] of cases.entries()) checkMachine(pattern, python(version,options), record.cases[i]);
-    for (const [i,[pattern,options]] of classes.entries()) compareSet(pattern,python(version,options),CharSet.fromBounds(record.classes[i]));
+    for (const [i, [pattern, options]] of cases.entries()) {
+      checkMachine(pattern, python(version, options), record.cases[i]);
+    }
+    for (const [i, [pattern, options]] of classes.entries()) {
+      compareSet(pattern, python(version, options), CharSet.fromBounds(record.classes[i]));
+    }
   });
 }
 
 test('JavaScript flag semantics and all Unicode scalars for ignore-case classes', () => {
-  for (const [pattern,options] of cases) {
+  for (const [pattern, options] of cases) {
     const regex = new RegExp(pattern, jsFlags(options));
-    checkMachine(pattern,javascript(options),strings.map(s=>regex.test(s)?'1':'0').join(''));
+    checkMachine(pattern, javascript(options), strings.map((s) => (regex.test(s) ? '1' : '0')).join(''));
   }
-  for (const [pattern,options] of classes.filter(([p,o])=>!o.ascii && !p.startsWith('\\U'))) compareSet(pattern,javascript(options),nativeSet(pattern,options));
+  // re.ASCII and \U are Python only.
+  for (const [pattern, options] of classes.filter(([p, o]) => !o.ascii && !p.startsWith('\\U'))) {
+    compareSet(pattern, javascript(options), nativeSet(pattern, options));
+  }
 });
 
-test('Stage 5 answer key, witnesses and live option forwarding', async () => {
+test('options answer key, witnesses and live option forwarding', async () => {
   const pyEngine = await installed();
   for (const row of rows) {
     const options = { ...row.options, python: VERSION };
@@ -93,7 +108,7 @@ test('option-specific rules are necessary to explain native differences', () => 
   }
 });
 
-test(' astral interiors follow actual JavaScript zero-width search behavior'.trim(), () => {
+test('astral interiors follow actual JavaScript zero-width search behavior', () => {
   const dialect = javascript();
   const text = 'a' + String.fromCodePoint(0x1f600) + 'A';
   for (const pattern of ['\\B', '\\B(?=.)', '\\B(?!.)', '\\B(?![\\s\\S])', 'a\\B', '(?=\\B)', '(?!\\b)']) {

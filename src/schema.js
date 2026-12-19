@@ -42,83 +42,109 @@ export function pointer(keys) {
 export function readJson(text, limits = SCHEMA_LIMITS) {
   if (typeof text !== 'string') throw new SchemaError('The schema must be text.');
   if (text.length > limits.bytes) throw new SchemaError(`The file is larger than ${limits.bytes / 1024 / 1024} MB.`);
-  let at = text.charCodeAt(0) === 0xfeff ? 1 : 0;
-  const where = (offset = at) => {
-    const before = text.slice(0, offset).split('\n');
-    return `line ${before.length}, column ${before[before.length - 1].length + 1}`;
-  };
-  const fail = (message, offset) => {
-    throw new SchemaError(`Not valid JSON at ${where(offset)}: ${message}.`);
-  };
-  const space = () => {
-    while (at < text.length && ' \t\n\r'.includes(text[at])) at++;
-  };
-  const string = () => {
-    const start = at++;
-    while (at < text.length && text[at] !== '"') {
-      if (text.charCodeAt(at) < 0x20) fail('a control character inside a string');
-      at += text[at] === '\\' ? 2 : 1;
-    }
-    if (at >= text.length) fail('a string that never ends', start);
-    at++;
-    try {
-      return JSON.parse(text.slice(start, at));
-    } catch {
-      return fail('a bad escape in a string', start);
-    }
-  };
-  const value = (path) => {
-    space();
-    if (path.length > limits.depth) fail(`nested more than ${limits.depth} levels deep`);
-    const c = text[at];
-    if (c === '{') {
-      at++;
-      const object = {};
-      const keys = new Set();
-      space();
-      if (text[at] === '}') return at++, object;
-      for (;;) {
-        space();
-        if (text[at] !== '"') fail('expected a key in double quotes');
-        const keyAt = at;
-        const key = string();
-        if (keys.has(key)) {
-          throw new SchemaError(`The key ${JSON.stringify(key)} appears twice in the object at ${pointer(path) || '/'} (${where(keyAt)}). JSON readers disagree on which one counts, so the file is refused.`);
-        }
-        keys.add(key);
-        space();
-        if (text[at] !== ':') fail('expected ":" after a key');
-        at++;
-        Object.defineProperty(object, key, { value: value([...path, key]), enumerable: true, writable: true, configurable: true });
-        space();
-        if (text[at] === ',') at++;
-        else if (text[at] === '}') return at++, object;
-        else fail('expected "," or "}"');
-      }
-    }
-    if (c === '[') {
-      at++;
-      const array = [];
-      space();
-      if (text[at] === ']') return at++, array;
-      for (;;) {
-        array.push(value([...path, array.length]));
-        space();
-        if (text[at] === ',') at++;
-        else if (text[at] === ']') return at++, array;
-        else fail('expected "," or "]"');
-      }
-    }
-    if (c === '"') return string();
-    const literal = /^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/.exec(text.slice(at, at + 400));
-    if (!literal) fail(at >= text.length ? 'the text ends too soon' : `unexpected ${JSON.stringify(text[at])}`);
-    at += literal[0].length;
-    return JSON.parse(literal[0]);
-  };
-  const result = value([]);
-  space();
-  if (at < text.length) fail('more text after the end');
+  const reader = new JsonReader(text, limits);
+  const result = reader.value([]);
+  reader.space();
+  if (reader.at < text.length) reader.fail('more text after the end');
   return result;
+}
+
+const LITERAL = /^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/;
+
+// One pass over the text. Each method reads one JSON form starting at `at`, and
+// leaves `at` just after it. `path` is where the value sits, for the messages.
+class JsonReader {
+  constructor(text, limits) {
+    this.text = text;
+    this.limits = limits;
+    this.at = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+  }
+
+  where(offset = this.at) {
+    const before = this.text.slice(0, offset).split('\n');
+    return `line ${before.length}, column ${before[before.length - 1].length + 1}`;
+  }
+
+  fail(message, offset) {
+    throw new SchemaError(`Not valid JSON at ${this.where(offset)}: ${message}.`);
+  }
+
+  space() {
+    while (this.at < this.text.length && ' \t\n\r'.includes(this.text[this.at])) this.at++;
+  }
+
+  value(path) {
+    this.space();
+    if (path.length > this.limits.depth) this.fail(`nested more than ${this.limits.depth} levels deep`);
+    const c = this.text[this.at];
+    if (c === '{') return this.object(path);
+    if (c === '[') return this.array(path);
+    if (c === '"') return this.string();
+    const literal = LITERAL.exec(this.text.slice(this.at, this.at + 400));
+    if (!literal) {
+      this.fail(this.at >= this.text.length ? 'the text ends too soon' : `unexpected ${JSON.stringify(c)}`);
+    }
+    this.at += literal[0].length;
+    return JSON.parse(literal[0]);
+  }
+
+  object(path) {
+    this.at++;
+    const object = {};
+    const keys = new Set();
+    this.space();
+    if (this.text[this.at] === '}') return this.at++, object;
+    for (;;) {
+      this.space();
+      if (this.text[this.at] !== '"') this.fail('expected a key in double quotes');
+      const keyAt = this.at;
+      const key = this.string();
+      if (keys.has(key)) {
+        throw new SchemaError(`The key ${JSON.stringify(key)} appears twice in the object at ${pointer(path) || '/'} `
+          + `(${this.where(keyAt)}). JSON readers disagree on which one counts, so the file is refused.`);
+      }
+      keys.add(key);
+      this.space();
+      if (this.text[this.at] !== ':') this.fail('expected ":" after a key');
+      this.at++;
+      // defineProperty, so a key such as "__proto__" is an ordinary key.
+      const entry = { value: this.value([...path, key]), enumerable: true, writable: true, configurable: true };
+      Object.defineProperty(object, key, entry);
+      this.space();
+      if (this.text[this.at] === ',') this.at++;
+      else if (this.text[this.at] === '}') return this.at++, object;
+      else this.fail('expected "," or "}"');
+    }
+  }
+
+  array(path) {
+    this.at++;
+    const array = [];
+    this.space();
+    if (this.text[this.at] === ']') return this.at++, array;
+    for (;;) {
+      array.push(this.value([...path, array.length]));
+      this.space();
+      if (this.text[this.at] === ',') this.at++;
+      else if (this.text[this.at] === ']') return this.at++, array;
+      else this.fail('expected "," or "]"');
+    }
+  }
+
+  string() {
+    const start = this.at++;
+    while (this.at < this.text.length && this.text[this.at] !== '"') {
+      if (this.text.charCodeAt(this.at) < 0x20) this.fail('a control character inside a string');
+      this.at += this.text[this.at] === '\\' ? 2 : 1;
+    }
+    if (this.at >= this.text.length) this.fail('a string that never ends', start);
+    this.at++;
+    try {
+      return JSON.parse(this.text.slice(start, this.at));
+    } catch {
+      return this.fail('a bad escape in a string', start);
+    }
+  }
 }
 
 /**
@@ -130,7 +156,9 @@ export function findPatterns(schema, limits = SCHEMA_LIMITS) {
   const patterns = [];
   const problems = [];
   const add = (pattern, keys, where) => {
-    if (patterns.length >= limits.patterns) throw new SchemaError(`The schema has more than ${limits.patterns.toLocaleString('en')} patterns.`);
+    if (patterns.length >= limits.patterns) {
+      throw new SchemaError(`The schema has more than ${limits.patterns.toLocaleString('en')} patterns.`);
+    }
     patterns.push({ pattern, path: pointer(keys), where });
   };
   const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -139,10 +167,15 @@ export function findPatterns(schema, limits = SCHEMA_LIMITS) {
     if (!isObject(node)) return; // true, false, or not a schema
     if ('pattern' in node) {
       if (typeof node.pattern === 'string') add(node.pattern, [...keys, 'pattern'], 'pattern');
-      else problems.push({ path: pointer([...keys, 'pattern']), message: '"pattern" is not a string, so no validator can use it' });
+      else {
+        const message = '"pattern" is not a string, so no validator can use it';
+        problems.push({ path: pointer([...keys, 'pattern']), message });
+      }
     }
     if (isObject(node.patternProperties)) {
-      for (const key of Object.keys(node.patternProperties)) add(key, [...keys, 'patternProperties', key], 'patternProperties');
+      for (const key of Object.keys(node.patternProperties)) {
+        add(key, [...keys, 'patternProperties', key], 'patternProperties');
+      }
     }
     for (const word of ONE) if (isObject(node[word])) visit(node[word], [...keys, word]);
     for (const word of MANY) if (Array.isArray(node[word])) node[word].forEach((s, i) => visit(s, [...keys, word, i]));

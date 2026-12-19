@@ -55,7 +55,8 @@ function startPython() {
       else return;
       worker.removeEventListener('message', onReady);
     });
-    worker.addEventListener('error', (event) => reject(new Error(event.message || 'the Python worker failed to start')));
+    const failed = (event) => reject(new Error(event.message || 'the Python worker failed to start'));
+    worker.addEventListener('error', failed);
   });
   return { worker, ready };
 }

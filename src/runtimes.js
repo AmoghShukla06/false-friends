@@ -69,12 +69,15 @@ export function runtimeMap(pattern, options = {}) {
     }
     return { ...reading, dialect };
   });
-  const shown = runtimes.map((runtime, k) => ({ ...runtime, status: readings[k].status, ...(readings[k].message ? { error: readings[k].message } : {}) }));
+  const shown = runtimes.map((runtime, k) => ({
+    ...runtime, status: readings[k].status, ...(readings[k].message ? { error: readings[k].message } : {}),
+  }));
+  const nothing = { runtimes: shown, behaviours: [], pairs: [], tests: [], fewest: false };
   for (const status of ['error', 'unsupported', 'limit']) {
     const k = readings.findIndex((r) => r.status === status);
     if (k < 0) continue;
     const verdict = { error: 'wont-load', unsupported: 'not-supported', limit: 'undecided' }[status];
-    return { ...base, runtimes: shown, status: verdict, reason: readings[k].feature ?? readings[k].message, behaviours: [], pairs: [], tests: [], fewest: false };
+    return { ...base, ...nothing, status: verdict, reason: readings[k].feature ?? readings[k].message };
   }
 
   // Runtimes that read the pattern identically share one machine.
@@ -93,10 +96,12 @@ export function runtimeMap(pattern, options = {}) {
   try {
     walk = walkTogether(distinct.map((k) => readings[k]), limits);
   } catch (error) {
-    if (error instanceof LimitReached) return { ...base, runtimes: shown, status: 'undecided', reason: error.message, behaviours: [], pairs: [], tests: [], fewest: false };
+    if (error instanceof LimitReached) return { ...base, ...nothing, status: 'undecided', reason: error.message };
     throw error;
   }
-  const behaviours = walk.behaviours.map(({ answers, witness }) => ({ answers: runtimes.map((_, k) => answers[groupOf[k]]), witness }));
+  const behaviours = walk.behaviours.map(({ answers, witness }) => ({
+    answers: runtimes.map((_, k) => answers[groupOf[k]]), witness,
+  }));
   const pairs = pairsOf(runtimes.length, behaviours, walk.complete);
   const tests = fewestTests(runtimes.length, behaviours);
   const result = {
@@ -276,12 +281,14 @@ function crossCheck(result, readings, limits) {
   for (const pair of pairs) {
     const x = readings[pair.a];
     const y = readings[pair.b];
+    const names = `${runtimes[pair.a].label} against ${runtimes[pair.b].label}`;
     if (identical(x, y)) {
-      if (pair.differ) return `${runtimes[pair.a].label} and ${runtimes[pair.b].label} read the pattern identically, yet the walk separated them`;
+      if (pair.differ) return `${names}: they read the pattern identically, yet the walk separated them`;
       continue;
     }
     const memo = `${pair.a}:${pair.b}`;
-    const outcome = checked.get(memo) ?? compareReadings(x.ast, x.dialect, y.ast, y.dialect, limits, undefined, method);
+    const outcome = checked.get(memo)
+      ?? compareReadings(x.ast, x.dialect, y.ast, y.dialect, limits, undefined, method);
     checked.set(memo, outcome);
     if (outcome.verdict === 'undecided' || outcome.verdict === 'error') continue;
     const differs = outcome.verdict === 'different';
@@ -289,10 +296,13 @@ function crossCheck(result, readings, limits) {
       if (differs) pair.differ = true;
       continue;
     }
-    if (differs !== pair.differ) return `${runtimes[pair.a].label} against ${runtimes[pair.b].label}: the walk and the pairwise comparison disagree`;
+    if (differs !== pair.differ) return `${names}: the walk and the pairwise comparison disagree`;
     if (differs) {
-      const shortest = Math.min(...behaviours.filter((s) => s.answers[pair.a] !== s.answers[pair.b]).map((s) => Array.from(s.witness).length));
-      if (shortest !== Array.from(outcome.witness).length) return `${runtimes[pair.a].label} against ${runtimes[pair.b].label}: the shortest strings have different lengths`;
+      const splitting = behaviours.filter((s) => s.answers[pair.a] !== s.answers[pair.b]);
+      const shortest = Math.min(...splitting.map((s) => Array.from(s.witness).length));
+      if (shortest !== Array.from(outcome.witness).length) {
+        return `${names}: the shortest strings have different lengths`;
+      }
     }
   }
   return null;
