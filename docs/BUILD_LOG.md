@@ -45,3 +45,11 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `c4face0` | 2026-12-19 16:40 | Added `npm run verify` scorecard, break-it table, seeded fuzzer, threat/limit docs, Tour and Pages test. |
 | `a6dfe15` | 2026-12-19 16:53 | Tested the threat model's claims (`threats.test.js`), made the tour the first thing to click, and let `verify --record` run after a test change. |
 | `6a6f860` | 2026-12-19 17:09 | Fuzzer: half the patterns now use only syntax both engines load (WON'T LOAD fell from 79% to 38%), and every SAME answer is checked on 38 probe strings in both real engines. 20,000 patterns, 0 disagreements. |
+| `f04ada1` | 2026-12-19 17:53 | Fixed the blind-review bugs: a candidate is never blamed when the original cannot be compared, file errors are named, long numbers and huge schemas stay bounded, and the census linter row is honest. |
+| `ac6b2c1` | 2026-12-19 18:13 | Compared one-character lookbehind in both languages; `\b`, `\B` and multi-line `^` are now rewritten, so every census difference has a proved fix. |
+| `10d70b2` | 2026-12-19 18:16 | Added `--js`: a Python text against a JavaScript text of one rule, with Home Assistant's entity-id rule as test 20. |
+| `1d5bbfc` | 2026-12-19 18:20 | Read JavaScript `\p{...}` sets from the running engine, so `\p{Nd}` is proved equal to Python 3.15's `\d`. |
+| `113b2de` | 2026-12-19 18:40 | Added `--translate` both ways, every translation proved before it is shown; the standard-library and SchemaStore translation census; test 19. |
+| `eff87f3` | 2026-12-19 18:45 | Page: Translate buttons under every answer, a box for a JavaScript text, and a fourth tour step. |
+| `02e17ea` | 2026-12-19 18:48 | README tells the story; the reference half moved to `docs/GUIDE.md`, checked by test 17. |
+| `803187d` | 2026-12-19 18:53 | Translated `\B` past V8's empty match inside an astral character: 3,751 fuzz translations, 0 disagreements. |
