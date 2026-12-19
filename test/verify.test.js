@@ -153,6 +153,7 @@ test('verify --record refuses a dirty or uncommitted tree', () => {
 test('README test counts and verify time match docs/scorecard.json when present', (t) => {
   const path = join(ROOT, 'docs', 'scorecard.json');
   if (!existsSync(path)) return t.skip('docs/scorecard.json not recorded yet');
+  if (process.env.FALSE_FRIENDS_RECORDING === '1') return t.skip('verify --record is writing the scorecard now');
   const card = JSON.parse(readFileSync(path, 'utf8'));
   const disk = readdirSync(join(ROOT, 'test')).filter((f) => f.endsWith('.test.js'));
   assert.equal(card.testFiles, disk.length, 'scorecard test file count differs from --list');

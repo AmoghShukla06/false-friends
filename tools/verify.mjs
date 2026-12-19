@@ -281,9 +281,11 @@ function oneLine(text, max = 120) {
   return clean.length > max ? clean.slice(0, max - 3) + '...' : clean;
 }
 
-function childEnv(full) {
+function childEnv(full, record) {
   const { NODE_TEST_CONTEXT, ...env } = process.env;
   if (full) env.FALSE_FRIENDS_FULL = '1';
+  // A record run is writing the scorecard the README is checked against, so that one check waits for the next run.
+  if (record) env.FALSE_FRIENDS_RECORDING = '1';
   return env;
 }
 
@@ -459,7 +461,7 @@ function main(argv) {
   }
   const filesOnDisk = readdirSync(TEST_DIR).filter((f) => f.endsWith('.test.js')).sort();
   const coverage = checkSectionCoverage(SECTIONS, filesOnDisk);
-  const env = childEnv(full);
+  const env = childEnv(full, record);
   const pythons = findInstalledPythons();
   const skipSet = new Set(quick ? QUICK_SKIP : []);
   const results = [];
