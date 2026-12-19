@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <title>False Friends</title>
+  <rect width="48" height="48" rx="10" fill="#12334a"/>
+  <path d="M10 37V11H23M10 23H20" stroke="#95e6df" stroke-width="5" fill="none"/>
+  <path d="M27 37V11H40M27 23H37" stroke="#ffcc76" stroke-width="5" fill="none"/>
+</svg>

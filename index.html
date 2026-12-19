@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>False Friends: does this regex mean the same in Python and JavaScript?</title>
 <meta name="description" content="Type a regex. False Friends proves that Python and JavaScript accept exactly the same strings, or shows the shortest string that splits them, and why.">
+<meta property="og:title" content="False Friends | Python and JavaScript regexes">
+<meta property="og:description" content="Find the shortest input that splits two regex engines and check a portable rewrite.">
+<meta property="og:image" content="docs/media/social-preview.png">
+<meta property="og:image:alt" content="Python accepts Arabic-Indic digit zero for ^\d+$. JavaScript rejects it.">
+<link rel="icon" href="docs/media/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="web/style.css">
 <script type="module" src="web/app.js"></script>
 </head>
@@ -69,6 +74,7 @@
     </dl>
     <p>The selected Python operation is compared with JavaScript test. Captured groups, positions and speed are outside the comparison. Strings with broken half-characters (lone surrogates) are left out. The same checks run from the command line: <code>node src/cli.js '^\d+$'</code>.</p>
   </section>
+  <p><a href="https://github.com/AmoghShukla06/false-friends">Source code and tests on GitHub</a></p>
 </main>
 </body>
 </html>

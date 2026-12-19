@@ -46,6 +46,22 @@ const length = (s) => Array.from(s).length;
 
 test(NOTICE, () => {});
 
+test('live replay checks each displayed witness and rejects a conflicting answer', async () => {
+  const result = analyze('^\\d+$', { python: VERSION });
+  const native = await engines(VERSION);
+  const verified = await checkLive(result, native);
+  assert.equal(verified.verdict, 'different');
+  assert.deepEqual(verified.live.strings.map((row) => row.text), [String.fromCodePoint(0x660), '0\n']);
+  for (const row of verified.live.strings) {
+    assert.equal(row.javascript, false);
+    if (native.python) assert.equal(row.python, true);
+  }
+  // Flip the prediction, keeping the real engines intact.
+  const wrong = await checkLive({ ...result, matchedBy: 'javascript' }, native);
+  assert.equal(wrong.verdict, 'error');
+  assert.match(wrong.error, /disagrees with a real engine/);
+});
+
 for (const version of availablePythonVersions()) {
   for (const row of DIFFERENT) {
     if (row.versions && !row.versions.includes(version)) continue;

@@ -42,6 +42,23 @@ test('the small world has 585 strings', () => {
   assert.equal(STRINGS.length, 585);
 });
 
+test('a shortest witness survives exhaustive comparison with shorter strings', async () => {
+  let checked = 0;
+  for (const pattern of smallWorldPatterns()) {
+    const result = analyze(pattern, { python: VERSION, verdictOnly: true });
+    if (result.verdict !== 'different') continue;
+    const py = await pythonResults(pattern);
+    const js = new RegExp(pattern, 'u');
+    const length = Array.from(result.witness).length;
+    for (const [i, text] of STRINGS.entries()) {
+      if (Array.from(text).length >= length) continue;
+      assert.equal(js.test(text), py[i], pattern);
+      checked++;
+    }
+  }
+  assert.ok(checked > 0);
+});
+
 test('machines agree with both real engines on every small-world string', async () => {
   const pyDialect = pythonDialect(VERSION);
   const jsDialect = javascriptDialect();

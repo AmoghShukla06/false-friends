@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 346" width="1000" height="346" xml:space="preserve">
+<title>Three inputs for ^\d+$ distinguish nine pairs. Python 3.12 and 3.13 agree.</title>
+<rect width="1000" height="346" rx="20" fill="#f5f8fb"/>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="22" fill="#142b44"><text x="31" y="48" fill="#125ba1" font-size="28" font-weight="bold">^\d+$</text>
+<text x="967" y="46" fill="#142b44" text-anchor="end">3 inputs   /   9 differing pairs</text>
+<rect x="20" y="73" width="960" height="51" fill="#e6eef6" rx="9"/><text x="36" y="106" fill="#516780" >Input</text>
+<text x="365" y="106" fill="#516780" text-anchor="middle">JS /u</text>
+<text x="499" y="106" fill="#516780" text-anchor="middle">3.12</text>
+<text x="633" y="106" fill="#516780" text-anchor="middle">3.13</text>
+<text x="767" y="106" fill="#516780" text-anchor="middle">3.14</text>
+<text x="901" y="106" fill="#516780" text-anchor="middle">3.15</text>
+<text x="36" y="160" fill="#142b44" >"\ud807\udde0"</text>
+<text x="365" y="160" fill="#516780" text-anchor="middle" font-weight="normal">No match</text>
+<text x="499" y="160" fill="#516780" text-anchor="middle" font-weight="normal">No match</text>
+<text x="633" y="160" fill="#516780" text-anchor="middle" font-weight="normal">No match</text>
+<text x="767" y="160" fill="#516780" text-anchor="middle" font-weight="normal">No match</text>
+<text x="901" y="160" fill="#006b58" text-anchor="middle" font-weight="bold">Match</text>
+<path d="M25 177H975" stroke="#cfdce8"/><text x="36" y="214" fill="#142b44" >"\ud803\udd40"</text>
+<text x="365" y="214" fill="#516780" text-anchor="middle" font-weight="normal">No match</text>
+<text x="499" y="214" fill="#516780" text-anchor="middle" font-weight="normal">No match</text>
+<text x="633" y="214" fill="#516780" text-anchor="middle" font-weight="normal">No match</text>
+<text x="767" y="214" fill="#006b58" text-anchor="middle" font-weight="bold">Match</text>
+<text x="901" y="214" fill="#006b58" text-anchor="middle" font-weight="bold">Match</text>
+<path d="M25 231H975" stroke="#cfdce8"/><text x="36" y="268" fill="#142b44" >"\u0660"</text>
+<text x="365" y="268" fill="#516780" text-anchor="middle" font-weight="normal">No match</text>
+<text x="499" y="268" fill="#006b58" text-anchor="middle" font-weight="bold">Match</text>
+<text x="633" y="268" fill="#006b58" text-anchor="middle" font-weight="bold">Match</text>
+<text x="767" y="268" fill="#006b58" text-anchor="middle" font-weight="bold">Match</text>
+<text x="901" y="268" fill="#006b58" text-anchor="middle" font-weight="bold">Match</text>
+<path d="M25 285H975" stroke="#cfdce8"/><text x="36" y="322" fill="#006b58" font-size="19">All 15 cells confirmed live</text>
+<text x="965" y="322" fill="#516780" text-anchor="end" font-size="19">Python 3.12 = 3.13 on this rule</text>
+</g></svg>

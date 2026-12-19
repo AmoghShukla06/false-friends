@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="116" height="26" viewBox="0 0 116 26">
+<title>Node 22+</title>
+<rect width="116" height="26" rx="6" fill="#1e364d"/>
+<path d="M63 0H110q6 0 6 6v14q0 6 -6 6H63Z" fill="#076655"/>
+<g fill="white" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">
+<text x="31.5" y="17">Node</text><text x="89" y="17">22+</text></g></svg>
