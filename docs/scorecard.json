@@ -1,0 +1,121 @@
+{
+  "commit": "c4face0",
+  "recordedAt": "2026-12-19T11:11:56.656Z",
+  "node": "v24.15.0",
+  "pythons": [
+    "3.14.11",
+    "3.15.3",
+    "3.13.17",
+    "3.12.10"
+  ],
+  "full": false,
+  "numberedTests": 18,
+  "testFiles": 24,
+  "totalTests": 398,
+  "totalChecks": 426,
+  "passedChecks": 424,
+  "failedChecks": 0,
+  "skippedChecks": 2,
+  "durationSeconds": 65.8,
+  "ok": true,
+  "sections": {
+    "precision": {
+      "checks": 267,
+      "passed": 266,
+      "failed": 0,
+      "skipped": 1,
+      "seconds": 8.3,
+      "notes": [
+        "2652 patterns x 585 strings = 1551420 cells, 0 disagreements"
+      ]
+    },
+    "hostile": {
+      "checks": 29,
+      "passed": 29,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 8.7
+    },
+    "fuzz": {
+      "checks": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 13,
+      "notes": [
+        "seed=20261219 patterns=2000 verdicts={\"same\":199,\"different\":164,\"wont-load\":1577,\"not-supported\":48,\"undecided\":12}",
+        "witnesses=164 checked in JS live + Python 3.14 live; maxCall=2958ms (\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\")"
+      ]
+    },
+    "runtimes": {
+      "checks": 34,
+      "passed": 34,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 10.8
+    },
+    "fix": {
+      "checks": 16,
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 5.5
+    },
+    "evidence": {
+      "checks": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 10.4
+    },
+    "schemas": {
+      "checks": 14,
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 2.1
+    },
+    "benchmark": {
+      "checks": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 0.6
+    },
+    "docs": {
+      "checks": 24,
+      "passed": 23,
+      "failed": 0,
+      "skipped": 1,
+      "seconds": 3.4
+    },
+    "media": {
+      "checks": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 0.7
+    },
+    "bench-cli": {
+      "checks": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 0.4
+    },
+    "replay": {
+      "checks": 15,
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 0.6
+    },
+    "break-it": {
+      "checks": 11,
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 1.5
+    }
+  }
+}

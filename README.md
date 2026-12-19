@@ -65,7 +65,7 @@ You need Node 22 or newer. There is nothing to install and no build step. Python
 
 | From the repository root | What you should see | Time on a laptop |
 |---|---|---|
-| `npm run verify` | Scorecard table ending `RESULT: ok`, plus what it does not cover. | Under 90 s live |
+| `npm run verify` | Scorecard table ending `RESULT: ok`, plus what it does not cover. | `65.8 s` live (recorded) |
 | `npm test` | A summary with `fail 0`. Without Python, two live checks are skipped. | About 30 s live, 49 s recorded |
 | `npm start` | `False Friends is running at http://localhost:8080/  (Ctrl+C to stop)` | Under a second |
 
@@ -344,7 +344,7 @@ The two methods build their transitions independently from a common parser, alph
 
 ## Tests
 
-`npm test` runs everything. For recorded Python answers, use `FALSE_FRIENDS_RECORDED=1 npm test` in Bash, or set `$env:FALSE_FRIENDS_RECORDED='1'` before `npm test` in PowerShell (clear it with `Remove-Item Env:FALSE_FRIENDS_RECORDED`). To pick one installed Python, set `FALSE_FRIENDS_PYTHON` to its version, such as `3.12`. [How Python is chosen](test/support/python.js)
+`npm test` runs everything (398 tests across 24 files; [recorded scorecard](docs/scorecard.json) took 65.8 s live on commit `c4face0`, `npm run verify`). For recorded Python answers, use `FALSE_FRIENDS_RECORDED=1 npm test` in Bash, or set `$env:FALSE_FRIENDS_RECORDED='1'` before `npm test` in PowerShell (clear it with `Remove-Item Env:FALSE_FRIENDS_RECORDED`). To pick one installed Python, set `FALSE_FRIENDS_PYTHON` to its version, such as `3.12`. [How Python is chosen](test/support/python.js)
 
 <details>
 <summary>18 numbered tests, seven supporting suites, and what each checks</summary>

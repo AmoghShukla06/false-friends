@@ -42,3 +42,4 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `dc78763` | 2026-12-19 10:00 | Aligned terminal columns and rewrite markers in generated README SVGs. |
 | `71dd5dd` | 2026-12-19 12:55 | Added generated animated SVGs, two-ink page styling, and clearer README. |
 | `de313bf` | 2026-12-19 13:35 | Added `--fix-candidate`, hand-written-test benchmark, and above-the-fold layout. |
+| `c4face0` | 2026-12-19 16:40 | Added `npm run verify` scorecard, break-it table, seeded fuzzer, threat/limit docs, Tour and Pages test. |
