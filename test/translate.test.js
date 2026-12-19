@@ -15,11 +15,13 @@ import { jsFlags } from '../src/options.js';
 import { showString } from '../src/format.js';
 import { renderTranslation } from '../src/render-text.js';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { VERSION, NOTICE, LIVE, python, stopPython } from './support/python.js';
 import { findPythons } from '../src/engines.js';
 import { fuzzPatterns, mulberry32, DEFAULT_SEED } from './support/fuzz.js';
+import { writeCensusIfClean } from '../tools/translate-census.mjs';
 
 const raw = String.raw;
 after(stopPython);
@@ -94,7 +96,7 @@ test('the second proof: pair mode calls each source and its translation SAME', (
     const plain = Object.entries(rest).every(([k, v]) => !v || (k === 'mode' && v === 'search'));
     if (!plain || Boolean(ignoreCase) !== Boolean(report.targetConfig.ignoreCase)) continue;
     checked++;
-    const pair = analyzePair(py, js, { python: report.python, ignoreCase, verdictOnly: true });
+    const pair = analyzePair(py, js, { python: report.python, ignoreCase });
     assert.equal(pair.verdict, 'same', `${showString(report.pattern)} -> ${showString(report.translation)}`);
   }
   assert.ok(checked >= 20, `${checked} translations checked in pair mode`);
@@ -177,7 +179,19 @@ test('every change is listed with its reason, and \\p{...} output names the Unic
 const CENSUS = JSON.parse(readFileSync(new URL('../docs/translate-census.json', import.meta.url), 'utf8'));
 const FULL = process.env.FALSE_FRIENDS_FULL === '1';
 
-test('the translation census adds up, and 50 rows of each corpus, chosen by seed, still translate the same', () => {
+function pickDistinct(items, count, seed) {
+  const copy = items.slice();
+  const rng = mulberry32(seed);
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.slice(0, count);
+}
+
+const isEligible = (r) => r.result !== 'not-supported' || !/re\.X|flags argument/.test(r.reason);
+
+test('the translation census adds up, and 50 distinct eligible rows per corpus still translate the same', () => {
   for (const [name, corpus] of Object.entries(CENSUS.corpora)) {
     assert.equal(corpus.rows.length, corpus.total, name);
     assert.equal(Object.values(corpus.results).reduce((a, b) => a + b, 0), corpus.total, name);
@@ -185,9 +199,10 @@ test('the translation census adds up, and 50 rows of each corpus, chosen by seed
     assert.equal(corpus.live.disagreements.length, 0, `${name}: live disagreements`);
     assert.ok(corpus.rows.every((r) => r.result === 'translated' ? typeof r.translation === 'string' : r.reason), name);
     if (CENSUS.unicode !== process.versions.unicode) continue;
-    const rng = mulberry32(DEFAULT_SEED);
-    const sample = Array.from({ length: 50 }, () => corpus.rows[Math.floor(rng() * corpus.rows.length)]);
-    for (const row of sample.filter((r) => r.result !== 'not-supported' || !/re\.X|flags argument/.test(r.reason))) {
+    const eligible = corpus.rows.filter(isEligible);
+    const sample = pickDistinct(eligible, Math.min(50, eligible.length), DEFAULT_SEED);
+    assert.equal(new Set(sample).size, sample.length, `${name}: sample must be distinct`);
+    for (const row of sample) {
       const from = name === 'stdlib' ? 'python' : 'javascript';
       const mode = row.call && row.call !== 'compile' ? row.call : 'search';
       const options = name === 'stdlib' ? optionsOf(row.flags) : {};
@@ -206,20 +221,24 @@ function optionsOf(flags) {
 }
 
 const FUZZ_COUNT = FULL ? 3000 : 300;
+const MAX_PAIR_UNDECIDED = FULL ? 50 : 15;
+const assertPairSame = (verdict, name) => assert.equal(verdict, 'same', name);
 
 test(`translator fuzz: ${FUZZ_COUNT} seeded patterns, both ways, each SAME in pair mode and both engines`, async () => {
   const engine = LIVE ? await python() : null;
   const counts = {};
+  let pairUndecided = 0;
   for (const pattern of fuzzPatterns(FUZZ_COUNT, DEFAULT_SEED + 19)) {
     for (const from of ['python', 'javascript']) {
-      const report = translate(pattern, { from, python: VERSION, limits: { maxStates: 2000 } });
+      const report = translate(pattern, { from, python: VERSION, limits: { states: 2000 } });
       const key = report.ok ? 'translated' : report.verdict;
       counts[`${from} ${key}`] = (counts[`${from} ${key}`] ?? 0) + 1;
       if (!report.ok) continue;
       const [py, js] = from === 'python' ? [pattern, report.translation] : [report.translation, pattern];
-      const pair = analyzePair(py, js, { python: VERSION, verdictOnly: true });
+      const pair = analyzePair(py, js, { python: VERSION, limits: { states: 2000 } });
       const name = `${from}: ${showString(pattern)} -> ${showString(report.translation)}`;
-      assert.notEqual(pair.verdict, 'different', name);
+      if (pair.verdict === 'undecided') pairUndecided++;
+      else assertPairSame(pair.verdict, name);
       const regex = new RegExp(js, 'u');
       const jsAnswers = PROBES.map((text) => regex.test(text));
       if (!engine) continue;
@@ -227,8 +246,50 @@ test(`translator fuzz: ${FUZZ_COUNT} seeded patterns, both ways, each SAME in pa
       assert.deepEqual(reply.results, jsAnswers, name);
     }
   }
+  assert.ok(pairUndecided <= MAX_PAIR_UNDECIDED, `pair undecided ${pairUndecided} > ${MAX_PAIR_UNDECIDED}`);
   assert.ok(counts['python translated'] > 50 && counts['javascript translated'] > 50, JSON.stringify(counts));
-  console.log(`# translator fuzz: ${JSON.stringify(counts)}`);
+  console.log(`# translator fuzz: ${JSON.stringify(counts)} pairUndecided=${pairUndecided}`);
+});
+
+test('D1 (F04, F07, F08): reasons match active flags, source \\p notes Unicode, legacy lookbehind explains', () => {
+  const pyDot = translate('.', { from: 'python', python: '3.14', dotAll: true });
+  assert.equal(pyDot.changes[0].why, "Python's . with re.S: every character, including line breaks");
+  const jsDot = translate('.', { from: 'javascript', python: '3.14', dotAll: true });
+  assert.equal(jsDot.changes[0].why, "JavaScript's . with s: every character, including line breaks");
+  const jsWord = translate(raw`\w`, { from: 'javascript', python: '3.14', ignoreCase: true });
+  assert.equal(jsWord.changes[0].why, "JavaScript's \\w with iu: A-Z, a-z, 0-9, _, U+017F and U+212A");
+  const pySpace = translate(raw`\s`, { from: 'python', python: '3.14', ascii: true });
+  assert.equal(pySpace.changes[0].why, "Python's \\s with re.A: ASCII whitespace only (\\t-\\r and space)");
+
+  const propSrc = translate(raw`\p{Nd}`, { from: 'javascript', python: '3.14' });
+  assert.equal(propSrc.ok, true);
+  assert.match(propSrc.notes.join(' '), /proved with Unicode/);
+
+  const legacyLb = translate(raw`(?<=a)b`, { from: 'javascript', python: '3.14', legacy: true });
+  assert.equal(legacyLb.verdict, 'not-supported');
+  assert.equal(legacyLb.feature, 'lookbehind in JavaScript without the u flag');
+
+  const quantLb = translate(raw`(?<=a{1})b`, { from: 'javascript', python: '3.14' });
+  assert.equal(quantLb.verdict, 'not-supported');
+  assert.equal(quantLb.feature, 'lookbehind with a quantifier');
+});
+
+test('D2 (D02 census, D06): census refuses overwrite on conflict and strict pair check rejects undecided', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ff-census-guard-'));
+  try {
+    const file = join(dir, 'translate-census.json');
+    writeFileSync(file, '{"sentinel":true}\n');
+    const hashBefore = createHash('sha256').update(readFileSync(file)).digest('hex');
+    const bad = { corpora: { stdlib: { live: { disagreements: [{ pattern: 'a', string: '' }] } } } };
+    const result = writeCensusIfClean(bad, file);
+    assert.equal(result.ok, false);
+    assert.equal(result.totalDisagreements, 1);
+    const hashAfter = createHash('sha256').update(readFileSync(file)).digest('hex');
+    assert.equal(hashAfter, hashBefore);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  assert.throws(() => assertPairSame('undecided', 'forced undecided'), /undecided/);
 });
 
 const cli = (...args) => spawnSync(process.execPath, ['src/cli.js', ...args], { encoding: 'utf8' });

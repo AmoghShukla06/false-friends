@@ -951,8 +951,14 @@ class Parser {
   // stays unsupported, and so does any lookbehind in legacy JavaScript, where it could see
   // half of a surrogate pair.
   lookbehind(negate, item, start) {
-    const set = this.legacy ? null : oneCharacter(item);
-    if (!set) return this.defer('lookbehind longer than one character', true, item);
+    if (this.legacy) return this.defer('lookbehind in JavaScript without the u flag', true, item);
+    const set = oneCharacter(item);
+    if (!set) {
+      const reason = hasRepeatNode(item)
+        ? 'lookbehind with a quantifier'
+        : 'lookbehind longer than one character';
+      return this.defer(reason, true, item);
+    }
     return {
       // `item` keeps the parsed body so the rewriter can reach the class inside.
       type: 'assert', kind: negate ? 'notAfter' : 'after', set, item, fromLookbehind: true,
@@ -1014,6 +1020,13 @@ function everyScalar(set) {
 const SCALAR_CHECK = new CharSet([0, 0xd800, 0xe000, 0x110000]);
 
 const UNIT_CHECK = CharSet.range(0, 0xffff);
+
+function hasRepeatNode(node) {
+  if (!node) return false;
+  if (node.type === 'repeat') return true;
+  if (node.item && hasRepeatNode(node.item)) return true;
+  return Boolean(node.items?.some(hasRepeatNode));
+}
 
 // The set of characters a lookbehind body matches when it is exactly one character wide:
 // a class or a literal, a group around one, or alternatives that each are one. Else null.

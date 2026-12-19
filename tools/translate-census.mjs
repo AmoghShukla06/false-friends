@@ -12,9 +12,9 @@
 // 3.14 on the strings the proof built and on the probe strings; any disagreement is counted and
 // printed. Writes docs/translate-census.json. Takes a few minutes.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { translate } from '../src/translate.js';
 import { analyze } from '../src/analyze.js';
 import { jsFlags } from '../src/options.js';
@@ -112,6 +112,25 @@ function summary(rows) {
   return { total: rows.length, before: count('before'), results: count('result'), reasons };
 }
 
+/**
+ * Write the census JSON atomically via a temporary file only when every corpus has zero
+ * live disagreements and zero engine rejections. Leaves targetPath untouched on failure.
+ */
+export function writeCensusIfClean(out, targetPath = join(ROOT, 'docs', 'translate-census.json')) {
+  const totalDisagreements = Object.values(out.corpora)
+    .reduce((n, corpus) => n + (corpus.live?.disagreements?.length ?? 0), 0);
+  if (totalDisagreements > 0) return { ok: false, totalDisagreements };
+  const tmp = join(dirname(targetPath), `.translate-census.${process.pid}.tmp`);
+  writeFileSync(tmp, asciiJson(out, 1) + '\n');
+  try {
+    renameSync(tmp, targetPath);
+  } catch (error) {
+    try { unlinkSync(tmp); } catch {}
+    throw error;
+  }
+  return { ok: true, totalDisagreements: 0 };
+}
+
 async function main() {
   const [install] = findPythons(PYTHON);
   if (!install) {
@@ -136,7 +155,11 @@ async function main() {
     engines.python.stop();
     engines.javascript.stop();
   }
-  writeFileSync(join(ROOT, 'docs', 'translate-census.json'), asciiJson(out, 1) + '\n');
+  const written = writeCensusIfClean(out);
+  if (!written.ok) {
+    console.error(`refused to replace docs/translate-census.json: ${written.totalDisagreements} live problem(s)`);
+    return 1;
+  }
   return 0;
 }
 

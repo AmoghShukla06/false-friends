@@ -55,7 +55,7 @@ function attempt(base, options) {
   const limits = { ...DEFAULT_SEARCH_LIMITS, ...options.limits };
   let best = null;
   for (const target of targetConfigs(base, config)) {
-    const printer = new Printer(base.pattern, base.to, target.dialect);
+    const printer = new Printer(base.pattern, base.to, target.dialect, config);
     // Python's match adds a start anchor; a pattern that already starts with ^ needs only one.
     const text = printer.print(source.ast, true).replace(/^\^\^/, '^');
     if (config.mode && config.mode !== 'search' && base.from === 'python') {
@@ -64,7 +64,7 @@ function attempt(base, options) {
     }
     const proof = prove(source, text, target, limits);
     if (proof.verdict === 'same') {
-      const notes = printer.usedProperty ? [propertyNote()] : [];
+      const notes = printer.usedProperty || source.used?.has('property') ? [propertyNote()] : [];
       return { ...base, ok: true, verdict: 'translated', translation: text, flags: target.flags,
         call: target.call(text),
         changes: printer.changes, proof, samples: proof.samples, notes, config, targetConfig: target.config };
@@ -104,8 +104,11 @@ export function refused(base, best) {
 function sourceReading(base, config) {
   const dialect = base.from === 'python' ? python(base.python, config) : javascript(config);
   let ast;
+  let used;
   try {
-    ast = parse(base.pattern, dialect).ast;
+    const parsed = parse(base.pattern, dialect);
+    ast = parsed.ast;
+    used = parsed.used;
   } catch (error) {
     if (error instanceof PatternError) {
       return { refusal: { verdict: 'wont-load', refusal: `The ${base.from} engine rejects it: ${error.message}.` } };
@@ -119,7 +122,7 @@ function sourceReading(base, config) {
   if (base.from === 'javascript' && !jsEngineLoads(base.pattern, jsFlags(config))) {
     return { refusal: { verdict: 'wont-load', refusal: 'The JavaScript engine rejects it.' } };
   }
-  return { ast: base.from === 'python' ? anchorMode(ast, config.mode) : ast, dialect, config };
+  return { ast: base.from === 'python' ? anchorMode(ast, config.mode) : ast, used, dialect, config };
 }
 
 // The target settings to try, in order. With ignore case: first the target's own case flag, which
@@ -190,10 +193,11 @@ function propertyNote() {
 // ---- printing a parse tree in the target's syntax ----------------------------------------------
 
 class Printer {
-  constructor(pattern, to, dialect) {
+  constructor(pattern, to, dialect, sourceConfig = {}) {
     this.pattern = pattern;
     this.to = to;
     this.dialect = dialect;
+    this.sourceConfig = sourceConfig;
     this.changes = [];
     this.usedProperty = false;
   }
@@ -256,7 +260,9 @@ class Printer {
     const original = node.start === undefined ? null : this.pattern.slice(node.start, node.end);
     if (original !== null && this.sameInTarget(original, node.set)) return original;
     const text = literalText(node.set.intersect(SCALARS), this.to) ?? this.setText(node.set);
-    if (original !== null) this.changes.push({ before: original, after: text, why: setWhy(node, this.to) });
+    if (original !== null) {
+      this.changes.push({ before: original, after: text, why: setWhy(node, this.to, this.sourceConfig) });
+    }
     return text;
   }
 
@@ -336,8 +342,23 @@ const SET_WHY = {
   },
 };
 
-function setWhy(node, to) {
+function setWhy(node, to, config = {}) {
   const from = to === 'javascript' ? 'python' : 'javascript';
+  if (from === 'python') {
+    if (node.rule === 'dot' && config.dotAll) return "Python's . with re.S: every character, including line breaks";
+    if (node.rule === 'space' && config.ascii) {
+      return "Python's \\s with re.A: ASCII whitespace only (\\t-\\r and space)";
+    }
+    if (node.rule === 'digit' && config.ascii) return "Python's \\d with re.A: 0-9 only";
+    if (node.rule === 'word' && config.ascii) return "Python's \\w with re.A: A-Z, a-z, 0-9 and _ only";
+  } else {
+    if (node.rule === 'dot' && config.dotAll) {
+      return "JavaScript's . with s: every character, including line breaks";
+    }
+    if (node.rule === 'word' && config.ignoreCase && !config.legacy) {
+      return "JavaScript's \\w with iu: A-Z, a-z, 0-9, _, U+017F and U+212A";
+    }
+  }
   if (node.rule && SET_WHY[from][node.rule]) return SET_WHY[from][node.rule];
   return `written so that ${to === 'javascript' ? 'JavaScript' : 'Python'} reads the same characters`;
 }
