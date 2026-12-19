@@ -53,7 +53,7 @@ function attempt(base, options) {
   const source = sourceReading(base, config);
   if (source.refusal) return { ...base, ok: false, ...source.refusal };
   const limits = { ...DEFAULT_SEARCH_LIMITS, ...options.limits };
-  let best = null;
+  let kept = null;
   for (const target of targetConfigs(base, config)) {
     const printer = new Printer(base.pattern, base.to, target.dialect, config);
     // Python's match adds a start anchor; a pattern that already starts with ^ needs only one.
@@ -69,21 +69,21 @@ function attempt(base, options) {
         call: target.call(text),
         changes: printer.changes, proof, samples: proof.samples, notes, config, targetConfig: target.config };
     }
-    best = pickBestAttempt(best, { text, proof, target });
+    kept = pickBestAttempt(kept, { proof });
   }
-  return refused(base, best);
+  return refused(base, kept);
 }
 
-/** Keep the most informative failed attempt; never overwrite an internal proof error. */
-export function pickBestAttempt(best, candidate) {
-  if (!best) return candidate;
-  if (best.proof.verdict === 'error') return best;
+/** Keep the first proof error, else the last counterexample, else the first remaining failure. */
+export function pickBestAttempt(kept, candidate) {
+  if (!kept) return candidate;
+  if (kept.proof.verdict === 'error') return kept;
   if (candidate.proof.verdict === 'error' || candidate.proof.verdict === 'different') return candidate;
-  return best;
+  return kept;
 }
 
-export function refused(base, best) {
-  const { proof } = best;
+export function refused(base, kept) {
+  const { proof } = kept;
   if (proof.verdict === 'wont-load') {
     const refusal = `The ${base.to} engine rejects every form: ${proof.error}`;
     return { ...base, ok: false, verdict: 'refused', refusal };
@@ -496,7 +496,7 @@ function classForms(set) {
       // One character written as an escape means the same outside brackets: \ufeff, not [\ufeff].
       if (!negate && b.inner === '' && missing.size() === 1 && /^\\[ux]/.test(inside)) text = inside;
       const extra = b.set.subtract(want).intersect(SCALARS);
-      forms.push({ text, negate, property: Boolean(b.property), extra: negate ? extra : extra });
+      forms.push({ text, negate, property: Boolean(b.property), extra });
     }
   }
   return forms;
