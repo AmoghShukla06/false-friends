@@ -2,8 +2,7 @@
 # once with no Python at all, to prove the recorded answers alone are enough for a
 # judge's machine without a matching Python.
 #
-# Windows and macOS cost 2 and 10 times the Actions minutes of Linux in a private
-# repository, so those jobs run only once the repository is public.
+# Windows and macOS join the Ubuntu checks after publication.
 name: test
 
 on:
@@ -18,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event.repository.private && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+        os: [ubuntu-latest]
         python: ['3.12', '3.13', '3.14', '3.15']
     steps:
       - uses: actions/checkout@v7
@@ -44,5 +43,34 @@ jobs:
           node-version: 24
       - name: Tests with recorded answers only
         run: npm test
+        env:
+          FALSE_FRIENDS_RECORDED: '1'
+
+  windows:
+    if: github.event.repository.private == false
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - run: npm test
+        env:
+          FALSE_FRIENDS_PYTHON: '3.14'
+
+  macos:
+    if: github.event.repository.private == false
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm test
         env:
           FALSE_FRIENDS_RECORDED: '1'
