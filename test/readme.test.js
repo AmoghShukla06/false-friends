@@ -12,8 +12,11 @@ const readme = read('README.md');
 const guide = read('docs/GUIDE.md');
 const section = (name) => (readme + '\n' + guide).split('## ' + name + '\n')[1].split('\n## ')[0];
 
-test('local links and images in README, the guide, DESIGN and translate.md resolve', () => {
-  const docs = [[readme, ''], [read('DESIGN.md'), ''], [guide, 'docs/'], [read('docs/translate.md'), 'docs/']];
+test('local links and images in README, the guide, DESIGN, THREATS, LIMITS and translate.md resolve', () => {
+  const docs = [
+    [readme, ''], [read('DESIGN.md'), ''], [guide, 'docs/'],
+    [read('docs/THREATS.md'), 'docs/'], [read('docs/LIMITS.md'), 'docs/'], [read('docs/translate.md'), 'docs/'],
+  ];
   for (const [doc, folder] of docs) {
     const links = /\]\(([^)\s]+)\)|(?:href|src|srcset)="([^"]+)"/g;
     for (const [, markdown, html] of doc.matchAll(links)) {
@@ -125,4 +128,20 @@ test('every image in docs/media is drawn from the current tool output', () => {
       assert.ok(readme.includes('docs/media/' + name + '-' + theme + '.svg'), name + ' ' + theme + ' is shown');
     }
   }
+});
+
+test('F09, F12: trailing-newline note travels through all modes and tour names a Translate-capable step', () => {
+  const pipe = (args) => spawnSync(process.execPath, ['src/cli.js', '--python', '3.14', '--no-live', ...args], {
+    cwd: root, input: 'a\n', encoding: 'utf8',
+  });
+  for (const args of [
+    ['--js', 'a', '-'],
+    ['--translate', 'python-to-js', '-'],
+    ['--fix-candidate', 'a', '-'],
+  ]) {
+    const run = pipe(args);
+    assert.match(run.stdout, /newline at the end of the input was removed/, args.join(' '));
+  }
+  assert.match(readme, /click \*\*Digits only\?\*\* and press \*\*Translate\*\*/);
+  assert.doesNotMatch(readme, /--schema my\.schema\.json/);
 });

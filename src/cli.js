@@ -69,7 +69,8 @@ Options
                        and "patternProperties" key, as validators use them
   --fix-candidate <p>  check your own portable version of the pattern: it must
                        mean the same in both languages and keep JavaScript's
-                       meaning. Exit 0 if it passes both proofs, 1 if not
+                       meaning (exit 0 accepted, 1 refused, 2 unresolved,
+                       3 unusable original, 4 engine conflict)
   --js <pattern>       compare two texts of one rule: the pattern argument is
                        read as Python, this one as JavaScript
   --translate <way>    python-to-js or js-to-python: the same meaning in the
@@ -82,8 +83,16 @@ Python means re.search(pattern, text). JavaScript means new RegExp(pattern, "u")
 In PowerShell or bash, put the pattern in single quotes: '^\\d+$'.
 If the pattern starts with "-", put -- before it: node src/cli.js -- '-a'
 
-Exit codes: 0 SAME, 1 DIFFERENT (or only one language loads it), 2 NOT SUPPORTED or
-UNDECIDED, 3 neither language loads it (or the input is unusable), 4 internal error.`;
+Exit codes by mode:
+  one pattern, --js    0 SAME, 1 DIFFERENT or one loads, 2 NOT SUPPORTED or
+                       UNDECIDED, 3 neither loads or bad input, 4 error
+  --translate          0 TRANSLATED, 1 REFUSED, 2 NOT SUPPORTED or UNDECIDED,
+                       3 bad source or input, 4 contradiction or proof error
+  --fix-candidate      0 ACCEPTED, 1 REFUSED, 2 unresolved/unsupported,
+                       3 unusable original or input, 4 engine conflict
+  --schema             0 all SAME, 1 any DIFFERENT/one-loads, 4 any error,
+                       3 any neither-loads, 2 any remaining non-SAME
+  --runtimes           same exit code as the primary pair; inspect grid rows`;
 
 const OPTIONS = {
   python: { type: 'string' },
@@ -142,9 +151,9 @@ async function checkPattern(options) {
     ignoreCase: options['ignore-case'], multiline: options.multiline, dotAll: options.dotall,
     ascii: options.ascii, legacy: options['no-u'], mode: options.mode,
   };
-  if (options.translate !== undefined) return checkTranslate(pattern, options, version, config);
-  if (options.js !== undefined) return checkPair(pattern, options, version, config);
-  if (options['fix-candidate'] !== undefined) return checkCandidate(pattern, options, version, config);
+  if (options.translate !== undefined) return checkTranslate(pattern, options, version, config, notes);
+  if (options.js !== undefined) return checkPair(pattern, options, version, config, notes);
+  if (options['fix-candidate'] !== undefined) return checkCandidate(pattern, options, version, config, notes);
 
   let result = analyze(pattern, { python: version.version, ...config });
   result.notes = [...notes, ...(result.notes ?? [])];
@@ -197,7 +206,7 @@ const TRANSLATE_EXIT = { translated: 0, refused: 1, 'not-supported': 2, undecide
 // Exit 0 translated and proved, 1 refused with a string the best attempt gets wrong, 2 a feature
 // not supported or a proof that did not finish, 3 the source does not load, 4 the real engines
 // contradict the proof.
-async function checkTranslate(pattern, options, version, config) {
+async function checkTranslate(pattern, options, version, config, notes = []) {
   const from = WAYS.get(options.translate);
   if (!from) throw new InputError('Use --translate python-to-js or --translate js-to-python.');
   const other = ['js', 'fix-candidate', 'versions', 'runtimes', 'tests'].find((o) => hasOption(options, o));
@@ -212,6 +221,7 @@ async function checkTranslate(pattern, options, version, config) {
     throw new InputError('--no-u is JavaScript syntax; it goes with js-to-python.');
   }
   let report = translate(pattern, { from, python: version.version, ...config });
+  report.notes = [...notes, ...(report.notes ?? [])];
   if (report.ok && !options['no-live']) {
     const live = await checkTranslationLive(report, version);
     report = applyTranslationLive(report, live);
@@ -225,10 +235,11 @@ async function checkTranslate(pattern, options, version, config) {
 
 // The pattern argument is the Python text and --js the JavaScript text. The exit codes are those
 // of one pattern.
-async function checkPair(pattern, options, version, config) {
+async function checkPair(pattern, options, version, config, notes = []) {
   const other = ['fix-candidate', 'versions', 'runtimes', 'tests'].find((o) => hasOption(options, o));
   if (other) throw new InputError(`--js compares two texts; it does not go with --${other}.`);
   let result = analyzePair(pattern, options.js, { python: version.version, ...config });
+  result.notes = [...notes, ...(result.notes ?? [])];
   let engines = null;
   if (!options['no-live']) {
     engines = await checkPatternLive(result, version);
@@ -379,11 +390,12 @@ function schemaExitCode(results) {
 // pattern uses a feature not supported yet (the original or the candidate), 3 if there is nothing
 // to prove (JavaScript cannot load the original), 4 if a real engine
 // contradicts the calculation.
-async function checkCandidate(pattern, options, version, config) {
+async function checkCandidate(pattern, options, version, config, notes = []) {
   if (['versions', 'runtimes', 'tests'].some((o) => hasOption(options, o))) {
     throw new InputError('--fix-candidate goes with one pattern, not with --versions, --runtimes or --tests.');
   }
   const report = judgeCandidate(pattern, options['fix-candidate'], { python: version.version, config });
+  report.notes = [...notes, ...(report.notes ?? [])];
   if (!options['no-live'] && report.proofs) report.live = await candidateLive(report, version, config);
   if (options.json) process.stdout.write(asciiJson(report, 2) + '\n');
   else process.stdout.write(renderCandidate(report) + '\n');

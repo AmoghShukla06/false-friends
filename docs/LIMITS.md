@@ -26,7 +26,7 @@ Other Python versions (for example 3.11 or 3.16) are refused with exit code 3 ra
 
 When a pattern uses a feature the prover does not model, False Friends names it and exits with code 2 instead of guessing:
 
-- lookbehind longer than one character (`(?<=ab)`, `(?<!\d\d)`); one character or class, such as `(?<=[a-z])` or `(?<!\d)`, is compared, except under `--no-u`
+- lookbehind longer than one character (`(?<=ab)`, `(?<!\d\d)`), with a quantifier (`(?<=a{1})b`), or in JavaScript without the `u` flag; one-character lookbehinds such as `(?<=[a-z])` or `(?<!\d)` are compared under `u` mode
 - backreferences (`\1`, `\k<name>`, `(?P=name)`)
 - inline flags (`(?i)`, `(?m:...)`): use the CLI or page option switches for whole-pattern flags
 - conditional groups (`(?(id)yes|no)`)
@@ -35,7 +35,7 @@ When a pattern uses a feature the prover does not model, False Friends names it 
 - JavaScript's `\p{...}` with ignore case; without it, `\p{...}` is read from the running engine, so its sets are that engine's Unicode version, which the answer names (Python has no `\p` and rejects it)
 - limited support for atomic groups, possessive quantifiers and Python character names (`\N{...}`)
 
-`WON'T LOAD` takes precedence whenever an engine rejects the syntax (for example `\A` in JavaScript `u` mode). When `--no-live` is used and the parser stops before reaching the end of Python's reading (such as `(?i)abc`), Python's load status is reported as `not known` (exit 2) rather than assumed.
+`WON'T LOAD` takes precedence whenever an engine rejects the syntax (for example `\A` in JavaScript `u` mode). When `--no-live` is used and the parser stops before reaching the end of Python's reading (such as `(?i)abc`), Python's load status is reported as `not known` (exit 2) rather than assumed. In `--translate`, inline flags stop at the parser with exit 2 without asking Python whether it loads the source, whereas live pair mode (`--js`) asks Python and may report `WON'T LOAD` (exit 1).
 
 ## Resource budgets (`UNDECIDED`)
 

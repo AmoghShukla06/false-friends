@@ -84,11 +84,11 @@ lookbehind longer than one character, and `\p{...}` with ignore case.
 ## The standard library, translated
 
 `tools/stdlib-corpus.py` reads CPython 3.14.11's standard library with `ast` (test suites, idlelib
-and site-packages skipped; nothing executed) and writes every regex literal given to
-`re.compile`, `re.search`, `re.match` or `re.fullmatch`, with its flags, to
-[`stdlib-patterns.json`](stdlib-patterns.json): 169 uses. A pattern given to `re.compile` is read
-as `re.search`. The patterns are quoted from CPython, copyright Python Software Foundation, under
-the PSF License Agreement.
+and site-packages skipped; nothing executed) and writes distinct literal `(pattern, flags, call)`
+triples for four direct `re` APIs (`re.compile`, `re.search`, `re.match`, `re.fullmatch`) to
+[`stdlib-patterns.json`](stdlib-patterns.json): 169 triples after exclusions. A pattern given to
+`re.compile` is read as `re.search`. The patterns are quoted from CPython, copyright Python Software
+Foundation, under the PSF License Agreement.
 
 `tools/translate-census.mjs` translates each to JavaScript and writes
 [`translate-census.json`](translate-census.json):
@@ -102,23 +102,26 @@ the PSF License Agreement.
 | **All** | **169** | **140** | **29** |
 
 Every translation was then run in Node 24.15.0 and Python 3.14.11 on the strings its proof built
-and on the 38 probe strings: 69,588 answers, 0 disagreements.
+and on the 38 probe strings: 69,588 string comparisons (each string counted once per comparison,
+unlike GUIDE runtime cells), 0 disagreements.
 
 ## SchemaStore, translated to Python
 
 JSON Schema patterns are ECMA-262 regexes, so their meaning is JavaScript's. Of the 1,277 distinct
 SchemaStore patterns in the [census](census.md), 1,111 are not SAME in Python: 1,085 match
-differently, 24 do not load in Python, and 2 were undecided. Translated to Python, keeping
+differently, 24 do not load in Python, and 2 were undecided (those 2 remain unknown). Translated to Python, keeping
 JavaScript's meaning: 1,104 proved; 7 refused (5 whose exact Python classes for `\p{...}` would be
-over 4,096 characters, 2 whose proof did not finish). Run live: 555,284 answers, 0 disagreements.
+over 4,096 characters, 2 whose proof did not finish). Run live: 555,284 string comparisons, 0 disagreements.
 
 ## Tests
 
 Test 19 ([`test/translate.test.js`](../test/translate.test.js)) checks every table row, both
-ways, against the exact text expected; checks each translation again in pair mode, a second path
-that does not use the translator; runs each in the real engines on the probe strings; translates
-300 seeded random patterns both ways (3,000 with `FALSE_FRIENDS_FULL=1`) with the same checks;
-and translates 50 rows of each census corpus, chosen by seed, to confirm the stored results.
+ways, against the exact text expected; checks each eligible translation again in pair mode (where
+both sides share the same options; asymmetric options are checked live); runs each in the real
+engines on the probe strings when Python is installed; translates 300 seeded random patterns both
+ways (3,000 with `FALSE_FRIENDS_FULL=1`), requiring `same` in pair mode with `states: 2000`; and
+translates 50 distinct eligible rows of each census corpus (shuffled by seed, no replacement, at
+matching Unicode 17.0) to confirm the stored results.
 
 ## Limits
 

@@ -206,6 +206,7 @@ export function renderCandidate(report) {
   if (report.refusal) {
     const label = { 'not-supported': 'NOT SUPPORTED', undecided: 'UNDECIDED' }[report.originalVerdict] ?? 'REFUSED';
     out.row(label, report.refusal);
+    for (const note of report.notes ?? []) out.row('note', note);
     return out.text();
   }
   const verdict = report.ok ? 'it passes both proofs: a safe portable version' : report.reason;
@@ -215,6 +216,7 @@ export function renderCandidate(report) {
   out.row('proof 2', proofs.unchanged);
   for (const line of report.live?.lines ?? []) out.row('run live', line);
   for (const note of report.live?.notes ?? []) out.row('note', note);
+  for (const note of report.notes ?? []) out.row('note', note);
   if (report.live?.engines) out.row('engines', report.live.engines);
   if (!report.ok && report.suggested && report.suggested !== report.candidate) {
     out.row('try instead', `${report.suggested}  (passes both proofs)`);

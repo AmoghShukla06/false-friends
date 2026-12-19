@@ -23,7 +23,7 @@ The two test files use each language's standard test runner. The evidence file s
 
 ## Whole schemas
 
-Drop a JSON Schema onto the page, or run `node src/cli.js --schema my.schema.json`. The [reader](../src/schema.js) visits `pattern` values and `patternProperties` keys (which apply to property names) wherever a validator would use them. It groups repeated regexes, lists their JSON Pointers, and leaves examples, defaults, constants and enum values alone, because those are data. The file never leaves your browser. Select a row to run that pattern in the engines.
+Drop a JSON Schema onto the page, or run `node src/cli.js --schema <your-file.json>` (your own schema file). The [reader](../src/schema.js) visits `pattern` values and `patternProperties` keys (which apply to property names) wherever a validator would use them. It groups repeated regexes, lists their JSON Pointers, and leaves examples, defaults, constants and enum values alone, because those are data. The file never leaves your browser. Select a row to run that pattern in the engines.
 
 A duplicate JSON key is reported with its location, because silently keeping one could hide a rule. Limits: 20 MiB, 256 levels of nesting and 20,000 pattern occurrences. The CLI checks every shown string in the runtimes it finds. Schemas are compared as Python search against JavaScript in Unicode mode.
 
@@ -68,7 +68,17 @@ Without the u flag, JavaScript reads UTF-16 code units, so one astral character 
 
 [Generated Python tables](../tools/make-tables.py) and native checks cover the character classes. Negated classes are complemented after case expansion. Copy buttons give JSON, JavaScript or Python text; keep the selected operation and flags when you move a pattern to another system.
 
-Exit codes for one pattern: 0 SAME, 1 a difference or only one side loads, 2 unresolved, 3 unusable input or both reject it, 4 an internal error. [CLI implementation](../src/cli.js)
+### Exit codes by mode
+
+| Mode | Exit 0 | Exit 1 | Exit 2 | Exit 3 | Exit 4 |
+|---|---|---|---|---|---|
+| One pattern, `--js` | `SAME` | `DIFFERENT`, or only one loads | `NOT SUPPORTED`, `UNDECIDED` | Neither loads, or unusable input | Internal error or engine contradiction |
+| `--translate` | `TRANSLATED` | `REFUSED` (counterexample) | `NOT SUPPORTED`, `UNDECIDED` | Bad source or unusable input | Contradiction or proof error |
+| `--fix-candidate` | `ACCEPTED` | `REFUSED` (failed proof) | Unresolved or unsupported | Unusable original or input | Engine conflict |
+| `--schema` | All `SAME` | Any `DIFFERENT` or one-loads | Any remaining non-`SAME` | Any neither-loads or bad file | Any internal error |
+| `--runtimes` | Same as primary pair; inspect each grid row separately. | | | | |
+
+[CLI implementation](../src/cli.js)
 
 ## The five verdicts
 
@@ -99,6 +109,6 @@ The [forward machine](../src/machine.js) remembers what may follow Python's end 
 
 The [reverse machine](../src/backward.js) already knows the suffix, so it evaluates nested lookaheads from the inside out. Try the [password example](https://amoghshukla06.github.io/false-friends/#p=%5E%28%3F%3D.%2A%5BA-Z%5D%29%28%3F%3D.%2A%5Cd%29.%7B8%2C%7D%24&python=3.14). A positive lookahead needs a match at the cursor and a negative one needs a failure; neither consumes a character.
 
-The two methods build their transitions separately but share the parser, alphabet and comparison loop, so they guard against a wrong matcher, not a wrong parse. The parse is checked a different way: the fuzzer and the small-world test run every verdict in the real engines, and the [standalone checker](../tools/replay.mjs) replays exported cases without importing any of this code. The reverse walk checks the forward answer, or takes over with the full budget. Patterns with lookaheads use the reverse search alone. Where both finish, they must agree on the verdict and the shortest length, and both replay their witnesses. Follow-up searches use whichever method settled the result.
+The two methods build their transitions separately but share the parser, alphabet and comparison loop, so they guard against a wrong matcher, not a wrong parse. Pair mode (`--js`) also reuses the same parser and comparison loop, so it is not an independent proof. The parse is checked separately: the per-side differential test, fuzzer, and small-world test compare against real engines, and the [standalone checker](../tools/replay.mjs) replays exported cases without importing any of this code. The reverse walk checks the forward answer (with a 4,096-state budget that can exhaust before finishing), or takes over with the full budget. Patterns with lookaheads use the reverse search alone. `--no-live` and absent runtimes do not confirm live. Where both finish, they must agree on the verdict and the shortest length, and both replay their witnesses. Follow-up searches use whichever method settled the result.
 
 [Explanations](../src/explain.js) switch individual rules off on the specific witness to find each cause. The [rewriter](../src/fix.js) changes parsed tokens, keeps literal dollar signs intact and writes exact ranges for classes. Every rewrite must pass two proofs: the two languages agree on it, and JavaScript's original meaning is unchanged. The report can also show a string Python will start or stop accepting.

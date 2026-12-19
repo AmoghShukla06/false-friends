@@ -2,7 +2,7 @@
 
 *__false friend__, n. a word that looks the same in two languages but means something different.*
 
-A regex can read the same in Python and JavaScript and still accept different strings. **False Friends proves that the two languages agree on every possible string, or hands you the shortest string that splits them, the rule behind it, and a rewrite that is proved to mean the same in both. It also compares two different texts of one rule, and translates a regex from either language to the other, with a proof.** Every string it shows is then rerun in the real engines.
+A regex can read the same in Python and JavaScript and still accept different strings. **False Friends proves that the two languages agree on every possible string, or hands you the shortest string that splits them, the rule behind it, and a rewrite that is proved to mean the same in both. It also compares two different texts of one rule, and translates a regex from either language to the other, with a proof.** Every string it shows is rerun in the real engines that are present (unless `--no-live` is passed).
 
 **Discipline: Precision** | Code Olympics Winter Championship 2026
 
@@ -24,7 +24,7 @@ A regex can read the same in Python and JavaScript and still accept different st
 **Judging in five minutes**
 
 1. `npm run verify` runs the scorecard and ends `RESULT: ok` (or `npm test` for `fail 0`). No install, no build.
-2. `npm start`, open [localhost:8080](http://localhost:8080/) and follow the four-step tour (**A false friend**, **The proved fix**, **A wrong fix, refused**, **Two projects, one rule**), then press **Translate** under any answer.
+2. `npm start`, open [localhost:8080](http://localhost:8080/) and follow the four-step tour (**A false friend**, **The proved fix**, **A wrong fix, refused**, **Two projects, one rule**); then click **Digits only?** and press **Translate** under the answer.
 3. [Claims and proof](#claims-and-proof) names a test for every correctness claim.
 4. [Against hand-written tests](#against-hand-written-tests): 48 strings a careful tester might write catch 289 of the 1,085 real differences.
 
@@ -54,7 +54,7 @@ Inputs over 4,096 characters (5,000 `a`s) and over 64 nested groups (65 deep) st
 
 The same regex often has to work in two places: a JSON Schema checked by a Python service and by a JavaScript form, a validation rule shared between a backend and a browser, a pattern copied from a Stack Overflow answer written for the other language. The two regex dialects look alike, so nobody notices when they disagree. The disagreements are small and specific: Python's `\d` accepts digits from every script, Python's `$` also accepts a final newline, `\w`, `\s`, `\b` and `.` each draw their lines differently. A test suite written by hand rarely contains the one string that exposes them.
 
-False Friends does not sample. It turns each pattern into a matching machine for each language and walks the two machines side by side over every reachable pair of states. If the walk finishes without finding a split, the patterns agree on **every** string. If it finds one, breadth-first order guarantees it is a shortest one. A second, independent method (matching right to left) must reach the same answer before the tool says so.
+False Friends does not sample. It turns each pattern into a matching machine for each language and walks the two machines side by side over every reachable pair of states. If the walk finishes without finding a split, the patterns agree on **every** string (within the Unicode scalar domain and supported syntax). If it finds one, breadth-first order guarantees it is a shortest one. A second matching direction (right to left) checks the answer where both apply and finish; lookaheads use right to left only.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/census-dark.svg">
@@ -68,7 +68,7 @@ You need Node 22 or newer. There is nothing to install and no build step. Python
 | From the repository root | What you should see | Time on a laptop |
 |---|---|---|
 | `npm run verify` | Scorecard table ending `RESULT: ok`, plus what it does not cover. | About 110 s live |
-| `npm test` | A summary with `fail 0`. Without Python, two live checks are skipped. | About 30 s live, 49 s recorded |
+| `npm test` | A summary with `fail 0`. Without Python, live-dependent checks (and the full-only check) are skipped. | About 45 s live, 50 s recorded |
 | `npm start` | `False Friends is running at http://localhost:8080/  (Ctrl+C to stop)` | Under a second |
 
 ### Calculated, recorded or run live
@@ -190,7 +190,7 @@ Every claim the README makes about correctness has a test behind it. The proof c
 |---|---|---|---|
 | SAME covers every string in the domain by structural equality or exhausting reachable state pairs. | [Walk](src/compare.js#L33) | [the tool never says SAME when the real engines split on a small-world string](test/small-world.test.js) | Boolean matching over Unicode scalar strings. |
 | Breadth-first search finds a shortest distinguishing string. | [Queue](src/compare.js#L33) | [a shortest witness survives exhaustive comparison with shorter strings](test/small-world.test.js#L45) | Length counts code points. Ties can have several answers. |
-| The two matching directions must agree when both finish. | [Cross-check](src/analyze.js#L176) | [both directions agree on every eligible answer-key pattern](test/two-methods.test.js) | Shared parser. Lookaheads require reverse search. |
+| The two matching directions must agree when both finish. | [Cross-check](src/analyze.js#L184) | [both directions agree on every eligible answer-key pattern](test/two-methods.test.js) | Shared parser. Lookaheads require reverse search. |
 | A conflicting native answer replaces the single-pattern verdict with ERROR. | [Replay](src/live.js#L67) | [live replay checks each displayed witness and rejects a conflicting answer](test/answer-key.test.js#L49) | Only completed live checks count. Missing versions and timeouts are reported. |
 | A rewrite must preserve JS and agree across engines. [`^0(?![\s\S])`](https://amoghshukla06.github.io/false-friends/#p=%5E0%28%3F%21%5B%5Cs%5CS%5D%29&python=3.14) fails for [`^\d$`](https://amoghshukla06.github.io/false-friends/#p=%5E%5Cd%24&python=3.14) because it loses digits such as 1. | [Both proofs](src/fix.js#L142) | [`both proofs are required: ^0(?![\s\S]) is portable, but it is no fix for ^\d$`](test/fix.test.js) | Applies to the selected flags and boolean acceptance. |
 | The grid matches recordings from CPython 3.12 through 3.15. | [Runtime map](src/runtimes.js#L46) | [every string shown gets the claimed answer from all five real runtimes](test/runtimes.test.js) | Node runs live. Installed Python supplements the recordings. |
@@ -200,7 +200,7 @@ Every claim the README makes about correctness has a test behind it. The proof c
 | Schema traversal reads regex keywords at schema positions. | [Walker](src/schema.js#L155) | [the walk finds pattern values and patternProperties keys in every kind of subschema](test/schema.test.js) | Local declarations in supported keywords. |
 | A schema rule that neither engine loads fails the run with exit code 3, so a CI gate never passes on a broken rule. | [Exit codes](src/cli.js) | [a schema rule that neither engine can load fails the run with exit code 3](test/schema.test.js) | A difference anywhere still reports 1. |
 | An example or a property named pattern stays data. | [Walker](src/schema.js#L155) | [a property named "pattern" is a property; patterns in examples, enum, default or const are not rules](test/schema.test.js) | External references stay external. |
-| Hostile cases return a verdict or a named refusal. | [Input checks](src/analyze.js#L85) | [hostile input: analyze() never throws, whatever it is given](test/hostile-input.test.js) | Tested adversarial corpus and resource bounds below. |
+| Hostile cases return a verdict or a named refusal. | [Input checks](src/analyze.js#L83) | [hostile input: analyze() never throws, whatever it is given](test/hostile-input.test.js) | Tested adversarial corpus and resource bounds below. |
 | Every "try to break it" row matches its exit code and quoted output within 5 s. | [CLI](src/cli.js) | [every "try to break it" row gives the exit code and verdict shown](test/readme.test.js) | Calculated offline with `--no-live`. |
 | Seeded fuzzing never throws, respects bounds, every DIFFERENT witness matches the real engines, and every SAME pattern gets one answer from both real engines on 38 probe strings. | [Fuzzer](test/support/fuzz.js) | [seeded fuzz: analyze() never throws, stays bounded, and witnesses match live engines](test/fuzz.test.js) | 2,000 patterns in `npm test`; 20,000 with `--full` (last run: 6,348 SAME, 5,433 DIFFERENT, 0 disagreements). |
 | The scorecard covers every test file and fails any section with zero checks. | [Scorecard](tools/verify.mjs) | [a section with zero checks fails the report](test/verify.test.js) | Live checks require installed Pythons. |
@@ -208,7 +208,7 @@ Every claim the README makes about correctness has a test behind it. The proof c
 | No hand-written test string splits a pattern proved SAME, and the benchmark numbers rerun exactly. | [Benchmark](tools/benchmark.mjs) | [benchmark: run again in the real engines, it gives the stored numbers](test/benchmark.test.js) | Three fixed lists of 16, 32 and 48 strings. Needs Python 3.14 to rerun. |
 | Every image in this README is drawn from the tool's own output. | [Image generator](tools/make-media.mjs) | [every image in docs/media is drawn from the current tool output](test/readme.test.js) | Calculated answers with Python 3.14 rules; the live runs are tested separately. |
 | Project text uses printable ASCII, tabs and LF. | [File selection](test/plain-source.test.js) | [every source, test, table and recorded file is plain ASCII with no invisible characters](test/plain-source.test.js) | Vendored files and binary assets excluded. |
-| A translation is printed only after the source and the translation are proved equal over every string, and the real engines agree on it. | [Translator](src/translate.js) | [the second proof: pair mode calls each source and its translation SAME](test/translate.test.js) | Each table row, both ways; a second check in pair mode; 300 fuzz patterns both ways (3,000 with `--full`: last run 3,751 translations, 0 disagreements). |
+| A translation is printed only after the source and the translation are proved equal over every string, and the real engines agree on it. | [Translator](src/translate.js) | [the second proof: pair mode calls each source and its translation SAME](test/translate.test.js) | Pair mode shares the parser/search; asymmetric options are checked live. 300 fuzz patterns both ways (3,000 with `--full`). |
 | No translation is guessed: a feature without a proved form is refused by name. | [Translator](src/translate.js) | [a feature with no proved translation is refused by name, never guessed](test/translate.test.js) | Exact classes over 4,096 characters are refused as too long to prove. |
 | Two texts of one rule get the same proof as one pattern; Home Assistant's rule differs both ways, confirmed live. | [Pairs](src/pair.js) | [Home Assistant: the frontend accepts "A.0", the backend accepts an Arabic-Indic zero](test/pairs.test.js) | Pinned to the two commits cited. |
 | Modules explain their role and stay within line and function budgets. | [Style rules](test/style.test.js) | [every module opens with a comment that says what it is for](test/style.test.js) | JS and MJS scope in test 16. |
@@ -246,7 +246,7 @@ Run `node src/cli.js --runtimes '^\d+$'` for the [digits example](https://amoghs
 
 ## More in the guide
 
-The [guide](docs/GUIDE.md) has the rest: [take-away tests](docs/GUIDE.md#take-away-tests) that replay without this tool, [whole schemas](docs/GUIDE.md#whole-schemas) and the census table, [comparison options](docs/GUIDE.md#comparison-options) and exit codes, [the five verdicts](docs/GUIDE.md#the-five-verdicts), [the proof in detail](docs/GUIDE.md#the-proof-lookaheads-and-the-second-search) and [edge cases](docs/GUIDE.md#edge-cases). Drop a JSON Schema on the page, or run `node src/cli.js --schema my.schema.json`, to check every rule in it.
+The [guide](docs/GUIDE.md) has the rest: [take-away tests](docs/GUIDE.md#take-away-tests) that replay without this tool, [whole schemas](docs/GUIDE.md#whole-schemas) and the census table, [comparison options](docs/GUIDE.md#comparison-options) and exit codes, [the five verdicts](docs/GUIDE.md#the-five-verdicts), [the proof in detail](docs/GUIDE.md#the-proof-lookaheads-and-the-second-search) and [edge cases](docs/GUIDE.md#edge-cases). Drop a JSON Schema on the page, or run `node src/cli.js --schema <your-file.json>`, to check every rule in it.
 
 ## How it works
 
@@ -272,7 +272,7 @@ flowchart LR
 `npm test` runs everything (473 tests across 27 files; [recorded scorecard](docs/scorecard.json) took 110.3 s live on commit `dafa243`, `npm run verify`). For recorded Python answers, use `FALSE_FRIENDS_RECORDED=1 npm test` in Bash, or set `$env:FALSE_FRIENDS_RECORDED='1'` before `npm test` in PowerShell (clear it with `Remove-Item Env:FALSE_FRIENDS_RECORDED`). To pick one installed Python, set `FALSE_FRIENDS_PYTHON` to its version, such as `3.12`. [How Python is chosen](test/support/python.js)
 
 <details>
-<summary>20 numbered tests, seven supporting suites, and what each checks</summary>
+<summary>20 numbered tests, eight supporting suites, and what each checks</summary>
 
 | Test | File | What it checks |
 |---|---|---|
