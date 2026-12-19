@@ -5,6 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { parse, PatternError } from '../src/parse.js';
 import { python, availablePythonVersions, RULES } from '../src/dialects.js';
 import { matcher } from '../src/backward.js';
@@ -71,4 +72,23 @@ test("switching off the version rule for \\z (Python 3.14's new escape) is caugh
   }
   assert.equal(caught.length, availablePythonVersions().length, 'every version notices');
   t.diagnostic(`caught by: ${caught.join('; ')}`);
+});
+
+const runCli = (...args) => spawnSync(process.execPath, ['src/cli.js', ...args], {
+  cwd: new URL('../', import.meta.url), encoding: 'utf8',
+});
+
+test('M1: lookbehind literal alternation keeps both alternatives in the character set', () => {
+  const r = runCli('--python', '3.14', '--no-live', '--js', '(?<=a|b)x', '(?<=b)x');
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /DIFFERENT\s+JavaScript matches, Python 3\.14 does not/);
+  assert.match(r.stdout, /shortest\s+"ax"/);
+});
+
+test('M2: negated Unicode property escape inside brackets stays negated', (t) => {
+  if (process.versions.unicode !== '17.0') return t.skip('requires Node with Unicode 17.0 for U+11DE0');
+  const r = runCli('--python', '3.14', '--no-live', '--js', String.raw`[\P{Nd}]`, String.raw`\D`);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /DIFFERENT\s+Python 3\.14 matches, JavaScript does not/);
+  assert.match(r.stdout, /U\+11DE0/);
 });

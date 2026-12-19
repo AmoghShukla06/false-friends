@@ -383,3 +383,12 @@ test('A3 (F13, F10, F05): Python literal output, scalar length gate and no refus
   assert.equal('translation' in propRefused, false);
   assert.ok(propRefused.refusal);
 });
+
+test('M3: live CLI translation runs the real engines when Python is installed', (t) => {
+  if (!LIVE) return t.skip('no live Python installed');
+  const r = cli('--python', VERSION, '--json', '--translate', 'python-to-js', 'a');
+  assert.equal(r.status, 0, r.stderr);
+  const json = JSON.parse(r.stdout);
+  assert.equal(json.ok, true);
+  assert.ok(json.live && json.live.checked > 0, `expected live.checked > 0, got ${JSON.stringify(json.live)}`);
+});

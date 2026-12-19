@@ -115,3 +115,11 @@ test('\\p{...} in JavaScript: each set is the running engine\'s, and Python 3.15
   assert.equal(folded.verdict, 'not-supported');
   assert.equal(folded.feature, 'Unicode property escapes with ignore case');
 });
+
+test('M4: live CLI pair check runs the JavaScript pattern on the JavaScript side', () => {
+  const r = spawnSync(process.execPath, ['src/cli.js', '--python', VERSION, '--js', 'a', 'b'], {
+    cwd: new URL('../', import.meta.url), encoding: 'utf8',
+  });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /^DIFFERENT\b/m);
+});
