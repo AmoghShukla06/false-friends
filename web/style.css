@@ -156,6 +156,36 @@ select {
   margin-top: 0.6rem;
 }
 
+/* Three-step tour sits above the examples; state lives in memory only. */
+.tour { display: flex; align-items: center; gap: 0.45rem; margin-top: 0.6rem; }
+.tour .small-heading { margin: 0; font-size: 0.88rem; flex: none; }
+.tour-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0.15rem;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.2rem;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.tour-steps li { flex: none; }
+.tour-steps button {
+  font: 600 0.67rem var(--sans);
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 0.14rem 0.34rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.tour-steps button:hover { border-color: var(--python); background: var(--python-tint); }
+.tour-steps button[data-done='true'] { border-color: var(--same); background: var(--same-tint); color: var(--same); }
+.tour-steps button[data-done='true']::after { content: '\2713'; margin-left: 0.18rem; }
+
 /* Examples sit under the question, one click from an answer. */
 .quick { display: flex; align-items: baseline; gap: 0.6rem; margin-top: 0.6rem; }
 .quick .small-heading { margin: 0; font-size: 0.88rem; flex: none; }
@@ -508,6 +538,7 @@ a.docs { font: 0.88rem var(--sans); white-space: nowrap; }
   .masthead h1 { font-size: 2.5rem; }
   .tagline { font-size: 0.95rem; line-height: 1.5; }
   textarea { font-size: 1.2rem; }
+  .tour { flex-direction: column; align-items: flex-start; gap: 0.3rem; }
   .quick { flex-direction: column; gap: 0.35rem; }
 }
 

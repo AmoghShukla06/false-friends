@@ -43,6 +43,8 @@ export function compareMachines(a, b, limits = DEFAULT_SEARCH_LIMITS, only = und
   const queue = [first];
   const seen = new Set([`${first.ka}#${first.kb}`]);
 
+  // Breadth-first order (FIFO queue) guarantees the first disagreement popped is
+  // a shortest distinguishing string, counted in alphabet steps (code points).
   for (let head = 0; head < queue.length; head++) {
     const entry = queue[head];
     if ((head & 15) === 0 && Date.now() - started > limits.milliseconds) {

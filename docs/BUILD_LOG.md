@@ -1,0 +1,44 @@
+# Build log
+
+Competition kickoff was **2026-12-18 18:00 UTC**. The first commit on `main` (`9a44d0c`) is timestamped `2026-12-19T00:32:37+05:30` (`2026-12-18T19:02:37Z`), 62 minutes after kickoff.
+
+Verify directly from git:
+
+```sh
+git log --first-parent main --reverse --format="%h %aI %s"
+```
+
+| Commit | Timestamp (IST, UTC+05:30) | What landed |
+|---|---|---|
+| `9a44d0c` | 2026-12-19 00:32 | Added `.gitattributes` to enforce LF line endings on every system. |
+| `59cf511` | 2026-12-19 00:33 | Added `package.json` and initial README naming the Precision discipline. |
+| `81a02b9` | 2026-12-19 00:36 | Added `CharSet` code point sets and the Python 3.13 character table. |
+| `2cbb5bf` | 2026-12-19 00:39 | Added the shared regex parser and side-by-side dialect rules. |
+| `66fd66f` | 2026-12-19 00:45 | Added the forward matching machine, side-by-side walk, and verdict pipeline. |
+| `1c3d3db` | 2026-12-19 00:51 | Added the CLI, real-engine runners, and live checking of every verdict. |
+| `842f9ca` | 2026-12-19 01:06 | Added the stage 1 tests, recorded Python answers, CI workflow, and README. |
+| `4a143e7` | 2026-12-19 01:13 | Added the Python 3.14 table generated from Pyodide's CPython 3.14.2. |
+| `a2c9857` | 2026-12-19 01:21 | Added the browser page with both real engines running live. |
+| `bb74f0c` | 2026-12-19 01:44 | Vendored Pyodide under `vendor/pyodide/` so the page runs offline. |
+| `a24c368` | 2026-12-19 01:44 | Added Python 3.12 and 3.15 tables and live multi-version tests. |
+| `2803c01` | 2026-12-19 02:04 | Added meaning-preserving portable rewrites proved two ways, with copy buttons. |
+| `078742d` | 2026-12-19 02:20 | Added the reverse matcher, nested lookaheads, and two-direction cross-checks. |
+| `48d16ec` | 2026-12-19 02:43 | Sped up stage 4 and rebuilt test 4 around pinned real SchemaStore patterns. |
+| `906b82a` | 2026-12-19 03:14 | Added regex flags (`i`, `m`, `s`, `--ascii`) and Python `match`/`fullmatch` modes. |
+| `cc8a216` | 2026-12-19 03:24 | Added legacy non-`u` JavaScript UTF-16 matching over Unicode scalar witnesses. |
+| `adefdc0` | 2026-12-19 06:54 | Worded explanations for the active comparison options. |
+| `79ddc50` | 2026-12-19 07:07 | Added `--versions` to compare every Python version and prove upgrade changes. |
+| `092947e` | 2026-12-19 08:02 | Added `--runtimes` joint walk and minimum distinguishing input selection. |
+| `2e5aeee` | 2026-12-19 08:14 | Added take-away test exports (`--tests`) and standalone `tools/replay.mjs`. |
+| `101c57e` | 2026-12-19 08:33 | Added `--schema` JSON Schema scanning and the 1,048-schema SchemaStore census. |
+| `bbf31a5` | 2026-12-19 09:12 | Cleaned up modules to meet line, function, and header comment rules (test 16). |
+| `a503018` | 2026-12-19 09:46 | Named unsupported regex features in schema reports on the page and CLI. |
+| `43f2990` | 2026-12-19 09:47 | Added local documentation link and image checks to the offline suite. |
+| `f712086` | 2026-12-19 09:54 | Led README with a reproducible comparison and claim-to-test traceability table. |
+| `ea2b2d6` | 2026-12-19 09:55 | Extended test 17 to check claim citations, census totals, and CLI transcripts. |
+| `9cbb99c` | 2026-12-19 09:55 | Added manual public-main GitHub Pages deployment workflow with offline Pyodide. |
+| `0168e19` | 2026-12-19 09:56 | Configured Ubuntu CI checks and gated Windows/macOS jobs on publication. |
+| `a88369e` | 2026-12-19 09:58 | Recorded clean-clone timings and verified schema refusal in a real browser. |
+| `dc78763` | 2026-12-19 10:00 | Aligned terminal columns and rewrite markers in generated README SVGs. |
+| `71dd5dd` | 2026-12-19 12:55 | Added generated animated SVGs, two-ink page styling, and clearer README. |
+| `de313bf` | 2026-12-19 13:35 | Added `--fix-candidate`, hand-written-test benchmark, and above-the-fold layout. |

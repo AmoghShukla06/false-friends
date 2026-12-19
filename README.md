@@ -21,12 +21,32 @@ A regex can read the same in Python and JavaScript and still accept different st
 
 **Judging in five minutes**
 
-1. `npm test` prints `fail 0` in about 30 seconds. No install, no build, no dependencies.
-2. `npm start`, open [localhost:8080](http://localhost:8080/) and click **AVA timeout: a wrong fix refused**. A real SchemaStore rule, the fix most people would write, and the one string, `"0"`, that proves the fix wrong.
+1. `npm run verify` runs the scorecard and ends `RESULT: ok` (or `npm test` for `fail 0`). No install, no build.
+2. `npm start`, open [localhost:8080](http://localhost:8080/) and follow the three-step tour (**A false friend**, **The proved fix**, **A wrong fix, refused**).
 3. [Claims and proof](#claims-and-proof) names a test for every correctness claim.
 4. [Against hand-written tests](#against-hand-written-tests): 48 strings a careful tester might write catch 289 of the 1,085 real differences.
 
-[Try it](#try-it-in-60-seconds) | [Your own fix](#try-your-own-fix) | [Against hand-written tests](#against-hand-written-tests) | [Claims and proof](#claims-and-proof) | [Not handled](#not-handled) | [Every runtime](#every-runtime-at-once) | [Whole schemas](#whole-schemas) | [How it works](#how-it-works) | [Tests](#tests) | [Design](DESIGN.md) | [AI use](#how-ai-tools-were-used)
+[Try it](#try-it-in-60-seconds) | [Break it](#try-to-break-it) | [Fix](#try-your-own-fix) | [Claims](#claims-and-proof) | [Limits](docs/LIMITS.md) | [Threats](docs/THREATS.md) | [Runtimes](#every-runtime-at-once) | [Schemas](#whole-schemas) | [Tests](#tests) | [Design](DESIGN.md) | [Log](docs/BUILD_LOG.md) | [AI use](#how-ai-tools-were-used)
+
+## Try to break it
+
+Every row runs with `--no-live`, finishes in under 5 s, and is replayed by test 17 and `npm run verify`.
+
+| Try this | What happens | Exit |
+|---|---|---:|
+| `node src/cli.js --python 3.14 --no-live '('` | `WON'T LOAD`, `Python 3.14 rejects it, JavaScript rejects it` | 3 |
+| `node src/cli.js --python 3.14 --no-live '[z-a]'` | `WON'T LOAD`, `bad character range z-a` | 3 |
+| `node src/cli.js --python 3.14 --no-live '\p{L}'` | `WON'T LOAD`, `Python 3.14 rejects it, JavaScript loads it` | 1 |
+| `node src/cli.js --python 3.14 --no-live '\Afoo\Z'` | `WON'T LOAD`, `Python 3.14 loads it, JavaScript rejects it` | 1 |
+| `node src/cli.js --python 3.14 --no-live '(a+)+$'` | `DIFFERENT`, `Python 3.14 matches, JavaScript does not` | 1 |
+| `node src/cli.js --python 3.14 --no-live '(a)\1'` | `NOT SUPPORTED`, `Backreferences` | 2 |
+| `node src/cli.js --python 3.14 --no-live 'a{1,10000000}'` | `UNDECIDED`, `a repeat count is above 1,000` | 2 |
+| `node src/cli.js --python 3.14 --no-live --mode nope a` | `Use --mode search, match or fullmatch.` | 3 |
+| `node src/cli.js --python 2.7 --no-live a` | `Python 2.7 is not supported.` | 3 |
+| `node src/cli.js --python 3.14 --no-live --schema docs/examples/broken.schema.json` | `WON'T LOAD`, `loads in neither` | 3 |
+| `node src/cli.js --python 3.14 --no-live '^\d+$' --fix-candidate '^0(?![\s\S])'` | `REFUSED`, `"1" matched before and would not now` | 1 |
+
+Inputs over 4,096 characters (5,000 `a`s) and over 64 nested groups (65 deep) stop as `UNDECIDED` (exit 2); see [test 5](test/hostile-input.test.js).
 
 ## Why this matters
 
@@ -45,8 +65,18 @@ You need Node 22 or newer. There is nothing to install and no build step. Python
 
 | From the repository root | What you should see | Time on a laptop |
 |---|---|---|
-| `npm test` | A summary with `fail 0`. Without Python, one live check is skipped. | About 30 s live, 15 s recorded |
+| `npm run verify` | Scorecard table ending `RESULT: ok`, plus what it does not cover. | Under 90 s live |
+| `npm test` | A summary with `fail 0`. Without Python, two live checks are skipped. | About 30 s live, 49 s recorded |
 | `npm start` | `False Friends is running at http://localhost:8080/  (Ctrl+C to stop)` | Under a second |
+
+### Calculated, recorded or run live
+
+| Kind | What it is | Where |
+|---|---|---|
+| Proved by calculation | Every verdict, shortest witness, cause and portable rewrite proof. | [compare.js](src/compare.js), [fix.js](src/fix.js) |
+| Run in real engines | CLI live checks (Node and installed Pythons); browser JS and bundled CPython 3.14 (Pyodide). | [engines.js](src/engines.js), [web/engines.js](web/engines.js) |
+| Recorded answers | Python versions not installed locally, and tests under `FALSE_FRIENDS_RECORDED=1`. | [test/recorded](test/recorded), [python.js](test/support/python.js) |
+| Real-world data | 1,048 held-out SchemaStore schemas at commit `b195a869342b6510a541edaddae4b863a30ce188`. | [census.json](docs/census.json), [census.md](docs/census.md) |
 
 Open [localhost:8080](http://localhost:8080/), type a pattern, and the page answers as you type. It runs real JavaScript (your browser) and real CPython 3.14 (bundled through [Pyodide](vendor/pyodide), so it works offline). Every pattern link in this README opens that page with the pattern filled in: the links go live with [GitHub Pages](https://amoghshukla06.github.io/false-friends/) when the repository is published. Until then, `npm start` gives you the same page.
 
@@ -138,6 +168,10 @@ Every claim the README makes about correctness has a test behind it. The proof c
 | A schema rule that neither engine loads fails the run with exit code 3, so a CI gate never passes on a broken rule. | [Exit codes](src/cli.js) | [a schema rule that neither engine can load fails the run with exit code 3](test/schema.test.js) | A difference anywhere still reports 1. |
 | An example or a property named pattern stays data. | [Walker](src/schema.js#L155) | [a property named "pattern" is a property; patterns in examples, enum, default or const are not rules](test/schema.test.js) | External references stay external. |
 | Hostile cases return a verdict or a named refusal. | [Input checks](src/analyze.js#L85) | [hostile input: analyze() never throws, whatever it is given](test/hostile-input.test.js) | Tested adversarial corpus and resource bounds below. |
+| Every "try to break it" row matches its exit code and quoted output within 5 s. | [CLI](src/cli.js) | [every "try to break it" row gives the exit code and verdict shown](test/readme.test.js) | Calculated offline with `--no-live`. |
+| Seeded fuzzing never throws, respects bounds, and witnesses match the real engines. | [Fuzzer](test/support/fuzz.js) | [seeded fuzz: analyze() never throws, stays bounded, and witnesses match live engines](test/fuzz.test.js) | 2,000 patterns in `npm test`; 20,000 with `--full`. |
+| The scorecard covers every test file and fails any section with zero checks. | [Scorecard](tools/verify.mjs) | [a section with zero checks fails the report](test/verify.test.js) | Live checks require installed Pythons. |
+| Every file reachable from `index.html` and `web/` is copied by the Pages workflow. | [Pages workflow](.github/workflows/pages.yml) | [every reference reachable from index.html and web/ exists and is copied by pages.yml](test/pages.test.js) | Does not run the browser itself. |
 | No hand-written test string splits a pattern proved SAME, and the benchmark numbers rerun exactly. | [Benchmark](tools/benchmark.mjs) | [benchmark: run again in the real engines, it gives the stored numbers](test/benchmark.test.js) | Three fixed lists of 16, 32 and 48 strings. Needs Python 3.14 to rerun. |
 | Every image in this README is drawn from the tool's own output. | [Image generator](tools/make-media.mjs) | [every image in docs/media is drawn from the current tool output](test/readme.test.js) | Calculated answers with Python 3.14 rules; the live runs are tested separately. |
 | Project text uses printable ASCII, tabs and LF. | [File selection](test/plain-source.test.js) | [every source, test, table and recorded file is plain ASCII with no invisible characters](test/plain-source.test.js) | Vendored files and binary assets excluded. |
@@ -145,7 +179,7 @@ Every claim the README makes about correctness has a test behind it. The proof c
 
 ## Not handled
 
-False Friends never guesses. When it cannot give a proved answer, it says which of these stopped it.
+False Friends never guesses. When it cannot give a proved answer, it says which of these stopped it. See [exact versions and limits](docs/LIMITS.md) and the [threat model](docs/THREATS.md).
 
 - **NOT SUPPORTED** names the feature: [lookbehind](https://amoghshukla06.github.io/false-friends/#p=%28%3F%3C%3Da%29b&python=3.14), [backreferences](https://amoghshukla06.github.io/false-friends/#p=%28a%29%5C1&python=3.14), inline flags, conditional groups, non-ASCII group names and lone surrogate characters in a pattern. The reader also limits atomic groups, possessive quantifiers, Unicode property escapes and Python character names. For whole-pattern flags, use the option switches instead of inline flags.
 - **WON'T LOAD** comes first whenever an engine rejects the syntax. For example, JavaScript in Unicode mode rejects [Python's start anchor `\A`](https://amoghshukla06.github.io/false-friends/#p=%5CAfoo&python=3.14). If the live JavaScript engine accepts a pattern that the parser reads differently, the tool refuses by name rather than answer.
@@ -313,7 +347,7 @@ The two methods build their transitions independently from a common parser, alph
 `npm test` runs everything. For recorded Python answers, use `FALSE_FRIENDS_RECORDED=1 npm test` in Bash, or set `$env:FALSE_FRIENDS_RECORDED='1'` before `npm test` in PowerShell (clear it with `Remove-Item Env:FALSE_FRIENDS_RECORDED`). To pick one installed Python, set `FALSE_FRIENDS_PYTHON` to its version, such as `3.12`. [How Python is chosen](test/support/python.js)
 
 <details>
-<summary>18 numbered tests, four supporting suites, and what each checks</summary>
+<summary>18 numbered tests, seven supporting suites, and what each checks</summary>
 
 | Test | File | What it checks |
 |---|---|---|
@@ -339,6 +373,9 @@ The two methods build their transitions independently from a common parser, alph
 | Without the u flag | [`test/legacy.test.js`](test/legacy.test.js) | Legacy syntax, UTF-16 case mapping, astral partitions and both search directions. |
 | Versions | [`test/versions.test.js`](test/versions.test.js) | Recording coverage and differences across Python profiles. |
 | Bundled Pyodide | [`test/vendor.test.js`](test/vendor.test.js) | Recorded SHA-256 and file inventory for the offline Python. |
+| Scorecard | [`test/verify.test.js`](test/verify.test.js) | Section coverage, zero-check failure, TAP/replay/table parsers and recorded scorecard checks. |
+| Seeded fuzzing | [`test/fuzz.test.js`](test/fuzz.test.js) | 2,000 random regexes (20,000 under `--full`) against live engines and 100 CLI runs. |
+| Pages bundle | [`test/pages.test.js`](test/pages.test.js) | Every asset and import reachable from `index.html` and `web/` is copied by `pages.yml`. |
 
 </details>
 
@@ -366,7 +403,9 @@ For a browser check after `npm start`, open [the live answer key](http://localho
 
 ## How the code is organised
 
-[DESIGN.md](DESIGN.md) maps the parser, matching machines, search, evidence and interfaces. The page and the CLI share one core. [Test 16](test/style.test.js) checks that every module opens with a comment saying what it is for, lines stay within 120 characters and functions within 80 lines, with one stated exception for verbatim schema fixtures. The README images are drawn by [make-media.mjs](tools/make-media.mjs) from the tool's own output, and test 17 fails if any of them drifts.
+Start reading here: [`src/parse.js`](src/parse.js) -> [`src/machine.js`](src/machine.js) -> [`src/compare.js`](src/compare.js) -> [`src/analyze.js`](src/analyze.js) -> [`src/fix.js`](src/fix.js), then [`test/answer-key.test.js`](test/answer-key.test.js).
+
+[DESIGN.md](DESIGN.md) maps the parser, matching machines, search, evidence and interfaces. See also [THREATS.md](docs/THREATS.md), [LIMITS.md](docs/LIMITS.md) and [BUILD_LOG.md](docs/BUILD_LOG.md). The page and the CLI share one core. [Test 16](test/style.test.js) checks that every module opens with a comment saying what it is for, lines stay within 120 characters and functions within 80 lines, with one stated exception for verbatim schema fixtures. The README images are drawn by [make-media.mjs](tools/make-media.mjs) from the tool's own output, and test 17 fails if any of them drifts.
 
 ## How AI tools were used
 

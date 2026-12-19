@@ -79,6 +79,8 @@ Arrows point from a module to the modules that use it. Nothing in "Read" or "Dec
 
 ## Where to start reading
 
+Start reading here: `src/parse.js` -> `src/machine.js` -> `src/compare.js` -> `src/analyze.js` -> `src/fix.js`, then `test/answer-key.test.js`.
+
 1. `src/analyze.js`: `calculate` reads the pattern twice (`readBoth`), compares the readings (`compareReadings`), and for a difference adds the other-way string, the causes and the fix (`describeDifference`).
 2. `src/compare.js`: the side-by-side walk, where SAME is proved and the shortest difference is found.
 3. `src/dialects.js`: every rule that differs between the languages, in one place.

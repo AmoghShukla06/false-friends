@@ -1,6 +1,8 @@
 // Right-to-left search. Each vertex asks whether the rest of a pattern can
 // match HERE. A lookahead has its own graph and shares the same input cursor.
 // Its answer is final before its parent runs, even for negative lookaheads.
+// Why this second direction exists: walking right to left independently cross-checks the
+// forward walk, and because the suffix is already known it settles nested lookaheads.
 import { hasInteriorMatch } from './interior.js';
 import { Machine, lineType, buildMachine } from './machine.js';
 import { LimitReached } from './parse.js';

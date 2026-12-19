@@ -6,7 +6,7 @@ import { jsFlags, pythonCall, javascriptCall } from '../src/options.js';
 import { availablePythonVersions } from '../src/dialects.js';
 import { checkLive } from '../src/live.js';
 import { BrowserJavaScriptEngine, PyodideEngine } from './engines.js';
-import { EXAMPLES, FIRST, SEMVER } from './examples.js';
+import { EXAMPLES, TOUR, FIRST, SEMVER } from './examples.js';
 import { runtimesPanel } from './runtimes-panel.js';
 import { verdictEntry, rowsOf } from './verdict-panel.js';
 import { el } from './dom.js';
@@ -73,6 +73,24 @@ for (const version of availablePythonVersions()) {
   option.textContent = version === '3.14' ? `Python ${version}, run live here` : `Python ${version}, calculated only`;
   versionSelect.append(option);
 }
+
+const tourList = $('#tour');
+const tourDone = new Set();
+TOUR.forEach((step, index) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = step.label;
+  button.addEventListener('click', () => {
+    tourDone.add(index);
+    button.dataset.done = 'true';
+    button.setAttribute('aria-pressed', 'true');
+    if (step.candidate) presetCandidate(step.pattern, step.candidate);
+    setPattern(step.pattern, step.options);
+  });
+  const item = document.createElement('li');
+  item.append(button);
+  tourList.append(item);
+});
 
 const examples = $('#examples');
 for (const example of EXAMPLES) {

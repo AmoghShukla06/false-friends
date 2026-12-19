@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { parseBreakItTable } from '../tools/verify.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -92,6 +93,21 @@ test('quick start transcripts reproduce the exact calculated lines', () => {
     assert.ok(args.includes('--no-live'));
     const stdout = cli(args, /\n(DIFFERENT|REFUSED) /.test(output) ? 1 : 0);
     assert.equal(stdout.split('\n').slice(0, output.split('\n').length).join('\n'), output);
+  }
+});
+
+test('every "try to break it" row gives the exit code and verdict shown', () => {
+  const rows = parseBreakItTable(readme);
+  assert.ok(rows.length >= 8 && rows.length <= 12, `expected 8 to 12 rows, got ${rows.length}`);
+  for (const row of rows) {
+    assert.ok(row.args.includes('--no-live'), row.command);
+    const run = spawnSync(process.execPath, ['src/cli.js', ...row.args], {
+      cwd: root, encoding: 'utf8', input: '', timeout: 5000,
+    });
+    assert.ifError(run.error);
+    assert.equal(run.status, row.exit, `${row.command}: ${run.stderr || run.stdout}`);
+    const output = (run.stdout || '') + (run.stderr || '');
+    for (const quote of row.expected) assert.ok(output.includes(quote), `${row.command}: missing "${quote}"`);
   }
 });
 

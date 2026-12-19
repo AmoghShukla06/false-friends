@@ -52,6 +52,8 @@ const NEWLINE = 0x0a;
  */
 export class Alphabet {
   /** @param {CharSet[]} sets every set used by the machines that will share this alphabet */
+  // Strings are Unicode scalar values (excluding lone surrogates) so both languages measure
+  // witness length the same way; legacy --no-u refines astral characters internally.
   constructor(sets, domain = SCALARS) {
     const distinct = [...new Map([...sets, CharSet.of(NEWLINE)].map(set => [set.key(), set])).values()];
     const cuts = new Set(domain.bounds);

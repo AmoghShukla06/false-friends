@@ -1,0 +1,172 @@
+// Supporting suite: verifies that every asset, module, worker and fetch target
+// reachable from index.html and web/ exists and is copied by .github/workflows/pages.yml.
+// The copy list is parsed directly from pages.yml so the workflow and test cannot drift.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join, posix, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const PAGES_YML = join(ROOT, '.github', 'workflows', 'pages.yml');
+
+/** Parse `cp` lines targeting `_site` from .github/workflows/pages.yml. */
+export function parsePagesCopyList(yamlText) {
+  const entries = [];
+  for (const rawLine of yamlText.split('\n')) {
+    const line = rawLine.trim();
+    const match = /^cp(?:\s+-[a-zA-Z]+)?\s+(.+)\s+_site\/(\S*)$/.exec(line);
+    if (!match) continue;
+    const sources = match[1].trim().split(/\s+/);
+    const destDir = match[2].replace(/\/+$/, '');
+    for (const src of sources) {
+      const cleanSrc = src.replace(/\/+$/, '');
+      const name = posix.basename(cleanSrc);
+      const dest = destDir ? `${destDir}/${name}` : name;
+      entries.push({ src: cleanSrc, dest });
+    }
+  }
+  return entries;
+}
+
+function isCopied(relPath, entries) {
+  const norm = relPath.replaceAll('\\', '/');
+  return entries.some(({ dest }) => norm === dest || norm.startsWith(dest + '/'));
+}
+
+function htmlRefs(html) {
+  const refs = [];
+  const pattern =
+    /<(?:script|link)\b[^>]*\b(?:src|href)="([^"]+)"|<meta\b[^>]*property="og:image"[^>]*content="([^"]+)"/g;
+  for (const match of html.matchAll(pattern)) {
+    const target = match[1] ?? match[2];
+    if (target && !/^https?:|^data:|^#/.test(target)) refs.push(target);
+  }
+  return refs;
+}
+
+function stripStringsAndComments(source) {
+  let out = '';
+  let i = 0;
+  while (i < source.length) {
+    const ch = source[i];
+    const next = source[i + 1];
+    if (ch === '/' && next === '/') {
+      while (i < source.length && source[i] !== '\n') i++;
+    } else if (ch === '/' && next === '*') {
+      i += 2;
+      while (i < source.length && !(source[i] === '*' && source[i + 1] === '/')) {
+        if (source[i] === '\n') out += '\n';
+        i++;
+      }
+      i += 2;
+    } else if (ch === '`') {
+      out += '`';
+      i++;
+      while (i < source.length && source[i] !== '`') {
+        if (source[i] === '\\') i++;
+        else if (source[i] === '\n') out += '\n';
+        i++;
+      }
+      out += '`';
+      i++;
+    } else {
+      out += ch;
+      i++;
+    }
+  }
+  return out;
+}
+
+function jsRefs(source) {
+  const refs = [];
+  const code = stripStringsAndComments(source);
+  const patterns = [
+    /^(?:import|export)\s+(?:[^'"\n;]*?\s+from\s+)?'([^']+)'/gm,
+    /^(?:import|export)\s+(?:[^'"\n;]*?\s+from\s+)?\"([^\"]+)\"/gm,
+    /^(?:import|export)\s*\{[^}]*\}\s*from\s*'([^']+)'/gm,
+    /^(?:import|export)\s*\{[^}]*\}\s*from\s*\"([^\"]+)\"/gm,
+    /new\s+URL\(\s*'([^']+)'\s*,\s*import\.meta\.url\s*\)/g,
+    /new\s+URL\(\s*\"([^\"]+)\"\s*,\s*import\.meta\.url\s*\)/g,
+    /\bfetch\(\s*'([^']+)'\s*\)/g,
+    /\bfetch\(\s*\"([^\"]+)\"\s*\)/g,
+  ];
+  for (const pattern of patterns) {
+    for (const match of code.matchAll(pattern)) {
+      const target = match[1];
+      if (!target || /^https?:|^data:/.test(target)) continue;
+      refs.push(target);
+    }
+  }
+  return refs;
+}
+
+function webFiles(dir) {
+  const out = [];
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) out.push(...webFiles(full));
+    else if (/\.(js|mjs)$/.test(name)) out.push(full);
+  }
+  return out;
+}
+
+test('pages.yml copy list parses cleanly and every listed path exists', () => {
+  const entries = parsePagesCopyList(readFileSync(PAGES_YML, 'utf8'));
+  assert.ok(entries.length >= 4, `expected at least 4 copied paths, got ${entries.length}`);
+  for (const { src } of entries) {
+    assert.ok(existsSync(join(ROOT, src)), `pages.yml lists missing path: ${src}`);
+  }
+});
+
+test('every reference reachable from index.html and web/ exists and is copied by pages.yml', () => {
+  const entries = parsePagesCopyList(readFileSync(PAGES_YML, 'utf8'));
+  const missing = [];
+  const uncopied = [];
+  const visited = new Set();
+  const queue = [];
+
+  const indexPath = join(ROOT, 'index.html');
+  assert.ok(isCopied('index.html', entries), 'index.html is not copied by pages.yml');
+  for (const ref of htmlRefs(readFileSync(indexPath, 'utf8'))) {
+    const target = resolve(ROOT, ref);
+    queue.push({ from: 'index.html', ref, target });
+  }
+  for (const file of webFiles(join(ROOT, 'web'))) {
+    const rel = relative(ROOT, file).replaceAll('\\', '/');
+    if (!isCopied(rel, entries)) uncopied.push(`${rel} (web file)`);
+    queue.push({ from: rel, ref: rel, target: file });
+  }
+
+  while (queue.length) {
+    const { from, ref, target } = queue.shift();
+    if (ref.startsWith('node:')) {
+      missing.push(`${from} imports Node built-in ${ref}`);
+      continue;
+    }
+    const rel = relative(ROOT, target).replaceAll('\\', '/');
+    if (!existsSync(target)) {
+      missing.push(`${from} -> ${ref} (${rel})`);
+      continue;
+    }
+    if (!isCopied(rel, entries)) {
+      uncopied.push(`${from} -> ${ref} (${rel})`);
+      continue;
+    }
+    if (visited.has(target) || !/\.(js|mjs)$/.test(target) || rel.startsWith('vendor/')) continue;
+    visited.add(target);
+    const source = readFileSync(target, 'utf8');
+    for (const nextRef of jsRefs(source)) {
+      if (nextRef.startsWith('node:')) {
+        missing.push(`${rel} imports Node built-in ${nextRef}`);
+        continue;
+      }
+      const nextTarget = resolve(dirname(target), nextRef.split('?')[0].split('#')[0]);
+      queue.push({ from: rel, ref: nextRef, target: nextTarget });
+    }
+  }
+  assert.deepEqual(missing, [], `missing or invalid browser targets:\n${missing.join('\n')}`);
+  assert.deepEqual(uncopied, [], `targets not copied by pages.yml:\n${uncopied.join('\n')}`);
+  assert.ok(visited.size >= 15, `expected to walk >= 15 modules, walked ${visited.size}`);
+});

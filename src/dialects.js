@@ -35,6 +35,7 @@ const JS_SPACE = CharSet.fromRanges([
   [0x202f, 0x202f],
   [0x205f, 0x205f],
   [0x3000, 0x3000],
+  // JavaScript's \s includes U+FEFF (BOM/ZWNBSP); Python's \s stops at U+3000 (see src/tables/python-3.14.js).
   [0xfeff, 0xfeff],
 ]);
 // `.` stops at any LineTerminator: https://tc39.es/ecma262/2025/#sec-line-terminators
@@ -191,7 +192,7 @@ export function python(version, options = {}) {
     dot: config.dotAll ? CharSet.all() : CharSet.of(NEWLINE).complement(),
     // \b and \B use the same test as \w: str.isalnum() or "_".
     wordChars: word,
-    // Without re.MULTILINE, $ matches at the end or just before a final \n.
+    // Why: Python's $ also matches before one trailing \n, unlike JS's end-only $, a frequent silent split.
     dollar: config.multiline ? 'endLinePy' : 'endOrFinalNewline',
     emptyNonBoundaryFails: rules.emptyNonBoundaryFails,
     lowerZ: rules.lowerZ,

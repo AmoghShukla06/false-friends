@@ -10,9 +10,9 @@ import { python as pythonDialect, javascript as javascriptDialect } from '../src
 import { Alphabet, Machine, setsOf } from '../src/machine.js';
 import { analyze } from '../src/analyze.js';
 import { showString } from '../src/format.js';
-import { VERSION, NOTICE, python, stopPython, recorded } from './support/python.js';
+import { VERSION, NOTICE, LIVE, python, stopPython, recorded } from './support/python.js';
 import { allStrings, decodeBits, SMALL_WORLD_CHARS } from './support/text.js';
-import { smallWorldPatterns } from './support/patterns.js';
+import { smallWorldPatterns, randomPatterns } from './support/patterns.js';
 
 after(stopPython);
 
@@ -59,7 +59,7 @@ test('a shortest witness survives exhaustive comparison with shorter strings', a
   assert.ok(checked > 0);
 });
 
-test('machines agree with both real engines on every small-world string', async () => {
+test('machines agree with both real engines on every small-world string', async (t) => {
   const pyDialect = pythonDialect(VERSION);
   const jsDialect = javascriptDialect();
   const patterns = smallWorldPatterns();
@@ -76,8 +76,47 @@ test('machines agree with both real engines on every small-world string', async 
     });
     checked += STRINGS.length;
   }
+  t.diagnostic(`${patterns.length} patterns x ${STRINGS.length} strings = ${checked} cells, 0 disagreements`);
   assert.ok(patterns.length > 1000, `${patterns.length} patterns`);
   assert.ok(checked > 500000);
+});
+
+test('full run: extra random patterns agree with both real engines on 585 strings', async (t) => {
+  if (process.env.FALSE_FRIENDS_FULL !== '1') return t.skip('set FALSE_FRIENDS_FULL=1 for extra random patterns');
+  if (!LIVE) return t.skip('live Python required for unrecorded random patterns');
+  const py = await python();
+  const pyDialect = pythonDialect(VERSION);
+  const jsDialect = javascriptDialect();
+  let checkedPatterns = 0;
+  let checkedCells = 0;
+  for (const pattern of randomPatterns(1500, 20261219)) {
+    let regex;
+    try {
+      regex = new RegExp(pattern, 'u');
+    } catch {
+      continue;
+    }
+    let pm;
+    let jm;
+    try {
+      pm = machineFor(pattern, pyDialect);
+      jm = machineFor(pattern, jsDialect);
+    } catch {
+      continue;
+    }
+    const pyReal = await py.check(pattern, STRINGS);
+    if (!pyReal.loads) continue;
+    STRINGS.forEach((s, k) => {
+      const where = `${showString(pattern)} on ${showString(s)}`;
+      if (pm.matches(s) !== pyReal.results[k]) assert.fail(`Python ${VERSION}: ${where}`);
+      if (jm.matches(s) !== regex.test(s)) assert.fail(`JavaScript: ${where}`);
+    });
+    checkedPatterns++;
+    checkedCells += STRINGS.length;
+  }
+  const summary = `${checkedPatterns} random patterns x ${STRINGS.length} strings = ${checkedCells} cells`;
+  t.diagnostic(`${summary}, 0 disagreements`);
+  assert.ok(checkedPatterns > 100, `${checkedPatterns} patterns`);
 });
 
 test('the tool never says SAME when the real engines split on a small-world string', async () => {
