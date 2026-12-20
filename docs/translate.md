@@ -110,8 +110,8 @@ unlike GUIDE runtime cells), 0 disagreements.
 JSON Schema patterns are ECMA-262 regexes, so their meaning is JavaScript's. Of the 1,277 distinct
 SchemaStore patterns in the [census](census.md), 1,111 are not SAME in Python: 1,085 match
 differently, 24 do not load in Python, and 2 were undecided (those 2 remain unknown). Translated to Python, keeping
-JavaScript's meaning: 1,104 proved; 7 refused (5 whose exact Python classes for `\p{...}` would be
-over 4,096 characters, 2 whose proof did not finish). Run live: 555,284 string comparisons, 0 disagreements.
+JavaScript's meaning: 1,103 proved; 8 refused (5 whose exact Python classes for `\p{...}` would be
+over 4,096 characters, 3 whose proof did not finish). Run live: 554,767 string comparisons, 0 disagreements.
 
 ## Tests
 

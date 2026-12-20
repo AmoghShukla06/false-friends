@@ -166,7 +166,7 @@ TRANSLATED     JavaScript, keeping Python 3.14's meaning
 translation    ^(?:(?![\u{11de0}-\u{11de9}])\p{Nd})+(?=\n?$)
 ```
 
-Python 3.14 has Unicode 16.0 and Node 24 has 17.0, so the ten digits new in 17.0 are taken out of `\p{Nd}`; for Python 3.15 the translation is `^\p{Nd}+(?=\n?$)`. The census translated 1,104 of the 1,111 SchemaStore patterns Python reads differently or cannot load, keeping JSON Schema's JavaScript meaning. [Method, tables and census](docs/translate.md) | [Test 19](test/translate.test.js)
+Python 3.14 has Unicode 16.0 and Node 24 has 17.0, so the ten digits new in 17.0 are taken out of `\p{Nd}`; for Python 3.15 the translation is `^\p{Nd}+(?=\n?$)`. The census translated 1,103 of the 1,111 SchemaStore patterns Python reads differently or cannot load, keeping JSON Schema's JavaScript meaning. [Method, tables and census](docs/translate.md) | [Test 19](test/translate.test.js)
 
 ## Against hand-written tests
 
@@ -208,7 +208,7 @@ Every claim the README makes about correctness has a test behind it. The proof c
 | No hand-written test string splits a pattern proved SAME, and the benchmark numbers rerun exactly. | [Benchmark](tools/benchmark.mjs) | [benchmark: run again in the real engines, it gives the stored numbers](test/benchmark.test.js) | Three fixed lists of 16, 32 and 48 strings. Needs Python 3.14 to rerun. |
 | Every image in this README is drawn from the tool's own output. | [Image generator](tools/make-media.mjs) | [every image in docs/media is drawn from the current tool output](test/readme.test.js) | Calculated answers with Python 3.14 rules; the live runs are tested separately. |
 | Project text uses printable ASCII, tabs and LF. | [File selection](test/plain-source.test.js) | [every source, test, table and recorded file is plain ASCII with no invisible characters](test/plain-source.test.js) | Vendored files and binary assets excluded. |
-| A translation is printed only after the source and the translation are proved equal over every string, and the real engines agree on it. | [Translator](src/translate.js) | [the second proof: pair mode calls each source and its translation SAME](test/translate.test.js) | Pair mode shares the parser/search; asymmetric options are checked live. 300 fuzz patterns both ways (3,000 with `--full`). |
+| A translation is printed only after the source and the translation are proved equal over every string, and the real engines agree on it. | [Translator](src/translate.js) | [the second proof: pair mode calls each source and its translation SAME](test/translate.test.js) | Pair mode shares the parser/search; asymmetric options are checked live. 300 fuzz patterns both ways (3,000 with `--full`: last run 3,732 translations, 0 disagreements). |
 | No translation is guessed: a feature without a proved form is refused by name. | [Translator](src/translate.js) | [a feature with no proved translation is refused by name, never guessed](test/translate.test.js) | Exact classes over 4,096 characters are refused as too long to prove. |
 | Two texts of one rule get the same proof as one pattern; Home Assistant's rule differs both ways, confirmed live. | [Pairs](src/pair.js) | [Home Assistant: the frontend accepts "A.0", the backend accepts an Arabic-Indic zero](test/pairs.test.js) | Pinned to the two commits cited. |
 | Modules explain their role and stay within line and function budgets. | [Style rules](test/style.test.js) | [every module opens with a comment that says what it is for](test/style.test.js) | JS and MJS scope in test 16. |
@@ -269,7 +269,7 @@ flowchart LR
 
 ## Tests
 
-`npm test` runs the default suite (browser tests and full fuzz run separately; 487 tests across 27 files; [recorded scorecard](docs/scorecard.json) took 315.1 s live on commit `048b09e`, `npm run verify`). For recorded Python answers, use `FALSE_FRIENDS_RECORDED=1 npm test` in Bash, or set `$env:FALSE_FRIENDS_RECORDED='1'` before `npm test` in PowerShell (clear it with `Remove-Item Env:FALSE_FRIENDS_RECORDED`). To pick one installed Python, set `FALSE_FRIENDS_PYTHON` to its version, such as `3.12`. [How Python is chosen](test/support/python.js)
+`npm test` runs the default suite (browser tests and full fuzz run separately; 487 tests across 27 files; [recorded scorecard](docs/scorecard.json) took 315.1 s live on commit `048b09e`, `npm run verify`). Timing figures and timed tests assume an otherwise idle machine. For recorded Python answers, use `FALSE_FRIENDS_RECORDED=1 npm test` in Bash, or set `$env:FALSE_FRIENDS_RECORDED='1'` before `npm test` in PowerShell (clear it with `Remove-Item Env:FALSE_FRIENDS_RECORDED`). To pick one installed Python, set `FALSE_FRIENDS_PYTHON` to its version, such as `3.12`. [How Python is chosen](test/support/python.js)
 
 <details>
 <summary>20 numbered tests, eight supporting suites, and what each checks</summary>

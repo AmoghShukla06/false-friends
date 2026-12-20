@@ -53,6 +53,8 @@ When a pattern uses a feature the prover does not model, False Friends names it 
 | Browser proof workers (candidate, translate) | 15 s outer budget | [web/candidate-box.js](../web/candidate-box.js#L12), [web/translate-box.js](../web/translate-box.js#L13) |
 | Evidence replay (`replay.mjs`) | 10,000 cases; 10 s JS timeout; 30 s Python timeout | [tools/replay.mjs](../tools/replay.mjs#L25) |
 
+Timing figures and timed tests (Python oracle 120 s, README subprocess 5 s, 2,000 ms proof budget) assume an otherwise idle machine; running suites concurrently can make a timed check fail without any wrong answer.
+
 ## Rewrite limits
 
 `\b`, `\B` and multi-line `^` are rewritten with one-character lookarounds. No automatic rewrite is produced when the difference comes from Unicode case folding (`-i`), Python `match`/`fullmatch`, legacy UTF-16 mode (`--no-u`), V8's empty match between the two halves of an astral character, or when the proof budget runs out. The report states which rule stopped a rewrite.
