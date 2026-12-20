@@ -12,8 +12,9 @@ import { matcher } from '../src/backward.js';
 import { Alphabet, setsOf } from '../src/machine.js';
 import { showString } from '../src/format.js';
 import { DIFFERENT, WONT_LOAD } from './answer-key.js';
-import { brokenVerdict, breakableFor, BREAKABLE, BREAK_EXAMPLES } from '../src/sabotage.js';
+import { brokenVerdict, breakableFor, BREAKABLE, BREAK_EXAMPLES, BREAK_JS } from '../src/sabotage.js';
 import { analyze } from '../src/analyze.js';
+import { analyzePair } from '../src/pair.js';
 import { runNativeCheck } from '../tools/native-check.mjs';
 import { LIVE, VERSION } from './support/python.js';
 
@@ -104,18 +105,23 @@ test('every rule the page lets a visitor break gives a wrong SAME that the real 
   assert.deepEqual(BREAKABLE.map((r) => r.key).sort(), Object.keys(BREAK_EXAMPLES).sort());
   assert.throws(() => brokenVerdict('a', { python: VERSION }, 'nope'), /unknown rule/);
   assert.equal(brokenVerdict('^[0-9]+(?![\\s\\S])', { python: VERSION }, 'digit').applies, false);
-  assert.deepEqual(breakableFor('3.14').map((r) => r.key), ['dollar', 'digit', 'word', 'space', 'dot', 'boundary']);
+  assert.deepEqual(breakableFor('3.14').map((r) => r.key),
+    ['dollar', 'digit', 'word', 'space', 'dot', 'boundary', 'comment-tokenizer']);
   assert.ok(breakableFor('3.12').some((r) => r.key === 'emptyNonBoundary'));
   for (const [rule, pattern] of Object.entries(BREAK_EXAMPLES)) {
-    const broken = brokenVerdict(pattern, { python: VERSION }, rule);
+    const jsPattern = BREAK_JS[rule] ?? pattern;
+    const broken = brokenVerdict(pattern, { python: VERSION, js: jsPattern }, rule);
     if (!broken.applies) {
       t.diagnostic(`${rule}: Python ${VERSION} already reads it as JavaScript does`);
       continue;
     }
-    assert.equal(analyze(pattern, { python: VERSION }).verdict, 'different', `${rule}: the sound model differs`);
+    const sound = BREAK_JS[rule]
+      ? analyzePair(pattern, jsPattern, { python: VERSION })
+      : analyze(pattern, { python: VERSION });
+    assert.equal(sound.verdict, 'different', `${rule}: the sound model differs`);
     assert.equal(broken.verdict, 'same', `${rule}: the broken model says SAME on ${pattern}`);
     if (!LIVE) continue;
-    const report = await runNativeCheck(pattern, pattern, { python: VERSION });
+    const report = await runNativeCheck(pattern, jsPattern, { python: VERSION });
     assert.equal(report.status, 'disagree', `${rule}: the real engines catch it (${report.reason ?? ''})`);
   }
 });

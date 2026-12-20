@@ -293,10 +293,11 @@ class Parser {
       } else if (c === '#') {
         // A comment follows CPython's Tokenizer: backslash + next char is one token,
         // so \) does not close the comment and a trailing \ is a bad escape.
+        // firstParenComment is set only by src/sabotage.js to test comment-tokenizer bugs.
         while (true) {
           if (this.eof()) throw this.error('missing ), unterminated comment', start);
           const ch = this.next();
-          if (ch === '\\') {
+          if (ch === '\\' && !this.dialect.firstParenComment) {
             if (this.eof()) throw this.error('bad escape (end of pattern)', this.i - 1);
             this.i++;
           } else if (ch === ')') {

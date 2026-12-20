@@ -56,6 +56,12 @@ export async function applyNativeChallenge(checked, runner = runNativeCheck) {
   const pyPattern = checked.pythonPattern ?? checked.pattern;
   const jsPattern = checked.javascriptPattern ?? checked.pattern;
   const challenge = await runner(pyPattern, jsPattern, { python: checked.python, ...checked.options });
+  const meta = {
+    checked: challenge.checked,
+    alphabet: challenge.alphabet,
+    k: challenge.k,
+    ...(challenge.sources ? { sources: challenge.sources } : {}),
+  };
   if (challenge.status === 'disagree') {
     const detail = challenge.witness === undefined
       ? challenge.reason
@@ -68,13 +74,13 @@ export async function applyNativeChallenge(checked, runner = runNativeCheck) {
       ...checked,
       verdict: 'error',
       error,
-      challenge: { checked: challenge.checked, alphabet: challenge.alphabet, k: challenge.k },
+      challenge: meta,
     };
   }
   if (challenge.status === 'agreed') {
     return {
       ...checked,
-      challenge: { checked: challenge.checked, alphabet: challenge.alphabet, k: challenge.k },
+      challenge: meta,
     };
   }
   const reason = `Native challenge incomplete: ${challenge.reason ?? challenge.error}.`;

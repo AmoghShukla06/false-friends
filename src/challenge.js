@@ -174,6 +174,213 @@ export function enumerateStrings(alphabet, maxLen, maxCount = DEFAULT_MAX_COUNT)
   return result;
 }
 
+const DEFAULT_STRUCTURED_MAX = 3000;
+const CLASS_SAMPLES = {
+  d: ['0', '9', String.fromCodePoint(0x0660), String.fromCodePoint(0x06f0), String.fromCodePoint(0xff10), 'a'],
+  D: ['a', ' ', String.fromCodePoint(0x0660), '0'],
+  w: ['a', '0', '_', String.fromCodePoint(0x00aa), String.fromCodePoint(0x00e9), '-'],
+  W: ['-', ' ', String.fromCodePoint(0x00aa), 'a'],
+  s: [' ', '\t', '\n', '\r', String.fromCodePoint(0x001c), String.fromCodePoint(0xfeff), 'a'],
+  S: ['a', String.fromCodePoint(0x001c), String.fromCodePoint(0xfeff), ' '],
+  dot: ['a', '\n', '\r', String.fromCodePoint(0x2028), String.fromCodePoint(0x2029), String.fromCodePoint(0x1f600)],
+};
+const ANCHOR_TAILS = ['\n', '\r\n', '\r', String.fromCodePoint(0x2028), String.fromCodePoint(0x2029)];
+const UNICODE_SWAPS = [
+  ['0', String.fromCodePoint(0x0660)],
+  ['0', String.fromCodePoint(0x06f0)],
+  ['0', String.fromCodePoint(0xff10)],
+  ['k', String.fromCodePoint(0x212a)],
+  ['s', String.fromCodePoint(0x017f)],
+  ['i', String.fromCodePoint(0x0130)],
+  ['i', String.fromCodePoint(0x0131)],
+  [String.fromCodePoint(0x00df), String.fromCodePoint(0x1e9e)],
+];
+
+function miniClassSamples(chars, start) {
+  const out = [];
+  let i = start + 1;
+  if (chars[i] === '^') i++;
+  while (i < chars.length && chars[i] !== ']') {
+    if (chars[i] === '\\' && i + 1 < chars.length) {
+      const dec = decodeEscape(chars, i);
+      const next = chars[i + 1];
+      if (CLASS_SAMPLES[next]) out.push(...CLASS_SAMPLES[next]);
+      else if (dec?.char) out.push(dec.char);
+      i = dec ? dec.end + 1 : i + 2;
+      continue;
+    }
+    const ch = chars[i];
+    if (chars[i + 1] === '-' && i + 2 < chars.length && chars[i + 2] !== ']') {
+      const lo = ch.codePointAt(0);
+      const hi = chars[i + 2].codePointAt(0);
+      addNeighbor(out, lo);
+      addNeighbor(out, hi);
+      i += 3;
+      continue;
+    }
+    out.push(ch);
+    i++;
+  }
+  if (!out.length) out.push('a');
+  return { node: { t: 'set', samples: [...new Set(out)].slice(0, 8) }, next: Math.min(i + 1, chars.length) };
+}
+
+function miniQuantifier(chars, i) {
+  const c = chars[i];
+  if (c === '?') return { min: 0, max: 1, next: i + 1 };
+  if (c === '*') return { min: 0, max: 2, next: i + 1 };
+  if (c === '+') return { min: 1, max: 3, next: i + 1 };
+  if (c === '{') {
+    const m = /^\{(\d*)(?:,(\d*))?\}/.exec(chars.slice(i, i + 16).join(''));
+    if (m && (m[1] || m[2])) {
+      const min = m[1] ? Math.min(Number(m[1]), 6) : 0;
+      const max = m[2] === undefined ? min : (m[2] ? Math.min(Number(m[2]), 6) : Math.min(min + 2, 6));
+      return { min, max, next: i + m[0].length };
+    }
+  }
+  return null;
+}
+
+function parseMini(text, naiveComment) {
+  const chars = Array.from(text);
+  let i = 0;
+  const parseSeq = () => {
+    const items = [];
+    while (i < chars.length && chars[i] !== '|' && chars[i] !== ')') {
+      const c = chars[i];
+      if (c === '^' || c === '$') { i++; continue; }
+      let node = null;
+      if (c === '.') { node = { t: 'set', samples: CLASS_SAMPLES.dot }; i++; }
+      else if (c === '[') { const r = miniClassSamples(chars, i); node = r.node; i = r.next; }
+      else if (c === '\\') {
+        const next = chars[i + 1];
+        if (next === 'b' || next === 'B' || next === 'A' || next === 'Z' || next === 'z') { i += 2; continue; }
+        const dec = decodeEscape(chars, i);
+        if (CLASS_SAMPLES[next]) node = { t: 'set', samples: CLASS_SAMPLES[next] };
+        else if (dec?.char) node = { t: 'lit', v: dec.char };
+        i = dec ? dec.end + 1 : i + 2;
+      } else if (c === '(') {
+        i++;
+        let skip = false;
+        let look = false;
+        if (chars[i] === '?') {
+          i++;
+          const k = chars[i++];
+          if (k === '#') {
+            while (i < chars.length) {
+              const ch = chars[i++];
+              if (!naiveComment && ch === '\\') i++;
+              else if (ch === ')') break;
+            }
+            skip = true;
+          } else if (k === '=' || k === '!') { look = true; }
+          else if (k === '<') {
+            if (chars[i] === '=' || chars[i] === '!') { i++; look = true; }
+            else { while (i < chars.length && chars[i] !== '>') i++; i++; }
+          } else if (k === 'P' && chars[i] === '<') {
+            while (i < chars.length && chars[i] !== '>') i++;
+            i++;
+          }
+        }
+        if (skip) continue;
+        const inner = parseAlt();
+        if (chars[i] === ')') i++;
+        node = look ? { t: 'look', item: inner } : inner;
+      } else {
+        let lit = '';
+        while (i < chars.length && !META.has(chars[i]) && !miniQuantifier(chars, i + 1)) lit += chars[i++];
+        if (!lit) lit = chars[i++];
+        node = { t: 'lit', v: lit };
+      }
+      if (!node) continue;
+      const q = miniQuantifier(chars, i);
+      if (q) {
+        i = q.next;
+        if (chars[i] === '?') i++;
+        node = { t: 'rep', item: node, min: q.min, max: q.max };
+      }
+      items.push(node);
+    }
+    return items.length === 0 ? { t: 'empty' } : items.length === 1 ? items[0] : { t: 'seq', items };
+  };
+  const parseAlt = () => {
+    const items = [parseSeq()];
+    while (chars[i] === '|') { i++; items.push(parseSeq()); }
+    return items.length === 1 ? items[0] : { t: 'alt', items };
+  };
+  return parseAlt();
+}
+
+function expandMini(node, limit = 64) {
+  if (!node || node.t === 'empty') return [''];
+  if (node.t === 'lit') return [node.v];
+  if (node.t === 'set') return node.samples.slice(0, limit);
+  if (node.t === 'look') return ['', ...expandMini(node.item, 16)].slice(0, limit);
+  if (node.t === 'alt') {
+    const out = [];
+    for (const item of node.items) {
+      for (const s of expandMini(item, 24)) if (out.length < limit) out.push(s);
+    }
+    return out;
+  }
+  if (node.t === 'rep') {
+    const base = expandMini(node.item, 8);
+    const counts = [...new Set([Math.max(0, node.min - 1), node.min, node.max, node.max + 1])].filter((n) => n <= 6);
+    const out = [];
+    for (const n of counts) {
+      for (const b of base) {
+        const s = b.repeat(n);
+        if (out.length < limit && !out.includes(s)) out.push(s);
+      }
+    }
+    return out;
+  }
+  let acc = [''];
+  for (const item of node.items) {
+    const parts = expandMini(item, 12);
+    const next = [];
+    for (const a of acc) {
+      for (const p of parts) {
+        if (next.length >= limit) break;
+        next.push(a + p);
+      }
+    }
+    acc = next;
+  }
+  return acc;
+}
+
+/** Independent structure-aware string generator for catching multi-character splits. */
+export function structuredStrings(patterns, maxCount = DEFAULT_STRUCTURED_MAX) {
+  const seen = new Set();
+  const out = [];
+  const add = (s) => {
+    if (out.length < maxCount && !seen.has(s)) {
+      seen.add(s);
+      out.push(s);
+    }
+  };
+  const seeds = [''];
+  for (const p of patterns) {
+    const modes = p.includes('(?#') ? [false, true] : [false];
+    for (const naive of modes) {
+      for (const s of expandMini(parseMini(p, naive), 96)) {
+        add(s);
+        if (seeds.length < 256 && !seeds.includes(s)) seeds.push(s);
+      }
+    }
+  }
+  for (const s of seeds) {
+    for (const tail of ANCHOR_TAILS) add(s + tail);
+    add('\n' + s);
+    for (const [from, to] of UNICODE_SWAPS) {
+      if (s.includes(from)) add(s.replace(from, to));
+    }
+    if (/[0-9]/.test(s)) add(s.replace(/[0-9]/, String.fromCodePoint(0x0660)));
+  }
+  return out;
+}
+
 /**
  * The alphabet and length the command line uses by default: 8 characters (plus fold partners when case is
  * ignored), longest k within maxCount.

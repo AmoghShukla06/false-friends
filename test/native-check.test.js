@@ -14,7 +14,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyNativeChallenge } from '../src/cli-live.js';
-import { scanAlphabet, enumerateStrings } from '../tools/native-check.mjs';
+import { scanAlphabet, enumerateStrings, structuredStrings, runNativeCheck } from '../tools/native-check.mjs';
+import { brokenVerdict } from '../src/sabotage.js';
+import { analyzePair } from '../src/pair.js';
 import * as pageChallenge from '../src/challenge.js';
 import { attackPatterns, challengeAlphabet, judgeClaim, runAttack, DEFAULT_SEED } from '../tools/attack.mjs';
 import { readFileSync } from 'node:fs';
@@ -40,7 +42,8 @@ test('standalone native-check.mjs runs outside the repo and catches the cat pair
     assert.equal(run.status, 1, run.stdout + run.stderr);
     const report = JSON.parse(run.stdout);
     assert.equal(report.status, 'disagree');
-    assert.equal(report.checked, 4681);
+    assert.equal(report.sources.enumerated, 4681);
+    assert.equal(report.checked, report.sources.enumerated + report.sources.structured);
     assert.equal(report.k, 4);
     assert.equal(report.witness, String.fromCodePoint(0x1f600) + 'cat');
     assert.equal(report.pythonAnswer, true);
@@ -58,7 +61,8 @@ test('native-check.mjs agrees on a positive control and never prints SAME', (t) 
     { cwd: ROOT, encoding: 'utf8', timeout: 15000 },
   );
   assert.equal(run.status, 0, run.stdout + run.stderr);
-  assert.match(run.stdout, /^AGREED\s+bounded: 4681 strings tested, 0 disagreements/m);
+  assert.match(run.stdout, /^AGREED\s+bounded: \d+ strings tested, 0 disagreements/m);
+  assert.match(run.stdout, /^sources\s+4681 enumerated, \d+ structured$/m);
   assert.doesNotMatch(run.stdout, /\bSAME\b/);
 });
 
@@ -127,12 +131,58 @@ test('the page challenge and native-check.mjs share one scan and enumeration, ch
   };
   assert.ok(copied('tools/native-check.mjs').length > 2000);
   assert.equal(copied('src/challenge.js'), copied('tools/native-check.mjs'));
+  const copiedStructured = (path) => {
+    const text = readFileSync(join(ROOT, path), 'utf8');
+    const start = text.indexOf('const DEFAULT_STRUCTURED_MAX = 3000;');
+    const tail = text.indexOf('export function structuredStrings');
+    return text.slice(start, text.indexOf('\n}\n', tail) + 3);
+  };
+  assert.ok(copiedStructured('tools/native-check.mjs').length > 2000);
+  assert.equal(copiedStructured('src/challenge.js'), copiedStructured('tools/native-check.mjs'));
   for (const pattern of ['^\\d+$', 'https?://[a-z0-9.-]+/[a-z]*$', ASTRAL_JS, ASTRAL_PY, '']) {
     assert.deepEqual(pageChallenge.scanAlphabet([pattern]), scanAlphabet([pattern]), pattern);
   }
   const { alphabet, k } = pageChallenge.defaultChallenge([ASTRAL_JS]);
   assert.deepEqual(pageChallenge.enumerateStrings(alphabet, k), enumerateStrings(alphabet, k));
   assert.equal(pageChallenge.enumerateStrings(alphabet, k).length, 4681);
+  assert.deepEqual(
+    pageChallenge.structuredStrings(['^(?#\\)(b|)1234', '^b?1234']),
+    structuredStrings(['^(?#\\)(b|)1234', '^b?1234']),
+  );
+});
+
+test('P0-3: structure-aware challenge catches comment-tokenizer sabotage on unseen suffixes', async (t) => {
+  const letters = 'abcdefghjkmnpqrstuvwxyz0123456789';
+  let state = 0x20261220;
+  const next = () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let x = Math.imul(state ^ (state >>> 15), 1 | state);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+  const d1Py = '^(?#\\)(b|)1234';
+  const d1Js = '^b?1234';
+  assert.equal(brokenVerdict(d1Py, { python: VERSION, js: d1Js }, 'comment-tokenizer').verdict, 'same');
+  assert.ok(structuredStrings([d1Py, d1Js]).includes('b1234'));
+  if (!LIVE) return t.skip('live Python required');
+  const d1Report = await runNativeCheck(d1Py, d1Js, { python: VERSION });
+  assert.equal(d1Report.status, 'disagree');
+  assert.equal(d1Report.witness, 'b1234');
+  for (const len of [5, 10, 20, 50]) {
+    let suffix = '';
+    for (let i = 0; i < len; i++) suffix += letters[Math.floor(next() * letters.length)];
+    const py = `^(?#\\)(b|)${suffix}`;
+    const js = `^b?${suffix}`;
+    const sabotaged = brokenVerdict(py, { python: VERSION, js }, 'comment-tokenizer');
+    assert.equal(sabotaged.verdict, 'same', `sabotage on length ${len}`);
+    const caught = await runNativeCheck(py, js, { python: VERSION });
+    assert.equal(caught.status, 'disagree', `challenge catches length ${len}`);
+    assert.equal(caught.witness, `b${suffix}`);
+    const sound = analyzePair(py, js, { python: VERSION });
+    assert.equal(sound.verdict, 'different', `sound model differs on length ${len}`);
+    assert.equal(sound.witness, `b${suffix}`);
+    assert.equal(sound.matchedBy, 'javascript');
+  }
 });
 
 test('a case-insensitive challenge adds the fold partners where the engines can differ', async (t) => {

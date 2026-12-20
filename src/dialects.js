@@ -212,6 +212,7 @@ export function python(version, options = {}) {
     else if (rule === 'dot') dialect.dot = js.dot;
     else if (rule === 'boundary') dialect.wordChars = js.wordChars;
     else if (rule === 'emptyNonBoundary') dialect.emptyNonBoundaryFails = js.emptyNonBoundaryFails;
+    else if (rule === 'comment-tokenizer') dialect.firstParenComment = true;
     else throw new Error(`Unknown rule: ${rule}`);
   }
   return dialect;

@@ -428,11 +428,12 @@ await check('challenge this proof: the default strings run in both real engines 
   const result = analyze('^[0-9]+(?![\\s\\S])', { python: '3.14' });
   assert(result.verdict === 'same', `expected SAME, got ${result.verdict}`);
   const lab = proofLab(result, labHooks(python));
-  assert(lab.querySelector('.challenge-count').textContent === '4,681 strings', 'same strings as the CLI');
+  assert(/^4,681 \+ \d+ structured$/.test(lab.querySelector('.challenge-count').textContent),
+    lab.querySelector('.challenge-count').textContent);
   lab.querySelector('.challenge button.check').click();
   const verdict = await until(() => lab.querySelector('.challenge-verdict'));
   assert(verdict && verdict.classList.contains('held'), `expected held, got ${verdict?.textContent}`);
-  assert(/4,681 strings/.test(verdict.textContent), verdict.textContent);
+  assert(/4,681 enumerated,/.test(lab.querySelector('.challenge-tally').textContent), 'reports sources');
 });
 
 await check('challenge this proof: a case-insensitive SAME is challenged with KELVIN SIGN too, and holds', async () => {

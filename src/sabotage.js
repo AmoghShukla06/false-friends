@@ -12,10 +12,13 @@ import { normalizeOptions, anchorMode } from './options.js';
 import { compareReadings } from './analyze.js';
 import { DEFAULT_SEARCH_LIMITS } from './compare.js';
 
-/** The rules a judge can switch off: those that hold without any option. */
-export const BREAKABLE = Object.entries(RULES)
-  .filter(([, rule]) => !rule.option)
-  .map(([key, rule]) => ({ key, label: rule.label }));
+/** The rules a judge can switch off: those that hold without any option, plus comment-tokenizer. */
+export const BREAKABLE = [
+  ...Object.entries(RULES)
+    .filter(([, rule]) => !rule.option)
+    .map(([key, rule]) => ({ key, label: rule.label })),
+  { key: 'comment-tokenizer', label: 'escaped ) in Python comments' },
+];
 
 /**
  * For each breakable rule, a pattern where the broken model wrongly says SAME and the real engines
@@ -24,6 +27,12 @@ export const BREAKABLE = Object.entries(RULES)
 export const BREAK_EXAMPLES = {
   dollar: '^[0-9]+$', digit: '^\\d+(?![\\s\\S])', word: '^\\w+(?![\\s\\S])', space: '^\\s(?![\\s\\S])',
   dot: '^.(?![\\s\\S])', boundary: '\\bcat\\b', emptyNonBoundary: '^\\B(?![\\s\\S])',
+  'comment-tokenizer': '^(?#\\)(b|)1234',
+};
+
+/** Optional JavaScript counterpart for pair-only breakable rules (JS has no (?#...) comments). */
+export const BREAK_JS = {
+  'comment-tokenizer': '^b?1234',
 };
 
 /**
@@ -39,7 +48,8 @@ export function brokenVerdict(pattern, options, rule) {
     const sound = python(version, config);
     const broken = python(version, { ...config, asJavaScript: [rule] });
     const js = javascript(config);
-    const jsAst = parse(pattern, js).ast;
+    const jsPattern = options.js ?? BREAK_JS[rule] ?? pattern;
+    const jsAst = parse(jsPattern, js).ast;
     const read = (dialect) => anchorMode(parse(pattern, dialect).ast, config.mode);
     const outcome = compareReadings(read(broken), broken, jsAst, js, DEFAULT_SEARCH_LIMITS);
     const before = compareReadings(read(sound), sound, read(broken), broken, DEFAULT_SEARCH_LIMITS);

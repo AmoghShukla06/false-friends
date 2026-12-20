@@ -11,10 +11,10 @@
 // Like the fix box, the block for one answer is built once and reused across the page's redraws.
 
 import {
-  defaultChallenge, enumerateStrings, stringCount, alphabetText, parseAlphabet, compareAnswers,
+  defaultChallenge, enumerateStrings, structuredStrings, stringCount, alphabetText, parseAlphabet, compareAnswers,
   PAGE_MAX_COUNT, MAX_K,
 } from '../src/challenge.js';
-import { BREAK_EXAMPLES, breakableFor } from '../src/sabotage.js';
+import { BREAK_EXAMPLES, BREAK_JS, breakableFor } from '../src/sabotage.js';
 import { jsFlags } from '../src/options.js';
 import { showString } from '../src/format.js';
 import { el } from './dom.js';
@@ -23,8 +23,21 @@ const PAGE_PYTHON = '3.14';
 const RULE_NAMES = {
   dollar: "Python's $", digit: "Python's \\d", word: "Python's \\w", space: "Python's \\s", dot: "Python's .",
   boundary: "Python's \\b and \\B", emptyNonBoundary: "Python's \\B on an empty string",
+  'comment-tokenizer': "Python's (?#...) comment",
 };
 let current = null;
+
+function combineStrings(enumerated, extraList) {
+  const seen = new Set(enumerated);
+  const extra = [];
+  for (const s of extraList) {
+    if (!seen.has(s)) {
+      seen.add(s);
+      extra.push(s);
+    }
+  }
+  return { strings: [...enumerated, ...extra], enumerated: enumerated.length, structured: extra.length };
+}
 
 /** A string as the page quotes it, with the code point of each character that is not plain ASCII. */
 function shown(text) {
@@ -42,7 +55,7 @@ const defaultSabotage = () => new Worker(new URL('./workers/sabotage.js', import
  */
 export function proofLab(result, hooks) {
   const challenge = result.verdict === 'same';
-  const breakable = !result.pair && (result.verdict === 'same' || result.verdict === 'different');
+  const breakable = result.verdict === 'same' || result.verdict === 'different';
   if (!challenge && !breakable) return null;
   const key = JSON.stringify([result.pattern, result.javascriptPattern, result.python, result.options,
     result.verdict]);
@@ -92,6 +105,7 @@ function challengeBlock({ result, hooks }, stops) {
   }
   const patterns = [result.pythonPattern ?? result.pattern, result.javascriptPattern ?? result.pattern];
   const start = defaultChallenge(patterns, undefined, Boolean(result.options?.ignoreCase));
+  const extra = structuredStrings(patterns);
   const chars = el('input', 'challenge-chars');
   Object.assign(chars, { type: 'text', spellcheck: false, autocomplete: 'off', value: alphabetText(start.alphabet) });
   const length = el('select', 'challenge-length');
@@ -116,13 +130,13 @@ function challengeBlock({ result, hooks }, stops) {
       return { error: `That is ${total.toLocaleString('en')} strings; the page runs at most `
         + `${PAGE_MAX_COUNT.toLocaleString('en')}. Use fewer characters or shorter strings.` };
     }
-    return { alphabet: parsed.alphabet, k: Number(length.value), total };
+    return { alphabet: parsed.alphabet, k: Number(length.value), total, extra: extra.length };
   };
   const recount = () => {
     const p = plan();
-    count.textContent = p.error ? '' : `${p.total.toLocaleString('en')} strings`;
+    const label = p.error ? '' : `${p.total.toLocaleString('en')} + ${p.extra.toLocaleString('en')} structured`;
+    count.textContent = label;
     button.disabled = Boolean(p.error);
-    // A result belongs to the strings it ran: changing them withdraws it and drops a run in flight.
     generation++;
     out.replaceChildren(...(p.error ? [el('p', 'note', p.error)] : []));
   };
@@ -137,17 +151,19 @@ function challengeBlock({ result, hooks }, stops) {
     if (mine !== generation) return;
     if (!python) return out.replaceChildren(el('p', 'note', 'Python did not load in this page, so the'
       + ' challenge cannot run here. tools/native-check.mjs runs it on the command line.'));
-    out.replaceChildren(el('p', 'note', `Running ${p.total.toLocaleString('en')} strings in both engines...`));
-    const strings = enumerateStrings(p.alphabet, p.k, PAGE_MAX_COUNT);
+    const combined = combineStrings(enumerateStrings(p.alphabet, p.k, PAGE_MAX_COUNT), extra);
+    const n = combined.strings.length.toLocaleString('en');
+    out.replaceChildren(el('p', 'note', `Running ${n} strings in both engines...`));
     let replies;
     try {
-      replies = await runBoth(python, hooks.javascript, result, strings);
+      replies = await runBoth(python, hooks.javascript, result, combined.strings);
     } catch (error) {
       if (mine === generation) out.replaceChildren(el('p', 'note', `Incomplete: ${error.message}.`));
       return;
     }
     if (mine !== generation) return;
-    out.replaceChildren(...challengeOutcome(replies, strings, p, python, hooks.javascript));
+    const sources = { enumerated: combined.enumerated, structured: combined.structured };
+    out.replaceChildren(...challengeOutcome(replies, combined.strings, p, sources, python, hooks.javascript));
   });
   return box;
 }
@@ -159,7 +175,7 @@ function labelled(text, control) {
 }
 
 /** The tally of one challenge run, as page nodes. */
-function challengeOutcome(replies, strings, plan, python, javascript) {
+function challengeOutcome(replies, strings, plan, sources, python, javascript) {
   const { python: py, javascript: js } = replies;
   if (!py.loads || !js.loads) {
     const which = !py.loads ? python.name : javascript.name;
@@ -170,6 +186,8 @@ function challengeOutcome(replies, strings, plan, python, javascript) {
   for (const [term, value] of [
     ['Python', `${python.name}, ran`], ['JavaScript', `${javascript.name}, ran`],
     ['Strings', `${tally.checked.toLocaleString('en')} (${plan.alphabet.length} characters, up to ${plan.k} long)`],
+    ['Sources', `${sources.enumerated.toLocaleString('en')} enumerated, `
+      + `${sources.structured.toLocaleString('en')} structured`],
     ['Disagreements', String(tally.disagreements)],
   ]) table.append(el('dt', null, term), el('dd', null, value));
   if (tally.first) {
@@ -236,8 +254,12 @@ function breakBlock({ result, hooks }, stops) {
       const alive = () => mine === generation;
       await judgeBroken({ result, hooks, stops, out, rule: rule.value, broken: data.result, alive });
     };
-    const options = { ...result.options, python: result.python };
-    own.postMessage({ pattern: result.pattern, options, rule: rule.value });
+    const options = {
+      ...result.options,
+      python: result.python,
+      ...(result.javascriptPattern ? { js: result.javascriptPattern } : {}),
+    };
+    own.postMessage({ pattern: result.pythonPattern ?? result.pattern, options, rule: rule.value });
   });
   return box;
 }
@@ -253,7 +275,8 @@ async function judgeBroken({ result, hooks, stops, out, rule, broken, alive }) {
     const example = BREAK_EXAMPLES[rule];
     if (example) {
       const link = el('a', null, `Try it on ${example}`);
-      link.href = `#p=${encodeURIComponent(example)}&python=${PAGE_PYTHON}`;
+      const jsQuery = BREAK_JS[rule] ? `&js=${encodeURIComponent(BREAK_JS[rule])}` : '';
+      link.href = `#p=${encodeURIComponent(example)}${jsQuery}&python=${PAGE_PYTHON}`;
       note.append(link, '.');
     }
     return out.replaceChildren(head, note);
@@ -271,12 +294,17 @@ async function judgeBroken({ result, hooks, stops, out, rule, broken, alive }) {
   const python = await withPython(hooks, holder, stops);
   if (!alive()) return;
   if (!python) return holder.replaceChildren(el('p', 'note', 'Python did not load in this page.'));
-  const { alphabet, k } = defaultChallenge([result.pattern], undefined, Boolean(result.options?.ignoreCase));
-  const strings = broken.verdict === 'same' ? enumerateStrings(alphabet, k) : [broken.witness];
+  const pyPattern = result.pythonPattern ?? result.pattern;
+  const jsPattern = result.javascriptPattern ?? BREAK_JS[rule] ?? result.pattern;
+  const { alphabet, k } = defaultChallenge([pyPattern, jsPattern], undefined, Boolean(result.options?.ignoreCase));
+  const strings = broken.verdict === 'same'
+    ? combineStrings(enumerateStrings(alphabet, k), structuredStrings([pyPattern, jsPattern])).strings
+    : [broken.witness];
   holder.replaceChildren(el('p', 'note', `Running ${strings.length.toLocaleString('en')} strings in both engines...`));
   let replies;
   try {
-    replies = await runBoth(python, hooks.javascript, result, strings);
+    replies = await runBoth(python, hooks.javascript, { ...result, pythonPattern: pyPattern,
+      javascriptPattern: jsPattern }, strings);
   } catch (error) {
     if (alive()) holder.replaceChildren(el('p', 'note', `Incomplete: ${error.message}.`));
     return;
