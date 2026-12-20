@@ -22,7 +22,7 @@ Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the short
 
 **Of the 169 regex uses in CPython 3.14's standard library, 140 translate to JavaScript with a proof, including 32 that JavaScript cannot even load; the other 29 are refused by name. Run in both engines: 69,588 answers, 0 disagreements.** [Translation census](docs/translate.md)
 
-**4,000 composed attacks of the kind a reviewer tries first (astral characters, negative lookarounds, KELVIN SIGN and long s under case folding, JavaScript without `u`, multi-line, dot-all, match modes, Python-only syntax, lookbehinds of several characters) across Python 3.12 to 3.15: all 3,301 SAME, DIFFERENT and won't-load claims were checked in the real engines by a checker that imports nothing from `src/`, and 0 were contradicted (1 unchecked in Python 3.12; 1,897 witnesses minimality-checked, 21 too large; 305 fixes and 672 Python 3.12 translations agreed, 0 contradicted).** [Attack record](docs/attack.json) | `npm run attack`
+**4,000 composed attacks of the kind a reviewer tries first (astral characters, negative lookarounds, KELVIN SIGN and long s under case folding, JavaScript without `u`, multi-line, dot-all, match modes, Python-only syntax, lookbehinds of several characters) across Python 3.12 to 3.15: all 3,302 SAME, DIFFERENT and won't-load claims were checked in the real engines by a checker that imports nothing from `src/`, and 0 were contradicted (1,897 witnesses also checked to be shortest, 21 too large to enumerate; 305 proved fixes and 2,857 translations agreed, 0 contradicted; 1 translation unchecked because real Python took over 3 s on it).** [Attack record](docs/attack.json) | `npm run attack`
 
 **Judging in five minutes**
 

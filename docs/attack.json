@@ -1,5 +1,5 @@
 {
-  "commit": "c57f6b9",
+  "commit": "825283e",
   "node": "v24.15.0",
   "seed": 20261220,
   "count": 1000,
@@ -9,15 +9,17 @@
       "different": 478,
       "wont-load": 76,
       "other": 163,
-      "agreed": 836,
+      "agreed": 837,
       "contradicted": 0,
-      "unchecked": 1,
+      "unchecked": 0,
       "minimalityChecked": 471,
       "minimalityUnchecked": 7,
       "fixesAgreed": 76,
       "fixesContradicted": 0,
+      "fixesUnchecked": 0,
       "translationsAgreed": 672,
-      "translationsContradicted": 0
+      "translationsContradicted": 0,
+      "translationsUnchecked": 0
     },
     "3.13": {
       "same": 270,
@@ -31,8 +33,10 @@
       "minimalityUnchecked": 8,
       "fixesAgreed": 82,
       "fixesContradicted": 0,
-      "translationsAgreed": 0,
-      "translationsContradicted": 0
+      "fixesUnchecked": 0,
+      "translationsAgreed": 690,
+      "translationsContradicted": 0,
+      "translationsUnchecked": 0
     },
     "3.14": {
       "same": 263,
@@ -46,8 +50,10 @@
       "minimalityUnchecked": 4,
       "fixesAgreed": 77,
       "fixesContradicted": 0,
-      "translationsAgreed": 0,
-      "translationsContradicted": 0
+      "fixesUnchecked": 0,
+      "translationsAgreed": 711,
+      "translationsContradicted": 0,
+      "translationsUnchecked": 0
     },
     "3.15": {
       "same": 291,
@@ -61,8 +67,10 @@
       "minimalityUnchecked": 2,
       "fixesAgreed": 70,
       "fixesContradicted": 0,
-      "translationsAgreed": 0,
-      "translationsContradicted": 0
+      "fixesUnchecked": 0,
+      "translationsAgreed": 784,
+      "translationsContradicted": 0,
+      "translationsUnchecked": 1
     }
   },
   "contradictions": []
