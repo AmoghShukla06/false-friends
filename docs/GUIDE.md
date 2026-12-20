@@ -205,13 +205,13 @@ flowchart LR
 | Seeded fuzzing | [`test/fuzz.test.js`](../test/fuzz.test.js) | 2,000 random regexes (20,000 under `--full`); SAME and DIFFERENT answers checked in live engines; 100 CLI runs. |
 | Pages bundle | [`test/pages.test.js`](../test/pages.test.js) | Every asset and import reachable from `index.html` and `web/` is copied by `pages.yml`, plus workflow contract. |
 | Threat model | [`test/threats.test.js`](../test/threats.test.js) | No HTML injection or network uploads, isolated Python `-I`, and server path-traversal refusal. |
-| Native challenge | [`test/native-check.test.js`](../test/native-check.test.js) | Standalone `tools/native-check.mjs` away from the repo, cat pair, positive control, guards, live CLI wiring, ES-module callers, and the page's **Challenge this proof** sharing its scan character for character. |
+| Native challenge | [`test/native-check.test.js`](../test/native-check.test.js) | Standalone `tools/native-check.mjs` away from the repo, cat pair, positive control, guards, live CLI wiring, ES-module callers, the page's **Challenge this proof** sharing its scan character for character, fold partners under case folding, and the composed attacks of `tools/attack.mjs` (planted wrong claims caught, a live slice, the recorded sweep). |
 
 ## How it is judged, and where to look
 
 | Criterion | Where the evidence is |
 |---|---|
-| Functionality | The [CLI](../src/cli.js), the [offline page](../index.html), the [CI recipe](#ci-recipe-copy-paste) and the [take-away tests](#take-away-tests) that replay anywhere. |
-| Discipline Mastery | [Hostile input](../test/hostile-input.test.js), [checks in five real runtimes](../test/runtimes.test.js), the [standalone native challenge](../tools/native-check.mjs), and [rules broken on purpose](../test/break-it.test.js). |
+| Functionality | The [CLI](../src/cli.js), the [offline page](../index.html) with its [challenge, break-the-model and hunt panels](../README.md#challenge-it-in-the-page), the [CI recipe](#ci-recipe-copy-paste) and the [take-away tests](#take-away-tests) that replay anywhere. |
+| Discipline Mastery | [Hostile input](../test/hostile-input.test.js), [checks in five real runtimes](../test/runtimes.test.js), the [standalone native challenge](../tools/native-check.mjs), [composed attacks judged by it](../tools/attack.mjs) ([record](attack.json)), and [rules broken on purpose](../test/break-it.test.js). |
 | Code Quality | The [module guide](../DESIGN.md), [source rules](../test/style.test.js) and [README checks](../test/readme.test.js). |
 | Innovation | [Proved translation both ways](../README.md#translate-with-a-proof), [two texts of one rule](../README.md#two-patterns), the [fewest distinguishing inputs](../src/runtimes.js#L251), [meaning-preserving rewrites](../src/fix.js#L142), [checking your own fix](../README.md#try-your-own-fix), the [held-out census](census.md) and the [benchmark](../README.md#against-hand-written-tests). |

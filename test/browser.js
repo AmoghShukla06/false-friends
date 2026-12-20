@@ -435,6 +435,17 @@ await check('challenge this proof: the default strings run in both real engines 
   assert(/4,681 strings/.test(verdict.textContent), verdict.textContent);
 });
 
+await check('challenge this proof: a case-insensitive SAME is challenged with KELVIN SIGN too, and holds', async () => {
+  const result = analyze('^k(?![\\s\\S])', { python: '3.14', ignoreCase: true });
+  assert(result.verdict === 'same', `expected SAME, got ${result.verdict}`);
+  const lab = proofLab(result, labHooks(python));
+  const kelvin = `${'\\'}u{212A}`;
+  assert(lab.querySelector('.challenge-chars').value.includes(kelvin), lab.querySelector('.challenge-chars').value);
+  lab.querySelector('.challenge button.check').click();
+  const verdict = await until(() => lab.querySelector('.challenge-verdict'));
+  assert(verdict && verdict.classList.contains('held'), `expected held, got ${verdict?.textContent}`);
+});
+
 await check('challenge this proof: an engine that disagrees makes the page call the proof wrong', async () => {
   const result = analyze('^0+(?![\\s\\S])', { python: '3.14' });
   assert(result.verdict === 'same', `expected SAME, got ${result.verdict}`);
