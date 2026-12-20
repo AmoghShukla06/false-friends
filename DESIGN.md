@@ -83,16 +83,22 @@ Arrows point from a module to the modules that use it. Nothing in "Read" or "Dec
 
 ## Where to start reading
 
-Start reading here: `src/parse.js` -> `src/machine.js` -> `src/compare.js` -> `src/analyze.js` -> `src/fix.js`, then `test/answer-key.test.js`.
+Start reading here: `src/parse.js` -> `src/interior.js` -> `src/machine.js` -> `src/backward.js` -> `src/compare.js` -> `src/analyze.js` -> `src/live.js` -> `src/fix.js`, then `test/answer-key.test.js`.
 
 1. `src/analyze.js`: `calculate` reads the pattern twice (`readBoth`), compares the readings (`compareReadings`), and for a difference adds the other-way string, the causes and the fix (`describeDifference`).
-2. `src/compare.js`: the side-by-side walk, where SAME is proved and the shortest difference is found.
+2. `src/parse.js` -> `src/interior.js` -> `src/compare.js`: plain `$` (`kind: 'end'`, no `fromLookahead`) vs `(?![\s\S])` (`fromLookahead: true`), how V8's astral-interior empty match is modelled, and the side-by-side walk.
 3. `src/dialects.js`: every rule that differs between the languages, in one place.
-4. `src/live.js`: how each answer is checked against the real engines.
+4. `src/live.js`, `src/cli-live.js`, and `tools/native-check.mjs`: live confirmation against the real engines and the standalone bounded native challenge on `SAME` verdicts.
 
-## The cleanup, in numbers
+### Which tests need live Python
 
-Measured by test 16, which prints the current numbers on every run (`node --test test/style.test.js`). "Before" is the code at the start of the cleanup.
+- Tests that work with `FALSE_FRIENDS_RECORDED=1` use `test/recorded/` answers (for example `answer-key`, `every-character`, `small-world`, `runtimes`, `versions`, `upgrades`, `options`, `legacy`, `schema`, `readme`, `style`, `plain-source`, `pages`, `verify`, `threats`, `vendor`).
+- Live-only checks skip cleanly in recorded mode (and are counted as skipped): `test/native-check.test.js` native executions, `test/translate.test.js` CPython literal round-trip, `test/small-world.test.js` extra `--full` random patterns, and `test/benchmark.test.js` rerun check.
+- Test 9 (`Shortest`) lives inside `test/small-world.test.js` because it reuses the same 585-string exhaustive table and Python answers as test 3 (`Small world`).
+
+## The cleanup, in numbers (historical snapshot)
+
+Measured by test 16 at the time of the cleanup (`node --test test/style.test.js` prints the live numbers). "Before" is the code at the start of the cleanup.
 
 | | Before | After |
 |---|---:|---:|
@@ -103,6 +109,6 @@ Measured by test 16, which prints the current numbers on every run (`node --test
 | `src/cli.js` | 621 lines | 323 lines |
 | `web/app.js` | 584 lines | 323 lines |
 
-The largest file is still `src/parse.js` (968 lines). It is one class with one method per piece of syntax, and every method is under 70 lines. Splitting it by language would duplicate the shared syntax, which is most of it.
+At that snapshot `src/parse.js` was 968 lines (it is 1,110 lines today, with every method under 70 lines). It is one class with one method per piece of syntax; splitting it by language would duplicate the shared syntax, which is most of it.
 
 Every behaviour stayed the same. The full suite passes in all three modes, `census.md` regenerates byte for byte from `census.json`, the command line prints identical output on the commands compared before and after, and the test corpora generate identical data.

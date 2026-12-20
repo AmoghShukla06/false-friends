@@ -263,3 +263,31 @@ test('a scan that runs out of time reports the rest UNDECIDED, never skips them'
     assert.match(row.result.reason, /time budget of -1 s ran out/);
   }
 });
+
+test('Step 8: documented CI recipe checks four schema verdicts, empty witness and bad mode', async () => {
+  const bs = '\\';
+  const fixtures = [
+    [file('ci-same.json', JSON.stringify({ pattern: `^[0-9]+(?![${bs}s${bs}S])` })), 0, 'same', ['/pattern']],
+    [file('ci-diff.json', JSON.stringify({ pattern: `^${bs}d+$` })), 1, 'different', ['/pattern']],
+    [file('ci-unsup.json', JSON.stringify({ pattern: `(a)${bs}1` })), 2, 'not-supported', ['/pattern']],
+    [new URL('../docs/examples/broken.schema.json', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1'),
+      3, 'wont-load', ['/properties/code/pattern']],
+  ];
+  for (const [schemaPath, wantExit, wantVerdict, wantPaths] of fixtures) {
+    const run = await cli(['--python', '3.14', '--schema', schemaPath, '--json', '--no-live']);
+    assert.equal(run.code, wantExit, `${schemaPath}: ${run.stdout}${run.stderr}`);
+    const parsed = JSON.parse(run.stdout);
+    assert.ok(Array.isArray(parsed.rows) && parsed.rows.length > 0, schemaPath);
+    assert.equal(parsed.rows[0].verdict, wantVerdict, schemaPath);
+    assert.deepEqual(parsed.rows[0].paths, wantPaths, schemaPath);
+  }
+  // Empty-string witness stays present as an own property in JSON.
+  const emptyRun = await cli(['--python', '3.14', '--js', '[^]', '', '--json', '--no-live']);
+  assert.equal(emptyRun.code, 1, emptyRun.stdout + emptyRun.stderr);
+  const emptyJson = JSON.parse(emptyRun.stdout);
+  assert.equal(Object.hasOwn(emptyJson, 'witness'), true);
+  assert.equal(emptyJson.witness, '');
+  // Bad option exits 3 without printing JSON that a caller could mistake for SAME.
+  const broken = await cli(['--python', '3.14', '--js', 'a', 'b', '--no-live', '--mode', 'bad']);
+  assert.equal(broken.code, 3);
+});

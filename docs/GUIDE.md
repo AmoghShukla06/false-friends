@@ -2,6 +2,45 @@
 
 The reference half of the [README](../README.md): every option, the schema reader and its census, take-away tests, the verdicts, and how the proof works.
 
+## Where is your rule?
+
+- **Same decoded pattern in both languages:** `node src/cli.js '<pattern>'` (default: Python 3.14 `re.search` vs JavaScript `u` mode).
+- **Two different texts for one rule:** `node src/cli.js --js '<jsPattern>' '<pyPattern>'` (`--mode`, `--no-u`, flags as needed).
+- **Port one meaning to the other language:** `node src/cli.js --translate python-to-js '<pattern>'` (or `js-to-python`).
+- **Whole JSON Schema:** `node src/cli.js --schema <your-file.json>`.
+
+Paste raw regex text without JavaScript `/.../` delimiters, string quotes, or JSON double-escaping.
+
+## CI recipe (copy-paste)
+
+For a checkout containing this tool and your schema (Node 22+, pin a reviewed commit of False Friends in CI):
+
+```sh
+status=0
+node src/cli.js --python 3.14 --schema "$SCHEMA" --json > report.json || status=$?
+if test -s report.json; then
+  node -e "for(const r of require('./report.json').rows) if(r.verdict !== 'same') console.log(JSON.stringify([r.paths,r.verdict,r.witness]))" || exit 4
+fi
+exit "$status"
+```
+
+Fail on every non-zero exit code. Check property presence for `witness` because the empty string `""` is a valid counterexample. Documented JSON keys per mode:
+
+- **One pattern / `--js`:** `verdict`, optional `witness` (`""` possible), plus `pythonPattern` and `javascriptPattern` for pair mode; `challenge: { checked, alphabet, k }` when the live native challenge runs on `SAME`.
+- **`--translate`:** `ok`, `verdict`, and `translation` only on success (`refusal` and optional `witness` on failure).
+- **`--fix-candidate`:** `ok`, and `proofs` when candidate proofs ran.
+- **`--schema`:** `rows[].paths`, `rows[].verdict`, optional `rows[].witness`.
+- **`--runtimes`:** primary `verdict` plus `runtimes`.
+
+## Calculated, recorded or run live
+
+| Kind | What it is | Where |
+|---|---|---|
+| Proved by calculation | Every verdict, shortest witness, cause and portable rewrite proof. | [compare.js](../src/compare.js), [fix.js](../src/fix.js) |
+| Run in real engines | CLI live checks (Node and installed Pythons), bounded native challenge, and browser JS + bundled CPython 3.14 (Pyodide). | [engines.js](../src/engines.js), [native-check.mjs](../tools/native-check.mjs), [web/engines.js](../web/engines.js) |
+| Recorded answers | Python versions not installed locally, and tests under `FALSE_FRIENDS_RECORDED=1`. | [test/recorded](../test/recorded), [python.js](../test/support/python.js) |
+| Real-world data | 1,048 held-out SchemaStore schemas at commit `b195a869342b6510a541edaddae4b863a30ce188`. | [census.json](census.json), [census.md](census.md) |
+
 ## Every runtime at once: the method
 
 The [joint walk](../src/runtimes.js#L144) visits every reachable tuple of states and records a shortest input for each combination of yes and no answers. Each input separates some pairs. A dynamic program keeps the smallest set of inputs for each set of covered pairs, preferring fewer characters when counts tie. A separate pairwise search checks every distinction and its shortest length. A partial walk leaves the unresolved pairs open instead of claiming minimality.
@@ -112,3 +151,67 @@ The [reverse machine](../src/backward.js) already knows the suffix, so it evalua
 The two methods build their transitions separately but share the parser, alphabet and comparison loop, so they guard against a wrong matcher, not a wrong parse. Pair mode (`--js`) also reuses the same parser and comparison loop, so it is not an independent proof. The parse is checked separately: the per-side differential test, fuzzer, and small-world test compare against real engines, and the [standalone checker](../tools/replay.mjs) replays exported cases without importing any of this code. The reverse walk checks the forward answer (with a 4,096-state budget that can exhaust before finishing), or takes over with the full budget. Patterns with lookaheads use the reverse search alone. `--no-live` and absent runtimes do not confirm live. Where both finish, they must agree on the verdict and the shortest length, and both replay their witnesses. Follow-up searches use whichever method settled the result.
 
 [Explanations](../src/explain.js) switch individual rules off on the specific witness to find each cause. The [rewriter](../src/fix.js) changes parsed tokens, keeps literal dollar signs intact and writes exact ranges for classes. Every rewrite must pass two proofs: the two languages agree on it, and JavaScript's original meaning is unchanged. The report can also show a string Python will start or stop accepting.
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Read the pattern twice:<br/>Python rules, JavaScript rules] --> B[Build a matching<br/>machine for each]
+  B --> C{Walk both machines<br/>side by side}
+  C -->|a pair of states disagrees| D[Shortest string<br/>and its causes]
+  D --> E[Rewrite, then prove it<br/>two ways]
+  C -->|every pair agrees| F[SAME, proved]
+  E --> G[Rerun every string<br/>in the real engines]
+  F --> G
+  classDef py fill:#edf1ff,stroke:#3b5bdb,color:#1a1d33
+  classDef diff fill:#fcebf1,stroke:#c2255c,color:#1a1d33
+  classDef same fill:#e3f5f8,stroke:#0a6c7c,color:#1a1d33
+  class A,B,C py
+  class D,E diff
+  class F,G same
+```
+
+## Test inventory
+
+20 numbered tests and nine supporting suites (including `test/native-check.test.js`):
+
+| Test | File | What it checks |
+|---|---|---|
+| 1. Answer key | [`test/answer-key.test.js`](../test/answer-key.test.js) | Verdicts, shortest lengths and directions across all supported versions. |
+| 2. Every character | [`test/every-character.test.js`](../test/every-character.test.js) | Digit, word, space, dot and boundary sets across all 1,112,064 Unicode scalars. |
+| 3. Small world | [`test/small-world.test.js`](../test/small-world.test.js) | Generated regexes against both engines on 585 strings up to length three, plus the astral-interior sweep. |
+| 4. Long strings | [`test/long-strings.test.js`](../test/long-strings.test.js) | Seeded mutations, lookaheads and pinned [real patterns](../test/support/real-patterns.js). |
+| 5. Hostile input | [`test/hostile-input.test.js`](../test/hostile-input.test.js) | Empty, malformed, huge and ambiguous input, the messages, and exit codes. |
+| 6. Break it on purpose | [`test/break-it.test.js`](../test/break-it.test.js) | Switch off each language rule; the answer key must catch every change. |
+| 7. Reading | [`test/reading.test.js`](../test/reading.test.js) | Load status, parsed shape, per-side differential and behaviour against Python and JavaScript. |
+| 8. Two methods | [`test/two-methods.test.js`](../test/two-methods.test.js) | Reverse search, nested assertions, and agreement wherever both searches finish. |
+| 9. Shortest | [`test/small-world.test.js`](../test/small-world.test.js) | Exhaustive comparisons of shorter strings confirm the witness length. |
+| 10. Fix | [`test/fix.test.js`](../test/fix.test.js) | Both rewrite proofs, hand-written candidates, changed spans, class membership and copy round trips. |
+| 11. Plain source | [`test/plain-source.test.js`](../test/plain-source.test.js) | ASCII source, tests, documentation and recorded answers. |
+| 12. Upgrades | [`test/upgrades.test.js`](../test/upgrades.test.js) | Adjacent Python versions against stored engine answers and installed Python. |
+| 13. Every runtime | [`test/runtimes.test.js`](../test/runtimes.test.js) | The fewest inputs against brute force, pairwise comparison and native cells. |
+| 14. Take-away tests | [`test/evidence.test.js`](../test/evidence.test.js) | Standalone replay, generated tests, tampering, missing runtimes and malformed data. |
+| 15. Whole schemas | [`test/schema.test.js`](../test/schema.test.js) | Keyword locations, duplicate keys, limits, CLI output, CI recipe and census consistency. |
+| 16. Readable code | [`test/style.test.js`](../test/style.test.js) | Module purpose comments, line lengths and function lengths. |
+| 17. README claims are real | [`test/readme.test.js`](../test/readme.test.js) | Relative links, cited tests, census totals, CLI excerpts and images drawn from the tool. |
+| 18. Against hand-written tests | [`test/benchmark.test.js`](../test/benchmark.test.js) | The stored benchmark adds up, quotes match, and a rerun in the real engines gives the same numbers. |
+| 19. Translations are proved | [`test/translate.test.js`](../test/translate.test.js) | Every row of both translation tables gives the text expected; pair mode calls each SAME, and the real engines agree on the probe strings. |
+| 20. Two patterns | [`test/pairs.test.js`](../test/pairs.test.js) | A Python text against a JavaScript text, including Home Assistant, `\p{...}` and the astral-interior regressions. |
+| Options | [`test/options.test.js`](../test/options.test.js) | Flags, match modes and case folding against native engines. |
+| Without the u flag | [`test/legacy.test.js`](../test/legacy.test.js) | Legacy syntax, UTF-16 case mapping, astral partitions and both search directions. |
+| Versions | [`test/versions.test.js`](../test/versions.test.js) | Recording coverage and differences across Python profiles. |
+| Bundled Pyodide | [`test/vendor.test.js`](../test/vendor.test.js) | Recorded SHA-256 and file inventory for the offline Python. |
+| Scorecard | [`test/verify.test.js`](../test/verify.test.js) | Section coverage, zero-check failure, TAP/replay/table parsers and recorded scorecard checks. |
+| Seeded fuzzing | [`test/fuzz.test.js`](../test/fuzz.test.js) | 2,000 random regexes (20,000 under `--full`); SAME and DIFFERENT answers checked in live engines; 100 CLI runs. |
+| Pages bundle | [`test/pages.test.js`](../test/pages.test.js) | Every asset and import reachable from `index.html` and `web/` is copied by `pages.yml`, plus workflow contract. |
+| Threat model | [`test/threats.test.js`](../test/threats.test.js) | No HTML injection or network uploads, isolated Python `-I`, and server path-traversal refusal. |
+| Native challenge | [`test/native-check.test.js`](../test/native-check.test.js) | Standalone `tools/native-check.mjs` away from the repo, cat pair, positive control, guards and live CLI wiring. |
+
+## How it is judged, and where to look
+
+| Criterion | Where the evidence is |
+|---|---|
+| Functionality | The [CLI](../src/cli.js), the [offline page](../index.html), the [CI recipe](#ci-recipe-copy-paste) and the [take-away tests](#take-away-tests) that replay anywhere. |
+| Discipline Mastery | [Hostile input](../test/hostile-input.test.js), [checks in five real runtimes](../test/runtimes.test.js), the [standalone native challenge](../tools/native-check.mjs), and [rules broken on purpose](../test/break-it.test.js). |
+| Code Quality | The [module guide](../DESIGN.md), [source rules](../test/style.test.js) and [README checks](../test/readme.test.js). |
+| Innovation | [Proved translation both ways](../README.md#translate-with-a-proof), [two texts of one rule](../README.md#two-patterns), the [fewest distinguishing inputs](../src/runtimes.js#L251), [meaning-preserving rewrites](../src/fix.js#L142), [checking your own fix](../README.md#try-your-own-fix), the [held-out census](census.md) and the [benchmark](../README.md#against-hand-written-tests). |

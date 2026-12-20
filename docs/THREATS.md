@@ -20,6 +20,12 @@ False Friends inspects untrusted regular expressions, JSON Schemas, shared page 
 | Local server (`serve.js`) | Path traversal tries to read files outside the repository root. | Normalizes the decoded path and rejects anything outside `ROOT` with HTTP 403; binds to `127.0.0.1` only. | [serve.js](../serve.js#L35), [serve.js](../serve.js#L51) | [threats.test.js](../test/threats.test.js) |
 | CLI arguments | Pattern starting with `-`, shell metacharacters, or empty/invalid input. | Parsed with `node:util` `parseArgs`; no shell is ever spawned; `--` ends options; exit code 3 refuses unusable input without a stack trace. | [cli.js](../src/cli.js#L104), [cli.js](../src/cli.js#L525) | [hostile-input.test.js](../test/hostile-input.test.js#L38), [readme.test.js](../test/readme.test.js) |
 
+## Post-mortem: fixed false SAME
+
+- **Defect (`fc4a2e5`):** `(?=$)(?!$)|[\u{10000}-\u{10ffff}](?!cat)` against `[\U00010000-\U0010ffff]` printed `SAME` (exit `0`) on Node 24.15 after 500 live samples. `src/interior.js` returned `node.kind === 'end' && node.fromLookahead`, which is `undefined` for plain `$`, making `undefined !== node.negate` true for both `(?=$)` and `(?!$)` at V8's astral-interior position. Real Python matches `U+1F600 + "cat"`; real Node does not.
+- **How found:** Astra's ordered token-pair sweep across `u`, `um`, and legacy (16 mismatches in 2,762,535 comparisons) and independently reproducible via `tools/native-check.mjs`.
+- **Fix and guards:** `src/interior.js` now requires `node.fromLookahead === true` and wraps all Boolean results in `Boolean(...)`. Pinned by `test/pairs.test.js` (`contradictory dollar lookaheads at astral interior`), the permanent sweep in `test/small-world.test.js` (`2,774,893` comparisons, `0` mismatches), and the standalone/wired challenge in `test/native-check.test.js` (which turns the old `58a2999` false `SAME` into `ERROR` exit `4`).
+
 ## Out of scope
 
 - False Friends is **not** a production regex sandbox or WAF; do not expose the CLI or local server as a public multi-tenant service.
