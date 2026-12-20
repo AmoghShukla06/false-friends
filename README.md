@@ -233,7 +233,7 @@ Run `node src/cli.js --runtimes '^\d+$'` (or `--versions`) for the fewest inputs
 
 False Friends never guesses. See [exact versions and limits](docs/LIMITS.md) and the [threat model](docs/THREATS.md) (including the fixed astral-interior false `SAME` post-mortem).
 
-- **NOT SUPPORTED:** a lookbehind with an anchor, lookaround or varying-length repeat inside (plain ones such as `(?<=USD)` or `(?<!foo)` are compared), a long lookbehind together with a lookahead, backreferences, inline flags, conditional groups, non-ASCII group names, lone surrogates, `\p{...}` with ignore case, and limited atomic/possessive/`\N{...}` support.
+- **NOT SUPPORTED:** a lookbehind with an anchor, lookaround or varying-length repeat inside (plain ones such as `(?<=USD)` or `(?<!foo)` are compared), a long lookbehind together with a lookahead, backreferences, inline flags, conditional groups, lone surrogates, `\p{...}` with ignore case, and limited atomic/possessive/`\N{...}` support.
 - **WON'T LOAD:** reported first whenever either engine rejects the syntax (for example `\A` in JavaScript `u` mode).
 - **UNDECIDED:** stops at 4,096 pattern chars, repeat count 1,000, nesting 64, 25,000 states / 2 s per walk (4,096 states for cross-checks/extras), 60,000 forward nodes, and 12,000 reverse vertices / 30M steps.
 - **Out of scope:** captures, match positions, backtracking speed, whole-document validation, and the JavaScript `v` flag.
