@@ -78,3 +78,5 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `c471989` | 2026-12-20 07:42 | Added build-log rows for scorecard and the false-SAME fix commits. |
 | `a7b7484` | 2026-12-20 07:54 | Recorded the scorecard (`118.5 s`) from clean `c471989` and synced README. |
 | `819f126` | 2026-12-20 08:06 | Kept the astral, newline and digit sentinels in native-check alphabets; spoken verdicts in words; hero wording; build-log fix. |
+| `54b4f3c` | 2026-12-20 08:54 | Added Challenge this proof and Break the model to the page; native-check probes U+001C and runs from ES-module callers; unfinished fix proofs are UNDECIDED, and editing a fix withdraws its verdict. |
+| `24c4113` | 2026-12-20 09:02 | Added Hunt in the wild over the SchemaStore census, tour steps 5 and 6, the Challenge README section and screenshots. |
