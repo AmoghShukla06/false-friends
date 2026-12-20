@@ -35,9 +35,9 @@ function differences(a, b) {
 
 const rulesOf = (version) => JSON.stringify(PYTHON_VERSIONS[version]);
 
-test('the recordings cover every Python version with a table, for the same 6,579 patterns', () => {
+test('the recordings cover every Python version with a table, for the same 6,928 patterns', () => {
   const sizes = VERSIONS.map((version) => behaviour(version).size);
-  assert.deepEqual(sizes, VERSIONS.map(() => 6579));
+  assert.deepEqual(sizes, VERSIONS.map(() => 6928));
 });
 
 for (const [a, b] of [['3.12', '3.13'], ['3.14', '3.15']]) {
