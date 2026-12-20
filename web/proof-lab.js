@@ -14,7 +14,8 @@ import {
   defaultChallenge, enumerateStrings, structuredStrings, stringCount, alphabetText, parseAlphabet, compareAnswers,
   PAGE_MAX_COUNT, MAX_K,
 } from '../src/challenge.js';
-import { BREAK_EXAMPLES, BREAK_JS, breakableFor } from '../src/sabotage.js';
+import { BREAK_EXAMPLES, BREAK_JS, breakableFor, brokenVerdict } from '../src/sabotage.js';
+import { reduceCounterexample } from '../src/reduce.js';
 import { jsFlags } from '../src/options.js';
 import { showString } from '../src/format.js';
 import { el } from './dom.js';
@@ -310,7 +311,32 @@ async function judgeBroken({ result, hooks, stops, out, rule, broken, alive }) {
     return;
   }
   if (!alive()) return;
-  holder.replaceChildren(brokenOutcome(broken, replies, strings, python, hooks.javascript));
+  const view = brokenOutcome(broken, replies, strings, python, hooks.javascript);
+  holder.replaceChildren(view);
+  if (broken.verdict === 'same' && view.classList.contains('caught')) {
+    const firstText = compareAnswers(strings, replies.python.results, replies.javascript.results).first?.text;
+    const isSameAndSplits = async (candPy, candJs) => {
+      if (!alive()) return false;
+      const b = brokenVerdict(candPy, { ...result.options, python: result.python, js: candJs }, rule);
+      if (b.verdict !== 'same') return false;
+      const checkList = [...new Set([firstText, ...structuredStrings([candPy, candJs]).slice(0, 64)])];
+      const both = await runBoth(python, hooks.javascript,
+        { ...result, pythonPattern: candPy, javascriptPattern: candJs }, checkList);
+      if (!both.python.loads || !both.javascript.loads) return false;
+      const cmp = compareAnswers(checkList, both.python.results, both.javascript.results);
+      return cmp.first ? { witness: cmp.first.text } : false;
+    };
+    const red = await reduceCounterexample(pyPattern, jsPattern, isSameAndSplits,
+      { maxSteps: 40, witness: firstText });
+    if (alive() && red.reducedLength < red.originalLength) {
+      const pct = Math.round(red.removedShare * 100);
+      const what = red.reducedJs !== undefined
+        ? `${red.reduced} vs ${red.reducedJs}` : red.reduced;
+      holder.append(el('p', 'note break-reduced',
+        `Reduced to ${what} (${red.originalLength} -> ${red.reducedLength} chars, ${pct}% removed;`
+        + ` witness ${shown(red.witness)}).`));
+    }
+  }
 }
 
 function brokenOutcome(broken, { python: py, javascript: js }, strings, python, javascript) {

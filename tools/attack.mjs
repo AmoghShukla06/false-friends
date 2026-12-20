@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { analyze } from '../src/analyze.js';
 import { translate } from '../src/translate.js';
 import { runNativeCheck, runNativeOne, enumerateStrings, stringCount } from './native-check.mjs';
+import { reduceCounterexample } from '../src/reduce.js';
 
 export const DEFAULT_SEED = 20261220;
 const RECORD = new URL('../docs/attack.json', import.meta.url);
@@ -282,7 +283,15 @@ export async function runAttack({ count = 1000, seed = DEFAULT_SEED, pythons = [
       if (verdict.status !== 'skipped') row[verdict.status]++;
       if (verdict.minimality === 'checked') row.minimalityChecked++;
       if (verdict.minimality === 'unchecked') row.minimalityUnchecked++;
-      if (verdict.status === 'contradicted') summary.contradictions.push({ pattern, options, ...verdict });
+      if (verdict.status === 'contradicted') {
+        const reduction = await reduceCounterexample(pattern, pattern, async (py) => {
+          const again = analyze(py, options);
+          if (again.verdict !== result.verdict) return false;
+          const j = await judgeClaim(again, py, options, { ...hooks, skipMinimality: true });
+          return j.status === 'contradicted' ? { witness: j.detail } : false;
+        }, { maxSteps: 100, witness: verdict.detail });
+        summary.contradictions.push({ pattern, options, ...verdict, reduction });
+      }
       if (result.verdict === 'different' && result.fix) {
         const fv = await judgeClaim({ verdict: 'fixed', fix: result.fix }, pattern, options, hooks);
         if (fv.status === 'agreed') row.fixesAgreed++;
