@@ -1,0 +1,66 @@
+{
+  "node": "v24.15.0",
+  "commits": [
+    "0ed72d9",
+    "825283e",
+    "e06b8cd",
+    "649cc8e",
+    "92e92b3",
+    "7ed764b"
+  ],
+  "files": {
+    "docs/scorecard.json": {
+      "commit": "0ed72d9",
+      "sha256": "3e5d963ecd3f4e5a53ab59f0b14600aabee0b65bb5b221b3166dea370e08186b",
+      "headline": {
+        "checks": 629,
+        "passed": 627,
+        "failed": 0
+      }
+    },
+    "docs/attack.json": {
+      "commit": "825283e",
+      "sha256": "25f82554592ea06c70e8261416ca1a977f1f5a8ea575b157b668b5b9eb8945d5",
+      "headline": {
+        "seed": 20261220,
+        "count": 1000,
+        "contradictions": 0
+      }
+    },
+    "docs/heldout.json": {
+      "commit": "e06b8cd",
+      "sha256": "af9699f1825ed76967b5834daf61da469b57b74d5c5f5ec2af11e7bb58f6295b",
+      "headline": {
+        "cases": 20000,
+        "contradicted": 0
+      }
+    },
+    "docs/exhaustive.json": {
+      "commit": "649cc8e",
+      "sha256": "9032ebfe601d1268ab2f93a0eccf7052cc1792e934c9f6017f728aa0aa486d81",
+      "headline": {
+        "comparisons": 8929245,
+        "failures": 0
+      }
+    },
+    "docs/mutants.json": {
+      "commit": "92e92b3",
+      "sha256": "37a3ab4e078f8c874d96cbe31bc2350800fb8ea6d3097458a8909782238f15b5",
+      "headline": {
+        "total": 16,
+        "detected": 16,
+        "survived": 0,
+        "excluded": 0,
+        "error": 0
+      }
+    },
+    "docs/repair-benchmark.json": {
+      "commit": "7ed764b",
+      "sha256": "544d402527962554245185b9fc5d411f1fd3f559dcb39b053d5a5817e93396fb",
+      "headline": {
+        "b1Failed": 281,
+        "b2Failed": 194
+      }
+    }
+  }
+}

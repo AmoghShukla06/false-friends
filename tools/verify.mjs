@@ -55,7 +55,7 @@ export const SECTIONS = [
     name: 'evidence',
     files: [
       'evidence.test.js', 'native-check.test.js', 'judge-controls.test.js',
-      'reduce.test.js', 'mutants.test.js', 'exhaustive.test.js',
+      'reduce.test.js', 'mutants.test.js', 'exhaustive.test.js', 'release.test.js',
     ],
   },
   { name: 'schemas', files: ['schema.test.js', 'diff-schema.test.js'] },

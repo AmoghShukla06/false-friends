@@ -93,6 +93,20 @@ test('headline and census table match the committed census', () => {
       : fmt(measures['Proved rewrites']))
     + ' had a proved portable rewrite.**';
   assert.ok(readme.includes(headline), headline);
+  // The exhaustive and held-out paragraphs quote their own records.
+  const exhaustive = JSON.parse(readFileSync(new URL('docs/exhaustive.json', root), 'utf8'));
+  const domain = `${fmt(exhaustive.patternCount)} generated patterns (grammar \`${exhaustive.grammarVersion}\`)`
+    + ` times all ${fmt(exhaustive.stringCount)} strings of up to ${exhaustive.maxLength} characters`;
+  assert.ok(readme.includes(domain), domain);
+  assert.ok(readme.includes(`${fmt(exhaustive.totalComparisons)} comparisons with the real engines,`
+    + ` ${exhaustive.failureCount} failures.`), 'exhaustive totals');
+  const held = JSON.parse(readFileSync(new URL('docs/heldout.json', root), 'utf8'));
+  const distinct = new Set(held.uncheckedDetails.map((d) => d.pattern)).size;
+  const heldText = `${fmt(held.totals.cases)} new cases over 5 never-used seeds and Python 3.12 to 3.15,`
+    + ` ${held.totals.contradicted} contradicted. ${fmt(held.totals.agreed)} verdicts, ${fmt(held.totals.fixesAgreed)}`
+    + ` proved fixes and ${fmt(held.totals.translationsAgreed)} translations agreed in the real engines;`
+    + ` ${fmt(held.uncheckedDetails.length)} claims on ${distinct} distinct patterns`;
+  assert.ok(readme.includes(heldText), heldText);
   // The next sentence quotes the repair benchmark's two-step baseline (B2) from its own record.
   const bench = JSON.parse(readFileSync(new URL('docs/repair-benchmark.json', root), 'utf8'));
   const twoStep = `then \`\\d\` to \`[0-9]\`) still failed on ${fmt(bench.strategies.b2.all.failed)} of them.**`;
