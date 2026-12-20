@@ -1,8 +1,9 @@
 // Supporting suite for tools/native-check.mjs and its CLI live challenge wiring.
 // Verifies the standalone script runs away from the repository with no src/ imports,
 // catches the cat astral-interior counterexample, agrees on a positive control,
-// refuses oversized enumerations, reports missing Python as incomplete, reports
-// empty-string differences, and turns a contradicted SAME into ERROR exit 4.
+// keeps the sentinels in literal-heavy alphabets, refuses oversized enumerations,
+// reports missing Python as incomplete, reports empty-string differences, and
+// turns a contradicted SAME into ERROR exit 4.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyNativeChallenge } from '../src/cli-live.js';
+import { scanAlphabet } from '../tools/native-check.mjs';
 import { LIVE, VERSION } from './support/python.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -94,6 +96,14 @@ test('native-check.mjs reports empty-string differences and enforces guards', (t
   assert.equal(report.javascriptAnswer, false);
 });
 
+test('a literal-heavy pattern still meets the astral, newline and digit sentinels', () => {
+  const url = scanAlphabet(['https?://[a-z0-9.-]+/[a-z]*$']).slice(0, 8);
+  for (const sentinel of [String.fromCodePoint(0x1f600), '\n', String.fromCodePoint(0x0660)]) {
+    assert.ok(url.includes(sentinel), `missing U+${sentinel.codePointAt(0).toString(16)} in ${JSON.stringify(url)}`);
+  }
+  assert.deepEqual(url.slice(0, 3), ['h', String.fromCodePoint(0x1f600), 't']);
+});
+
 test('applyNativeChallenge turns a contradicted SAME into ERROR and reports agreement', async () => {
   const base = {
     pattern: 'a',
@@ -140,6 +150,6 @@ test('live CLI SAME reports the native challenge in JSON and text', (t) => {
   assert.ok(parsed.challenge.checked > 0);
   assert.equal(parsed.challenge.k, 4);
   assert.ok(Array.isArray(parsed.challenge.alphabet) && parsed.challenge.alphabet.length >= 1);
-  // Sanity: keep args unused lint happy by asserting the digits pattern still differs.
+  // A DIFFERENT verdict passes through the challenge untouched: still exit 1.
   assert.equal(spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8', timeout: 20000 }).status, 1);
 });

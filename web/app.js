@@ -8,7 +8,7 @@ import { checkLive } from '../src/live.js';
 import { BrowserJavaScriptEngine, PyodideEngine } from './engines.js';
 import { EXAMPLES, TOUR, FIRST, SEMVER } from './examples.js';
 import { runtimesPanel } from './runtimes-panel.js';
-import { verdictEntry, rowsOf } from './verdict-panel.js';
+import { verdictEntry, rowsOf, VERDICT_WORDS } from './verdict-panel.js';
 import { el } from './dom.js';
 import { setUpSchemaPanel } from './schema-panel.js';
 import { presetCandidate, clearCandidate } from './candidate-box.js';
@@ -395,10 +395,10 @@ function render(result, names = null) {
     if (caret && typeof keepFocus.setSelectionRange === 'function') keepFocus.setSelectionRange(...caret);
   }
   if (verdictStatus) {
-    const label = result.verdict.toUpperCase();
-    const extra = result.verdict === 'different' && typeof result.witness === 'string'
-      ? ` shortest witness length ${Array.from(result.witness).length}`
-      : '';
+    const label = VERDICT_WORDS[result.verdict] ?? result.verdict;
+    const length = typeof result.witness === 'string' ? Array.from(result.witness).length : null;
+    const extra = result.verdict !== 'different' || length === null ? ''
+      : `. The shortest string that splits them has ${length} character${length === 1 ? '' : 's'}.`;
     verdictStatus.textContent = `${label}${extra}`;
   }
 }

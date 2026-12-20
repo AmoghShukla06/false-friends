@@ -98,7 +98,7 @@ function addNeighbor(out, code) {
   }
 }
 
-/** Transparent lexical scan: collects literal characters and range-endpoint neighbors. */
+/** Transparent lexical scan: pattern literals alternating with sentinels, then range-endpoint neighbors. */
 export function scanAlphabet(patterns) {
   const literals = [];
   const endpoints = [];
@@ -146,8 +146,14 @@ export function scanAlphabet(patterns) {
       pick.push(ch);
     }
   };
-  for (const ch of literals) add(ch);
-  for (const ch of SENTINELS) add(ch);
+  // Alternate pattern literals with sentinels, so that a literal-heavy pattern
+  // still meets an astral character, a newline and an Arabic-Indic digit inside
+  // the first AUTO_ALPHA_LIMIT characters.
+  const unique = [...new Set(literals)].filter((ch) => !SENTINELS.includes(ch));
+  for (let i = 0; i < Math.max(unique.length, SENTINELS.length); i++) {
+    if (i < unique.length) add(unique[i]);
+    if (i < SENTINELS.length) add(SENTINELS[i]);
+  }
   for (const ch of endpoints) add(ch);
   return pick;
 }

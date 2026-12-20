@@ -43,6 +43,6 @@ text { white-space: pre; } .mono { font-family: ui-monospace, SFMono-Regular, Me
 <rect x="640" y="474" rx="16" width="104" height="40" fill="#0f2d36"/>
 <text x="692" y="501" class="sans" font-size="19" font-weight="700" text-anchor="middle" fill="#15aabf">SAME</text>
 <text x="760" y="491" class="sans" font-size="15" fill="#e8eaf6">proved for every string,</text>
-<text x="760" y="513" class="sans" font-size="15" fill="#e8eaf6">two independent ways</text>
+<text x="760" y="513" class="sans" font-size="15" fill="#e8eaf6">by two search methods</text>
 </g>
 </svg>

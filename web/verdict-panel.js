@@ -9,7 +9,7 @@ import { cellsFor, namesLine } from './characters.js';
 import { fixSection } from './fix-panel.js';
 import { el } from './dom.js';
 
-const VERDICT_WORDS = {
+export const VERDICT_WORDS = {
   same: 'Same',
   different: 'Different',
   'wont-load': "Won't load",

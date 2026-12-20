@@ -351,7 +351,7 @@ await check('F06: explicit empty #js= hash shows the pair-mode-off note', async 
   }
 });
 
-await check('Step 4: tour 4 then tour 1 resets pair panel and keeps one aria-current', async () => {
+await check('tour step 4 then step 1 closes the pair panel and marks one current step', async () => {
   const frame = document.createElement('iframe');
   frame.src = '/';
   document.body.append(frame);
@@ -375,7 +375,7 @@ await check('Step 4: tour 4 then tour 1 resets pair panel and keeps one aria-cur
   }
 });
 
-await check('Step 7: candidateBox consumes cache-hit preset A -> B -> clear', async () => {
+await check('a cached fix box takes a new shared fix, then clears when the link drops it', async () => {
   const result = {
     pattern: '^\\d+$',
     python: '3.14',
@@ -395,7 +395,7 @@ await check('Step 7: candidateBox consumes cache-hit preset A -> B -> clear', as
   assert(second.querySelector('.candidate-input').value === '', 'cleared when #fix removed');
 });
 
-await check('Step 7: tour 3 encodes #fix= in the URL hash', async () => {
+await check('tour step 3 puts its hand-written fix in the shareable link', async () => {
   const frame = document.createElement('iframe');
   frame.src = '/';
   document.body.append(frame);
@@ -414,7 +414,7 @@ await check('Step 7: tour 3 encodes #fix= in the URL hash', async () => {
   }
 });
 
-await check('Step 9: atomic verdict status, jump link and light --same contrast >= 4.5:1', async () => {
+await check('verdicts are announced in words, with a jump link and 4.5:1 contrast for SAME', async () => {
   const frame = document.createElement('iframe');
   frame.src = '/';
   document.body.append(frame);
@@ -428,6 +428,9 @@ await check('Step 9: atomic verdict status, jump link and light --same contrast 
     assert(!doc.querySelector('#answer').hasAttribute('aria-live'), '#answer must not be aria-live');
     const statusEl = doc.querySelector('#verdict-status');
     assert(statusEl && statusEl.getAttribute('aria-atomic') === 'true', 'atomic verdict status required');
+    win.location.hash = '#p=(&python=3.14';
+    for (let i = 0; i < 40 && !/load/.test(statusEl.textContent); i++) await new Promise((r) => setTimeout(r, 100));
+    assert(statusEl.textContent === "Won't load", `spoken verdict should be words, got ${statusEl.textContent}`);
     assert(Boolean(doc.querySelector('a.jump-result[href="#answer"]')), 'jump-result link required');
     const sameHex = win.getComputedStyle(doc.documentElement).getPropertyValue('--same').trim();
     const dark = win.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -447,7 +450,7 @@ await check('Step 9: atomic verdict status, jump link and light --same contrast 
   }
 });
 
-await check('Step 12: translate worker startup error stops immediately instead of timing out', async () => {
+await check('a translation worker that fails to start says so at once instead of timing out', async () => {
   const box = translateBox(
     { pattern: 'a', python: '3.14', options: { mode: 'search' }, pythonLoads: true, javascriptLoads: true },
     () => ({ check: async () => ({ loads: true, results: [true, true] }) }),

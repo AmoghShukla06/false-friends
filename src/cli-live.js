@@ -38,7 +38,8 @@ export async function checkPatternLive(result, version) {
   if (checked.verdict === 'same' && python && checked.live.python) {
     checked = await applyNativeChallenge(checked);
   } else if (checked.verdict === 'same') {
-    checked.live.notes.push(`Native challenge did not run because Python ${version.version} is not installed here.`);
+    const why = python ? 'its live check did not finish' : 'it is not installed here';
+    checked.live.notes.push(`Native challenge did not run: Python ${version.version} ${why}.`);
   }
   return {
     result: checked,

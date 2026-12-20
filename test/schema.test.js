@@ -264,7 +264,7 @@ test('a scan that runs out of time reports the rest UNDECIDED, never skips them'
   }
 });
 
-test('Step 8: documented CI recipe checks four schema verdicts, empty witness and bad mode', async () => {
+test('the documented CI recipe sees four schema verdicts, an empty witness and a bad mode', async () => {
   const bs = '\\';
   const fixtures = [
     [file('ci-same.json', JSON.stringify({ pattern: `^[0-9]+(?![${bs}s${bs}S])` })), 0, 'same', ['/pattern']],

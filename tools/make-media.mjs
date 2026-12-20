@@ -183,7 +183,7 @@ function fixLine(t, json, H) {
     `<text x="692" y="${y + 23}" class="sans" font-size="19" font-weight="700" text-anchor="middle"`
       + ` fill="${t.same}">SAME</text>`,
     `<text x="760" y="${y + 13}" class="sans" font-size="15" fill="${t.ink}">proved for every string,</text>`,
-    `<text x="760" y="${y + 35}" class="sans" font-size="15" fill="${t.ink}">two independent ways</text>`,
+    `<text x="760" y="${y + 35}" class="sans" font-size="15" fill="${t.ink}">by two search methods</text>`,
     '</g>',
   ].join('\n');
 }
