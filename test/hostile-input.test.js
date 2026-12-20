@@ -9,6 +9,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { analyze } from '../src/analyze.js';
+import { compareMachines } from '../src/compare.js';
+import { parse } from '../src/parse.js';
+import { python, javascript } from '../src/dialects.js';
+import { Alphabet, Machine, setsOf, buildMachine } from '../src/machine.js';
 import { checkPairInJavaScript } from '../src/cli-live.js';
 
 const CLI = fileURLToPath(new URL('../src/cli.js', import.meta.url));
@@ -204,4 +208,17 @@ test('D12: pipe and --file share the 65,536-byte limit and decode split UTF-8 ch
   });
   assert.equal(split.code, 0, split.stderr);
   assert.match(split.stdout, /^SAME\b/m);
+});
+
+test('resource limits: state budget cut-off returns undecided, never same', () => {
+  const py = python('3.14');
+  const js = javascript();
+  const pa = parse('^(a|b)*c$', py).ast;
+  const ja = parse('^(a|b)*c$', js).ast;
+  const alphabet = new Alphabet([...setsOf(pa, py), ...setsOf(ja, js)]);
+  const pm = buildMachine(Machine, pa, py, alphabet);
+  const jm = buildMachine(Machine, ja, js, alphabet);
+  const cut = compareMachines(pm, jm, { states: 2, milliseconds: 2000 });
+  assert.equal(cut.verdict, 'undecided');
+  assert.match(cut.reason, /states/);
 });

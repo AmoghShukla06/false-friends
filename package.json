@@ -11,6 +11,8 @@
     "test": "node --test \"test/*.test.js\"",
     "verify": "node tools/verify.mjs",
     "attack": "node tools/attack.mjs",
+    "mutants": "node tools/mutants.mjs",
+    "judge": "node tools/judge.mjs",
     "start": "node serve.js"
   },
   "engines": {

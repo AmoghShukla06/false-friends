@@ -1,0 +1,103 @@
+{
+  "commit": "8989ec1",
+  "node": "v24.15.0",
+  "python": "3.14",
+  "durationSeconds": 75.3,
+  "counts": {
+    "total": 11,
+    "detected": 10,
+    "survived": 0,
+    "excluded": 1,
+    "error": 0
+  },
+  "mutants": [
+    {
+      "id": "python-digit-ascii",
+      "label": "Python \\d read as ASCII",
+      "expectedDetector": "native challenge",
+      "status": "detected",
+      "detector": "tools/native-check.mjs",
+      "detail": "disagree on \"\u0660\""
+    },
+    {
+      "id": "python-dollar-off",
+      "label": "Python final-newline rule off",
+      "expectedDetector": "differential test",
+      "status": "detected",
+      "detector": "test/break-it.test.js + tools/native-check.mjs",
+      "detail": "disagree on \"0\\n\""
+    },
+    {
+      "id": "unicode-partitions-merged",
+      "label": "Unicode partitions wrongly merged (U+0660 dropped from Python 3.14 digit)",
+      "expectedDetector": "character oracle",
+      "status": "detected",
+      "detector": "test/every-character.test.js",
+      "detail": "\u2716 Python 3.14: \\d \\w \\s, the dot and the \\b word set match re on every character (6959.9396ms)"
+    },
+    {
+      "id": "accepting-state-flipped",
+      "label": "An accepting state flipped in Machine.acceptsAtEnd",
+      "expectedDetector": "small world",
+      "status": "detected",
+      "detector": "test/small-world.test.js",
+      "detail": "\u2716 machines agree with both real engines on every small-world string (6.5088ms)"
+    },
+    {
+      "id": "witness-side-reversed",
+      "label": "Witness side reversed (matchedBy)",
+      "expectedDetector": "judge controls",
+      "status": "detected",
+      "detector": "tools/attack.mjs judgeClaim",
+      "detail": "matchedBy javascript wrong on \u0660"
+    },
+    {
+      "id": "non-minimal-witness",
+      "label": "Non-minimal witness returned",
+      "expectedDetector": "minimality check",
+      "status": "detected",
+      "detector": "tools/attack.mjs checkMinimality",
+      "detail": "non-minimal witness; shorter split: \u0660"
+    },
+    {
+      "id": "fix-js-preservation-dropped",
+      "label": "JavaScript preservation proof dropped from checkFix",
+      "expectedDetector": "rewrite test",
+      "status": "detected",
+      "detector": "test/fix.test.js",
+      "detail": "\u2716 both proofs are required: ^0(?![\\s\\S]) is portable, but it is no fix for ^\\d$ (26.2774ms)"
+    },
+    {
+      "id": "comment-tokenizer-regression",
+      "label": "Comment-tokenizer regression (first ) ends (?#...))",
+      "expectedDetector": "structure-aware challenge",
+      "status": "detected",
+      "detector": "tools/native-check.mjs structuredStrings",
+      "detail": "disagree on \"b1234\""
+    },
+    {
+      "id": "budget-cut-reported-same",
+      "label": "State budget cut-off reported as SAME instead of UNDECIDED",
+      "expectedDetector": "resource-limit test",
+      "status": "detected",
+      "detector": "test/hostile-input.test.js",
+      "detail": "\u2716 resource limits: state budget cut-off returns undecided, never same (6.961ms)"
+    },
+    {
+      "id": "stale-async-page",
+      "label": "Stale async answer shown in page after switching inputs",
+      "expectedDetector": "browser test",
+      "status": "excluded",
+      "detector": "test/browser.js",
+      "detail": "requires browser runner (/test/browser.html); covered by generation counter check"
+    },
+    {
+      "id": "tampered-evidence-digest",
+      "label": "Evidence digest recomputed after flipping an answer",
+      "expectedDetector": "evidence replay",
+      "status": "detected",
+      "detector": "tools/replay.mjs",
+      "detail": "FAIL  JavaScript on case 1, input U+11DE0: file says match, real JavaScript gives no match"
+    }
+  ]
+}
