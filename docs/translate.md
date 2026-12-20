@@ -131,3 +131,9 @@ matching Unicode 17.0) to confirm the stored results.
   proof passes over code units too.
 - A translation can be long: Python 3.14's `\w`, written for an engine with Unicode 17.0, carries
   about 30 ranges of letters that are new in 17.0. It is exact, not pretty.
+- A refusal means none of the forms tried passed, not that no equivalent exists. You can test a
+  hand-written form with `--js`, for example (on matching hosts only, not built into the translator):
+  - Legacy `^.$` (without `u`): `node src/cli.js --python 3.14 --no-u --js '^.$' '^[^\n\r\u2028\u2029\U00010000-\U0010ffff]\Z'`
+    (BMP scalars only, no `m`/`s` flags).
+  - Bare `\B` on a host where V8 matches inside an astral scalar (e.g. Node 24, not Chrome):
+    `node src/cli.js --python 3.14 --js '\B' '(?<=[A-Za-z0-9_])(?=[A-Za-z0-9_])|(?<![A-Za-z0-9_])(?![A-Za-z0-9_])|[\U00010000-\U0010ffff]'`.

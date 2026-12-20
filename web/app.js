@@ -104,18 +104,19 @@ for (const version of availablePythonVersions()) {
 }
 
 const tourList = $('#tour');
-const tourDone = new Set();
-TOUR.forEach((step, index) => {
+const tourButtons = [];
+TOUR.forEach((step) => {
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = step.label;
   button.addEventListener('click', () => {
-    tourDone.add(index);
+    for (const other of tourButtons) other.removeAttribute('aria-current');
     button.dataset.done = 'true';
-    button.setAttribute('aria-pressed', 'true');
+    button.setAttribute('aria-current', 'step');
     if (step.candidate) presetCandidate(step.pattern, step.candidate);
     setPattern(step.pattern, step.options, step.js);
   });
+  tourButtons.push(button);
   const item = document.createElement('li');
   item.append(button);
   tourList.append(item);
@@ -200,6 +201,10 @@ function setPattern(pattern, options = {}, js = '') {
   input.value = pattern;
   jsInput.value = js;
   showPairNote('');
+  const current = getOptions();
+  const hasOptions = Object.values(optionInputs).some((box) => box.checked) || current.mode !== 'search';
+  if (!hasOptions) $('#options-box').open = false;
+  if (!js) $('#pair-box').open = false;
   autoGrow();
   changed({ now: true });
   input.focus();

@@ -158,7 +158,7 @@ test('a feature with no proved translation is refused by name, never guessed', (
   }
   const big = translate(raw`\p{Lu}`, { from: 'javascript', python: '3.15' });
   assert.equal(big.verdict, 'undecided');
-  assert.match(big.refusal, /over the 4,096 this tool can prove/);
+  assert.match(big.refusal, /the exact Python class needs [\d,]+ characters; the limit is 4,096/);
   assert.equal(translate('(', { from: 'python', python: '3.15' }).verdict, 'wont-load');
   assert.equal(translate('a{2,1}', { from: 'javascript', python: '3.15' }).verdict, 'wont-load');
   // Found by FALSE_FRIENDS_FULL=1 translator fuzz: lone surrogates are outside the proof domain.
@@ -442,6 +442,9 @@ test('A3 (F13, F10, F05): Python literal output, scalar length gate and no refus
     cli('--python', '3.14', '--json', '--no-live', '--translate', 'js-to-python', '--no-u', raw`^.$`).stdout,
   );
   assert.equal(legacyRefused.ok, false);
+  assert.match(legacyRefused.refusal, /None of the forms tried passed; this input breaks the closest attempt/);
+  assert.match(legacyRefused.refusal, /Python 3\.14, no flags/);
+  assert.match(legacyRefused.refusal, /Try another candidate with --js/);
   assert.equal('attempt' in legacyRefused, false);
   assert.equal('translation' in legacyRefused, false);
   assert.ok(legacyRefused.refusal);
@@ -452,6 +455,7 @@ test('A3 (F13, F10, F05): Python literal output, scalar length gate and no refus
   assert.equal('attempt' in propRefused, false);
   assert.equal('translation' in propRefused, false);
   assert.ok(propRefused.refusal);
+  assert.match(propRefused.refusal, /the exact Python class needs [\d,]+ characters; the limit is 4,096/);
 });
 
 test('M3: live CLI translation runs the real engines when Python is installed', (t) => {

@@ -77,10 +77,20 @@ test('headline and census table match the committed census', () => {
   const table = section('Whole schemas').split('\n').filter((line) => line.startsWith('| ')).slice(1);
   assert.deepEqual(table, expected);
   const percent = Math.round(100 * different.length / c.rows.length);
+  const dollarOnly = different.filter((r) => r.causes.length === 1 && r.causes[0] === 'dollar').length;
+  const dollarPlusOther = different.filter((r) => r.causes.length > 1 && r.causes.includes('dollar')).length;
+  const noDollar = different.filter((r) => !r.causes.includes('dollar')).length;
+  const otherCauses = dollarPlusOther + noDollar;
+  assert.equal(dollarOnly, 815);
+  assert.equal(dollarPlusOther, 204);
+  assert.equal(noDollar, 66);
+  assert.equal(otherCauses, 270);
   const headline = '**In ' + fmt(c.files.read) + ' held-out SchemaStore schemas, ' + fmt(different.length)
     + ' of ' + fmt(c.rows.length) + ' distinct regexes (' + percent + '%) differed between Python '
-    + c.python + ' and JavaScript, and '
-    + (measures['Proved rewrites'] === different.length ? 'every one of them' : fmt(measures['Proved rewrites']))
+    + c.python + ' and JavaScript; the final-newline rule was the only identified cause for ' + fmt(dollarOnly)
+    + ', and ' + fmt(otherCauses) + ' had at least one other identified cause. '
+    + (measures['Proved rewrites'] === different.length ? 'Every one of the ' + fmt(different.length)
+      : fmt(measures['Proved rewrites']))
     + ' had a proved portable rewrite.**';
   assert.ok(readme.includes(headline), headline);
 });
@@ -142,6 +152,11 @@ test('F09, F12: trailing-newline note travels through all modes and tour names a
     const run = pipe(args);
     assert.match(run.stdout, /newline at the end of the input was removed/, args.join(' '));
   }
-  assert.match(readme, /click \*\*Digits only\?\*\* and press \*\*Translate\*\*/);
+  const tour = read('web/examples.js');
+  const translateBox = read('web/translate-box.js');
+  assert.ok(tour.includes("'1. A false friend'"), 'examples.js missing tour step 1');
+  assert.ok(translateBox.includes("Python's meaning, in JavaScript"), 'translate-box.js missing button');
+  assert.match(readme, /click \*\*1\. A false friend\*\* and press \*\*Python's meaning, in JavaScript\*\*/);
+  assert.doesNotMatch(readme, /Digits only\?/);
   assert.doesNotMatch(readme, /--schema my\.schema\.json/);
 });

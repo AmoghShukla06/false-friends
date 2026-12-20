@@ -33,7 +33,9 @@ export function reasonOf(report) {
   const language = report.from === 'python' ? 'Python' : 'JavaScript';
   if (report.verdict === 'wont-load') return `the ${language} engine rejects it`;
   if (report.verdict === 'refused') return 'no form keeps the meaning (counterexample shown)';
-  if (/over the 4,096/.test(report.refusal)) return 'the exact translation is over 4,096 characters';
+  if (/limit is 4,096|over the 4,096/.test(report.refusal)) {
+    return 'the exact translation is over 4,096 characters';
+  }
   return 'the proof did not finish';
 }
 

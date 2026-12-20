@@ -17,14 +17,14 @@ A regex can read the same in Python and JavaScript and still accept different st
   <img width="100%" src="docs/media/hero-light.svg" alt="^\d+$ is a false friend. The string 0 matches in both languages. U+0660 ARABIC-INDIC DIGIT ZERO matches in Python 3.14 and not in JavaScript: the shortest string that splits them. 0 followed by a newline also matches only in Python. The portable rewrite ^[0-9]+(?![\s\S]) is SAME, proved for every string two independent ways.">
 </picture>
 
-**In 1,048 held-out SchemaStore schemas, 1,085 of 1,277 distinct regexes (85%) differed between Python 3.14 and JavaScript, and every one of them had a proved portable rewrite.** [Census and method](docs/census.md)
+**In 1,048 held-out SchemaStore schemas, 1,085 of 1,277 distinct regexes (85%) differed between Python 3.14 and JavaScript; the final-newline rule was the only identified cause for 815, and 270 had at least one other identified cause. Every one of the 1,085 had a proved portable rewrite.** [Census and method](docs/census.md)
 
 **Of the 169 regex uses in CPython 3.14's standard library, 140 translate to JavaScript with a proof, including 32 that JavaScript cannot even load; the other 29 are refused by name. Run in both engines: 69,588 answers, 0 disagreements.** [Translation census](docs/translate.md)
 
 **Judging in five minutes**
 
 1. `npm run verify` runs the scorecard and ends `RESULT: ok` (or `npm test` for `fail 0`). No install, no build.
-2. `npm start`, open [localhost:8080](http://localhost:8080/) and follow the four-step tour (**A false friend**, **The proved fix**, **A wrong fix, refused**, **Two projects, one rule**); then click **Digits only?** and press **Translate** under the answer.
+2. `npm start`, open [localhost:8080](http://localhost:8080/) and follow the four-step tour (**A false friend**, **The proved fix**, **A wrong fix, refused**, **Two projects, one rule**); after step 4, click **1. A false friend** and press **Python's meaning, in JavaScript** under **Translate**.
 3. [Claims and proof](#claims-and-proof) names a test for every correctness claim.
 4. [Against hand-written tests](#against-hand-written-tests): 48 strings a careful tester might write catch 289 of the 1,085 real differences.
 

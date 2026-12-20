@@ -5,7 +5,7 @@ Every regex in 1,048 JSON Schemas from [SchemaStore](https://github.com/SchemaSt
 ## Headline
 
 - **1,085 of 1,277 distinct regexes (85.0%) accept a different set of strings in Python 3.14 than in JavaScript.** They are used 4,688 times, in 419 of the 508 schemas that have any regex.
-- 815 of the 1,085 differ only because Python's `$` also matches before a newline at the very end, so Python accepts `"abc\n"` where JavaScript rejects it. The other 270 differ for another reason as well: digits, `.`, spaces or word characters.
+- 815 of the 1,085 have Python's `$` (matching before a final newline) as the only identified cause. The other 270 have at least one other identified cause (204 have `$` plus another cause; 66 have no `$` cause).
 - A portable version, proved to mean the same in both languages and to keep JavaScript's meaning, was found for 1,085 of the 1,085.
 - Across all five runtimes (JavaScript, Python 3.12, 3.13, 3.14, 3.15), 131 regexes also change meaning from one Python version to another.
 - **Live check:** 21,980 strings shown by the tool were run in the real runtimes (Node, Python 3.12.10, Python 3.13.17, Python 3.14.11, Python 3.15.3). Disagreements with the tool: **0**.

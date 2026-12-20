@@ -69,7 +69,7 @@ function attempt(base, options) {
         call: target.call(text),
         changes: printer.changes, proof, samples: proof.samples, notes, config, targetConfig: target.config };
     }
-    kept = pickBestAttempt(kept, { proof });
+    kept = pickBestAttempt(kept, { proof, flags: target.flags });
   }
   return refused(base, kept);
 }
@@ -93,8 +93,12 @@ export function refused(base, kept) {
   }
   if (proof.verdict === 'different') {
     const side = proof.matchedBy === 'source' ? `only the ${base.from} pattern` : 'only the translation';
+    const targetName = base.to === 'python' ? `Python ${base.python}` : 'JavaScript';
+    const flagInfo = kept.flags ? `flags ${kept.flags}` : 'no flags';
+    const host = `${targetName}, ${flagInfo}`;
     return { ...base, ok: false, verdict: 'refused', witness: proof.witness, matchedBy: proof.matchedBy,
-      refusal: `No form keeps the meaning: on this string ${side} matches.` };
+      refusal: `None of the forms tried passed; this input breaks the closest attempt (${side} matches; `
+        + `${host}). Try another candidate with --js.` };
   }
   return { ...base, ok: false, verdict: 'undecided',
     refusal: `The proof did not finish: ${proof.reason ?? proof.feature}.` };
@@ -154,8 +158,10 @@ const MAX_TEXT = 4096;
 function prove(source, text, target, limits) {
   const length = Array.from(text).length;
   if (length > MAX_TEXT) {
-    return { verdict: 'too-long', reason: `the exact translation is ${length.toLocaleString('en')} characters, `
-      + `over the ${MAX_TEXT.toLocaleString('en')} this tool can prove` };
+    const lang = target.dialect.lang === 'python' ? 'Python' : 'JavaScript';
+    return { verdict: 'too-long', reason: `the exact ${lang} class needs ${length.toLocaleString('en')} `
+      + `characters; the limit is ${MAX_TEXT.toLocaleString('en')}. Keep the original rule or test another `
+      + 'candidate with --js' };
   }
   if (hasLoneSurrogate(text)) {
     return { verdict: 'not-supported', feature: 'lone surrogate characters in the pattern' };
