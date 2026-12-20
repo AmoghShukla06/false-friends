@@ -1,16 +1,16 @@
 {
   "node": "v24.15.0",
   "commits": [
-    "0ed72d9",
+    "52f1b34",
     "e35dd53"
   ],
   "files": {
     "docs/scorecard.json": {
-      "commit": "0ed72d9",
-      "sha256": "3e5d963ecd3f4e5a53ab59f0b14600aabee0b65bb5b221b3166dea370e08186b",
+      "commit": "52f1b34",
+      "sha256": "6b2155af4353f164574af253a0dab58ae92701c29a19a5317112f7578132904f",
       "headline": {
-        "checks": 629,
-        "passed": 627,
+        "checks": 634,
+        "passed": 632,
         "failed": 0
       }
     },

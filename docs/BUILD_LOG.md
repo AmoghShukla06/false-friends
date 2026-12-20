@@ -107,3 +107,19 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `f10cd3c` | 2026-12-20 17:08 | The local server refuses backslashes in paths on every system (CI on Linux and macOS found 404 where Windows gave 403). |
 | `82e911f` | 2026-12-20 20:21 | README: non-ASCII group names are compared now. |
 | `1218e9a` | 2026-12-20 20:44 | JavaScript repeated group names follow the running engine; whole suite passes on Node 22.24 and 24.15; CI gains a Node 22 job. |
+| `1170a92` | 2026-12-20 21:13 | One exit-code contract for `--schema` and `--diff-schema`: a live contradiction 4, a difference 1, an internal error 4, a pattern neither engine loads 3, one side only 2. |
+| `649cc8e` | 2026-12-20 21:20 | `--diff-schema` replays every finding and proposed repair in the real engines. |
+| `0ed72d9` | 2026-12-20 21:22 | Exhaustive check over a stated finite domain (grammar `exhaustive-v1`). |
+| `7a6cdca` | 2026-12-20 21:24 | Recorded scorecard from clean `0ed72d9` and synced README. |
+| `19a3549` | 2026-12-20 21:29 | `tools/attack.mjs --settle` reruns the one unchecked Python 3.15 translation with a 60 s limit. |
+| `bdfd458` | 2026-12-20 21:33 | Seven held-out attack families and `tools/heldout.mjs`. |
+| `e06b8cd` | 2026-12-20 21:33 | Held-out protocol (seeds, families, limits) committed before the run. |
+| `6853887` | 2026-12-20 23:20 | Pre-registered held-out run: 20,000 cases, 0 contradicted, 579 unchecked (engine timeouts, each listed). |
+| `92e92b3` | 2026-12-20 23:29 | Every skipped check names its reason and how to run it. |
+| `37bacf1` | 2026-12-20 23:42 | Mutation matrix closed: 16 detected, 0 survived, 0 excluded. |
+| `7db9d9d` | 2026-12-21 00:05 | Regression Lab in the page; a pattern that newly loads but disagrees is now a regression with a witness, in the CLI and the page. |
+| `745a53e` | 2026-12-21 00:12 | Tour step 3, two proofs and three tries; judge checks 11 and 12. |
+| `c02d7dc` | 2026-12-21 00:14 | README first screen quotes the two-step baseline (194 still failing), the exhaustive record and the held-out attack. |
+| `e35dd53` | 2026-12-21 00:17 | Release candidate: `docs/release.json` pins each evidence file's commit and hash; a test fails if `src/` or `tools/` changed after it. |
+| `37ede91` | 2026-12-21 02:05 | All evidence re-recorded on `e35dd53`: 0 contradicted in the attack, held-out and exhaustive runs; mutation matrix 16 of 16. |
+| `52f1b34` | 2026-12-21 02:08 | Release manifest for the new evidence; scorecard recorded from clean `52f1b34` (634 checks, 0 failed). |
