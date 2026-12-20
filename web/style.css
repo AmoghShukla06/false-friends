@@ -445,6 +445,40 @@ button.check:hover { background: var(--python); }
 }
 .candidate-proofs dt { font-weight: 600; }
 .candidate-proofs dd { margin: 0; overflow-wrap: anywhere; }
+/* ---- challenge this proof, break the model ---- */
+
+.challenge, .break-model {
+  margin-top: 1.6rem;
+  padding: 1.1rem 1.2rem;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+.challenge { border-left: 4px solid var(--same); }
+.break-model { border-left: 4px solid var(--different); }
+.challenge h3, .break-model h3 { margin: 0 0 0.3rem; font-size: 1.35rem; }
+.lab-intro { margin: 0 0 0.8rem; color: var(--muted); font-size: 0.92rem; max-width: 44em; }
+.lab-hint { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.82rem; }
+.challenge-row { display: flex; gap: 0.5rem 0.9rem; flex-wrap: wrap; align-items: flex-end; }
+.lab-field { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; color: var(--muted); }
+.challenge-chars { font-family: var(--mono); font-size: 0.95rem; min-width: 16rem; padding: 0.35rem 0.5rem; }
+.challenge-count { font-size: 0.9rem; color: var(--muted); padding-bottom: 0.45rem; }
+.challenge-result:empty, .break-result:empty { display: none; }
+.challenge-result, .break-result { margin-top: 0.9rem; }
+.challenge-verdict, .break-verdict, .break-said {
+  margin: 0 0 0.5rem; padding-left: 0.7rem; border-left: 4px solid var(--rule);
+}
+.challenge-verdict.held { border-color: var(--same); }
+.challenge-verdict.caught, .break-verdict.caught { border-color: var(--different); font-weight: 600; }
+.break-verdict.missed { border-color: var(--rule); }
+.challenge-tally { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 0.9rem; margin: 0;
+  font-size: 0.9rem; }
+.challenge-tally dt { font-weight: 600; }
+.challenge-tally dd { margin: 0; overflow-wrap: anywhere; }
+.break-verdict.caught { animation: caught 0.5s ease-out; }
+@keyframes caught { from { background: var(--different-tint); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .break-verdict.caught { animation: none; } }
+
 /* ---- translate ---- */
 
 .translate {

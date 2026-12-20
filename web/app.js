@@ -9,6 +9,7 @@ import { BrowserJavaScriptEngine, PyodideEngine } from './engines.js';
 import { EXAMPLES, TOUR, FIRST, SEMVER } from './examples.js';
 import { runtimesPanel } from './runtimes-panel.js';
 import { verdictEntry, rowsOf, VERDICT_WORDS } from './verdict-panel.js';
+import { proofLab } from './proof-lab.js';
 import { el } from './dom.js';
 import { setUpSchemaPanel } from './schema-panel.js';
 import { presetCandidate, clearCandidate } from './candidate-box.js';
@@ -384,8 +385,10 @@ function render(result, names = null) {
   // The verdict's reveal plays once per pattern, not again when the live checks redraw it.
   if (revealed !== token) entry.classList.add('arrive');
   revealed = token;
+  const getPython = () => (pythonState.state === 'ready' ? python : null);
+  const lab = proofLab(result, { javascript, pythonEngine: getPython, waitForPython });
+  if (lab) entry.append(lab);
   if (!result.pair && result.verdict !== 'error') {
-    const getPython = () => (pythonState.state === 'ready' ? python : null);
     entry.append(translateBox(result, getPython, { waitForPython }));
   }
   if (runtimesShown.token === token) entry.append(runtimesPanel(runtimesShown.report, runtimesLive));

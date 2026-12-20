@@ -258,3 +258,19 @@ test('the three copy formats give back the exact pattern: JSON, JavaScript and P
   }
   assert.equal(copyFormats(raw`^\d+$`).python, raw`r"^\d+$"`);
 });
+
+test('a hand-written fix whose proof cannot finish is UNDECIDED, never REFUSED, and keeps the reason', () => {
+  const report = judgeCandidate(raw`^\d+$`, 'a{1,10000000}', { python: '3.14' });
+  assert.equal(report.ok, false);
+  assert.equal(report.undecided, true);
+  assert.match(report.reason, /did not finish: a repeat count is above 1,000/);
+  const cli = spawnSync(process.execPath, ['src/cli.js', '--python', '3.14', '--no-live', raw`^\d+$`,
+    '--fix-candidate', 'a{1,10000000}'], { encoding: 'utf8', cwd: new URL('../', import.meta.url) });
+  assert.equal(cli.status, 2, cli.stdout + cli.stderr);
+  assert.match(cli.stdout, /^UNDECIDED\s/m);
+  assert.doesNotMatch(cli.stdout, /REFUSED/);
+  // A proof that found a string still refuses, whatever the other proof did.
+  const lossy = judgeCandidate(raw`^\d+$`, raw`^0(?![\s\S])`, { python: '3.14' });
+  assert.equal(lossy.undecided, undefined);
+  assert.equal(lossy.failed, 'unchanged');
+});

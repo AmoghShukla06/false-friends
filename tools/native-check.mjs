@@ -28,11 +28,14 @@ const SENTINELS = [
   String.fromCodePoint(0x00aa),
   ' ',
   '\r',
-  '_',
+  String.fromCodePoint(0x001c),
 ];
 
+// The worker must load whatever module type the parent process defaults to (a caller may run with
+// --input-type=module, which workers inherit), so it reaches worker_threads without require when it can.
 const JS_WORKER = `
-const { parentPort, workerData } = require('node:worker_threads');
+const threads = globalThis.process.getBuiltinModule?.('node:worker_threads') ?? require('node:worker_threads');
+const { parentPort, workerData } = threads;
 const { pattern, flags, strings } = workerData;
 try {
   const re = new RegExp(pattern, flags);
@@ -217,7 +220,7 @@ function jsFlags(options) {
 function runJsWorker(pattern, flags, strings, timeoutMs = JS_TIMEOUT_MS) {
   return new Promise((resolve) => {
     let settled = false;
-    const worker = new Worker(JS_WORKER, { eval: true, workerData: { pattern, flags, strings } });
+    const worker = new Worker(JS_WORKER, { eval: true, execArgv: [], workerData: { pattern, flags, strings } });
     const done = (value) => {
       if (settled) return;
       settled = true;

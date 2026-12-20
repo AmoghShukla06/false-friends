@@ -13,6 +13,7 @@ import { BrowserJavaScriptEngine, PyodideEngine } from '../web/engines.js';
 import { setUpSchemaPanel } from '../web/schema-panel.js';
 import { translateBox } from '../web/translate-box.js';
 import { candidateBox, presetCandidate, clearCandidate } from '../web/candidate-box.js';
+import { proofLab } from '../web/proof-lab.js';
 import { legacyRows } from './support/legacy-cases.js';
 import { jsFlags } from '../src/options.js';
 import { rows as optionRows } from './support/option-cases.js';
@@ -393,6 +394,64 @@ await check('a cached fix box takes a new shared fix, then clears when the link 
   clearCandidate();
   candidateBox(result);
   assert(second.querySelector('.candidate-input').value === '', 'cleared when #fix removed');
+});
+
+const labHooks = (py) => ({ javascript, pythonEngine: () => py, waitForPython: (cb) => { cb(py); return () => {}; } });
+const until = async (find) => {
+  for (let i = 0; i < 200 && !find(); i++) await new Promise((r) => setTimeout(r, 100));
+  return find();
+};
+
+await check('challenge this proof: the default strings run in both real engines and the proof holds', async () => {
+  const result = analyze('^[0-9]+(?![\\s\\S])', { python: '3.14' });
+  assert(result.verdict === 'same', `expected SAME, got ${result.verdict}`);
+  const lab = proofLab(result, labHooks(python));
+  assert(lab.querySelector('.challenge-count').textContent === '4,681 strings', 'same strings as the CLI');
+  lab.querySelector('.challenge button.check').click();
+  const verdict = await until(() => lab.querySelector('.challenge-verdict'));
+  assert(verdict && verdict.classList.contains('held'), `expected held, got ${verdict?.textContent}`);
+  assert(/4,681 strings/.test(verdict.textContent), verdict.textContent);
+});
+
+await check('challenge this proof: an engine that disagrees makes the page call the proof wrong', async () => {
+  const result = analyze('^0+(?![\\s\\S])', { python: '3.14' });
+  assert(result.verdict === 'same', `expected SAME, got ${result.verdict}`);
+  const never = async (p, strings) => ({ loads: true, results: strings.map(() => false) });
+  const liar = { name: 'Stub Python', check: never };
+  const lab = proofLab(result, labHooks(liar));
+  lab.querySelector('.challenge button.check').click();
+  const verdict = await until(() => lab.querySelector('.challenge-verdict'));
+  assert(verdict && verdict.classList.contains('caught'), `expected caught, got ${verdict?.textContent}`);
+  assert(/disagree with the proof: on "0"/.test(verdict.textContent), verdict.textContent);
+});
+
+await check('break the model: without Python\'s \\d the model says SAME, and the real engines catch it', async () => {
+  const result = analyze('^\\d+(?![\\s\\S])', { python: '3.14' });
+  const lab = proofLab(result, labHooks(python));
+  assert(lab.querySelector('.break-rule').value === 'digit', 'digit is the default rule');
+  lab.querySelector('.break-model button.check').click();
+  const verdict = await until(() => lab.querySelector('.break-verdict'));
+  assert(/says SAME/.test(lab.querySelector('.break-said').textContent), 'the broken model says SAME');
+  assert(verdict && verdict.classList.contains('caught'), `expected caught, got ${verdict?.textContent}`);
+  assert(/U\+0660/.test(verdict.textContent), verdict.textContent);
+});
+
+await check('editing an accepted fix withdraws the old verdict at once', async () => {
+  const result = {
+    pattern: '^\\d+$',
+    python: '3.14',
+    options: { ignoreCase: false, multiline: false, dotAll: false, ascii: false, legacy: false, mode: 'search' },
+  };
+  presetCandidate(result.pattern, '^[0-9]+(?![\\s\\S])');
+  const box = candidateBox(result);
+  const verdictText = () => box.querySelector('.candidate-verdict')?.textContent ?? '';
+  for (let i = 0; i < 100 && !verdictText(); i++) await new Promise((r) => setTimeout(r, 100));
+  assert(/^Accepted/.test(verdictText()), `expected Accepted first, got ${verdictText()}`);
+  const field = box.querySelector('.candidate-input');
+  field.value = '^[0-8]+(?![\\s\\S])';
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  assert(!box.querySelector('.candidate-verdict'), 'the old verdict must go as soon as the text changes');
+  assert(/Edited/.test(box.querySelector('.candidate-result').textContent), 'says the edit needs a new check');
 });
 
 await check('tour step 3 puts its hand-written fix in the shareable link', async () => {

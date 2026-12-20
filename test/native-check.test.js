@@ -13,7 +13,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyNativeChallenge } from '../src/cli-live.js';
-import { scanAlphabet } from '../tools/native-check.mjs';
+import { scanAlphabet, enumerateStrings } from '../tools/native-check.mjs';
+import * as pageChallenge from '../src/challenge.js';
+import { readFileSync } from 'node:fs';
 import { LIVE, VERSION } from './support/python.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -102,6 +104,45 @@ test('a literal-heavy pattern still meets the astral, newline and digit sentinel
     assert.ok(url.includes(sentinel), `missing U+${sentinel.codePointAt(0).toString(16)} in ${JSON.stringify(url)}`);
   }
   assert.deepEqual(url.slice(0, 3), ['h', String.fromCodePoint(0x1f600), 't']);
+});
+
+test('native-check.mjs still reaches JavaScript when the caller runs in ES module mode', (t) => {
+  if (!LIVE) return t.skip('live Python required');
+  const url = new URL('../tools/native-check.mjs', import.meta.url).href;
+  const code = `import { runNativeCheck } from ${JSON.stringify(url)};\n`
+    + `const r = await runNativeCheck('a', 'a', { python: ${JSON.stringify(VERSION)} });\n`
+    + 'console.log(r.status, r.reason ?? "");';
+  const run = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8', timeout: 20000 });
+  assert.equal(run.stdout.trim(), 'agreed', run.stdout + run.stderr);
+});
+
+test('the page challenge and native-check.mjs share one scan and enumeration, character for character', () => {
+  const copied = (path) => {
+    const text = readFileSync(join(ROOT, path), 'utf8');
+    const start = text.indexOf('function decodeEscape');
+    const tail = text.indexOf('export function enumerateStrings');
+    return text.slice(start, text.indexOf('\n}\n', tail) + 3);
+  };
+  assert.ok(copied('tools/native-check.mjs').length > 2000);
+  assert.equal(copied('src/challenge.js'), copied('tools/native-check.mjs'));
+  for (const pattern of ['^\\d+$', 'https?://[a-z0-9.-]+/[a-z]*$', ASTRAL_JS, ASTRAL_PY, '']) {
+    assert.deepEqual(pageChallenge.scanAlphabet([pattern]), scanAlphabet([pattern]), pattern);
+  }
+  const { alphabet, k } = pageChallenge.defaultChallenge([ASTRAL_JS]);
+  assert.deepEqual(pageChallenge.enumerateStrings(alphabet, k), enumerateStrings(alphabet, k));
+  assert.equal(pageChallenge.enumerateStrings(alphabet, k).length, 4681);
+});
+
+test('the page alphabet field reads back what it writes, and refuses what it cannot read', () => {
+  const { alphabet } = pageChallenge.defaultChallenge(['^\\d+$']);
+  const text = pageChallenge.alphabetText(alphabet);
+  assert.match(text, /^[\x20-\x7e]+$/);
+  assert.deepEqual(pageChallenge.parseAlphabet(text).alphabet, alphabet);
+  assert.match(pageChallenge.parseAlphabet('ab').error, /not one character/);
+  assert.match(pageChallenge.parseAlphabet('').error, /at least one/);
+  assert.match(pageChallenge.parseAlphabet('a b c d e f g h i j k l m').error, /at most 12/);
+  const answers = pageChallenge.compareAnswers(['x', 'y', 'z'], [true, false, true], [true, true, false]);
+  assert.deepEqual(answers, { checked: 3, disagreements: 2, first: { text: 'y', python: false, javascript: true } });
 });
 
 test('applyNativeChallenge turns a contradicted SAME into ERROR and reports agreement', async () => {

@@ -214,7 +214,9 @@ export function renderCandidate(report) {
     return out.text();
   }
   const verdict = report.ok ? 'it passes both proofs: a safe portable version' : report.reason;
-  out.row(report.ok ? 'ACCEPTED' : report.undecidable ? 'NOT SUPPORTED' : 'REFUSED', verdict);
+  const unsure = report.undecided ? 'UNDECIDED' : report.undecidable ? 'NOT SUPPORTED' : null;
+  const head = report.ok ? 'ACCEPTED' : unsure ?? 'REFUSED';
+  out.row(head, verdict);
   const proofs = describeProofs(report);
   out.row('proof 1', proofs.agree);
   out.row('proof 2', proofs.unchanged);

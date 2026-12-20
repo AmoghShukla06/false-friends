@@ -403,9 +403,7 @@ async function checkCandidate(pattern, options, version, config, notes = []) {
   if (report.undecidable) return 2;
   if (report.refusal) return 3;
   if (report.ok) return 0;
-  const proofs = [report.proofs.agree, report.proofs.javascriptUnchanged];
-  const undecided = proofs.some((p) => p.verdict === 'undecided' || p.verdict === 'not-supported');
-  return undecided ? 2 : 1;
+  return report.undecided ? 2 : 1;
 }
 
 // The strings behind each proof, run in the real engines: the original and the candidate in

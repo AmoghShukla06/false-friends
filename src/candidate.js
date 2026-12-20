@@ -43,8 +43,31 @@ export function judgeCandidate(original, candidate, { python, config = {}, limit
     return { ...base, ok: false, suggested, proofs, failed: 'agree', reason: `The candidate ${what}.`,
       undecidable: agreeVerdict === 'not-supported' };
   }
-  const failed = proofs.ok ? undefined : agreeVerdict === 'same' ? 'unchanged' : 'agree';
-  return { ...base, ok: proofs.ok, suggested, proofs, failed, reason: proofs.reason };
+  if (proofs.ok) return { ...base, ok: true, suggested, proofs };
+  return { ...base, ok: false, suggested, proofs, ...unresolved(proofs) };
+}
+
+// A proof that found a string is a refusal, whichever proof it was. Only when neither proof found
+// one is the candidate undecided (a proof did not finish) or not supported, never refused.
+function unresolved(proofs) {
+  const { agree, javascriptUnchanged: unchanged } = proofs;
+  if (agree.verdict === 'different') return { failed: 'agree', reason: proofs.reason };
+  if (unchanged.verdict === 'different') {
+    return { failed: 'unchanged', reason: unchangedReason(unchanged) };
+  }
+  const failed = agree.verdict === 'same' ? 'unchanged' : 'agree';
+  if (unchanged.verdict === 'not-supported' && agree.verdict === 'same') {
+    return { failed, reason: proofs.reason, undecidable: true };
+  }
+  const open = [agree, unchanged].some((p) => p.verdict === 'undecided');
+  return { failed, reason: proofs.reason, ...(open ? { undecided: true } : {}) };
+}
+
+function unchangedReason(unchanged) {
+  const when = unchanged.acceptedBy === 'original'
+    ? 'matched before and would not now'
+    : 'would match now and did not before';
+  return `It would change what JavaScript accepts: ${showString(unchanged.witness)} ${when}.`;
 }
 
 function featureOf(candidate, python, config) {
@@ -64,7 +87,7 @@ function agreeLine(agree, python) {
     const side = agree.matchedBy === 'python' ? `Python ${python}` : 'JavaScript';
     return `failed: they split on ${showString(agree.witness)} (only ${side} matches it)`;
   }
-  if (agree.verdict === 'undecided') return 'did not finish: the search ran out of budget';
+  if (agree.verdict === 'undecided') return `did not finish: ${agree.reason ?? 'the search ran out of budget'}`;
   const words = { 'wont-load': "it won't load in both", 'not-supported': 'it uses a feature not supported yet' };
   return `not reached: ${words[agree.verdict] ?? agree.verdict}`;
 }
@@ -77,7 +100,7 @@ function unchangedLine(unchanged) {
       : 'matches now and did not before';
     return `failed: ${showString(unchanged.witness)} ${when}`;
   }
-  if (unchanged.verdict === 'undecided') return 'did not finish: the search ran out of budget';
+  if (unchanged.verdict === 'undecided') return `did not finish: ${unchanged.reason ?? 'the search ran out of budget'}`;
   if (unchanged.verdict === 'not-supported') return `not reached: the candidate uses ${unchanged.feature}`;
   return 'not reached: the candidate could not be read as JavaScript';
 }

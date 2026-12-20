@@ -12,6 +12,10 @@ import { matcher } from '../src/backward.js';
 import { Alphabet, setsOf } from '../src/machine.js';
 import { showString } from '../src/format.js';
 import { DIFFERENT, WONT_LOAD } from './answer-key.js';
+import { brokenVerdict, breakableFor, BREAKABLE, BREAK_EXAMPLES } from '../src/sabotage.js';
+import { analyze } from '../src/analyze.js';
+import { runNativeCheck } from '../tools/native-check.mjs';
+import { LIVE, VERSION } from './support/python.js';
 
 const FIELDS = ['dollar', 'digit', 'word', 'space', 'dot', 'wordChars', 'emptyNonBoundaryFails'];
 const describeDialect = (d) => FIELDS.map((f) => (typeof d[f] === 'object' ? d[f].key() : String(d[f]))).join('|');
@@ -91,4 +95,27 @@ test('M2: negated Unicode property escape inside brackets stays negated', (t) =>
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, /DIFFERENT\s+Python 3\.14 matches, JavaScript does not/);
   assert.match(r.stdout, /U\+11DE0/);
+});
+
+// The page's "Break the model" uses the same switch. For each rule a visitor can break there, one
+// example where the broken model wrongly says SAME, and the bounded native challenge (the page's and
+// the CLI's strings) must catch it in the real engines.
+test('every rule the page lets a visitor break gives a wrong SAME that the real engines catch', async (t) => {
+  assert.deepEqual(BREAKABLE.map((r) => r.key).sort(), Object.keys(BREAK_EXAMPLES).sort());
+  assert.throws(() => brokenVerdict('a', { python: VERSION }, 'nope'), /unknown rule/);
+  assert.equal(brokenVerdict('^[0-9]+(?![\\s\\S])', { python: VERSION }, 'digit').applies, false);
+  assert.deepEqual(breakableFor('3.14').map((r) => r.key), ['dollar', 'digit', 'word', 'space', 'dot', 'boundary']);
+  assert.ok(breakableFor('3.12').some((r) => r.key === 'emptyNonBoundary'));
+  for (const [rule, pattern] of Object.entries(BREAK_EXAMPLES)) {
+    const broken = brokenVerdict(pattern, { python: VERSION }, rule);
+    if (!broken.applies) {
+      t.diagnostic(`${rule}: Python ${VERSION} already reads it as JavaScript does`);
+      continue;
+    }
+    assert.equal(analyze(pattern, { python: VERSION }).verdict, 'different', `${rule}: the sound model differs`);
+    assert.equal(broken.verdict, 'same', `${rule}: the broken model says SAME on ${pattern}`);
+    if (!LIVE) continue;
+    const report = await runNativeCheck(pattern, pattern, { python: VERSION });
+    assert.equal(report.status, 'disagree', `${rule}: the real engines catch it (${report.reason ?? ''})`);
+  }
 });

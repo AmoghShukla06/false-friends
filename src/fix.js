@@ -158,6 +158,7 @@ export function checkFix(original, candidate, version, limits, { analyze, compar
   // Proof 1: the two languages agree on the candidate.
   const result = analyze(candidate, { ...config, python: version, limits, explain: false, fix: false });
   const agree = { verdict: result.verdict, proof: result.proof, states: result.states };
+  if (result.reason) agree.reason = result.reason;
   if (result.verdict === 'different') Object.assign(agree, { witness: result.witness, matchedBy: result.matchedBy });
 
   // Proof 2: JavaScript reads the candidate exactly as it read the original.
@@ -187,7 +188,10 @@ function agreeFailure(result, version) {
   if (result.verdict === 'different') {
     return `Python ${version} and JavaScript would still disagree, for example on ${showString(result.witness)}.`;
   }
-  if (result.verdict === 'undecided') return 'The proof that both languages agree on it did not finish in time.';
+  if (result.verdict === 'undecided') {
+    const why = result.reason ?? 'the search ran out of budget';
+    return `The proof that both languages agree on it did not finish: ${why}.`;
+  }
   return 'The rewritten pattern does not load in both languages.';
 }
 
@@ -199,7 +203,8 @@ function unchangedFailure(unchanged) {
     return `It would change what JavaScript accepts: ${showString(unchanged.witness)} ${when}.`;
   }
   if (unchanged.verdict === 'undecided') {
-    return "The proof that JavaScript's meaning is unchanged did not finish in time.";
+    return "The proof that JavaScript's meaning is unchanged did not finish: "
+      + `${unchanged.reason ?? 'the search ran out of budget'}.`;
   }
   if (unchanged.verdict === 'not-supported') {
     return `The rewritten pattern uses ${unchanged.feature}, not supported yet.`;

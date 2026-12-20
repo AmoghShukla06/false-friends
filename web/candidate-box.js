@@ -110,6 +110,13 @@ function build(result) {
     event.preventDefault();
     check();
   });
+  // A verdict belongs to the text it was given. Editing that text withdraws it at once, and a check
+  // still running for the old text is stopped, so an old "Accepted" never sits beside new text.
+  field.addEventListener('input', () => {
+    if (!out.hasChildNodes() && worker === null) return;
+    stop();
+    out.replaceChildren(el('p', 'note', 'Edited: press Check my fix to prove this version.'));
+  });
   if (preset?.pattern === result.pattern) {
     const value = preset.candidate;
     preset = null;
@@ -119,10 +126,12 @@ function build(result) {
 }
 
 function verdict(report, use) {
-  const head = el('p', `candidate-verdict ${report.ok ? 'accepted' : 'refused'}`);
-  // The same labels as the CLI: a pattern that cannot be compared yet is not a refused fix.
+  // The same labels as the CLI: a pattern that cannot be compared yet, or a proof that did not
+  // finish, is not a refused fix.
   const unsure = { 'not-supported': 'Not supported', undecided: 'Undecided' }[report.originalVerdict]
-    ?? (report.undecidable ? 'Not supported' : null);
+    ?? (report.undecided ? 'Undecided' : report.undecidable ? 'Not supported' : null);
+  const tone = report.ok ? 'accepted' : unsure ? 'unsure' : 'refused';
+  const head = el('p', `candidate-verdict ${tone}`);
   head.append(el('strong', null, report.ok ? 'Accepted' : unsure ?? 'Refused'), ' ');
   head.append(report.ok ? 'It passes both proofs: a safe portable version.' : report.refusal ?? report.reason);
   const nodes = [head];
