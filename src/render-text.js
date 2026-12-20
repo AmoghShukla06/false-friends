@@ -380,7 +380,10 @@ function schemaDiffEntry(entry, row) {
     row('', `witness: ${describe(entry.witness)} (${entry.matchedBy} only)`);
   }
   if (entry.live) {
-    row('', entry.live.agrees ? 'run live: engines confirm' : 'run live: ENGINE DISAGREEMENT');
+    const msg = !entry.live.agrees
+      ? 'run live: ENGINE DISAGREEMENT'
+      : entry.live.partial ? `run live: ${entry.live.note ?? 'partial'}` : 'run live: engines confirm';
+    row('', msg);
   }
   if (entry.reason ?? entry.feature) row('', entry.reason ?? entry.feature);
   if (entry.suggestedFix) row('', `portable: ${shorten(entry.suggestedFix)}`);

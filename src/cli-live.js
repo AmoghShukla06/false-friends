@@ -169,30 +169,94 @@ export async function checkSchemaLive(report, version) {
   }
 }
 
-/** Replay every new-disagreement witness from --diff-schema live in Node and Python. */
+async function replayDiffFinding(cat, f, before, after, { javascript, python }) {
+  const needPy = cat !== 'javascriptChanged';
+  const needJs = cat !== 'pythonChanged';
+  const [jsOld, jsNew] = needJs
+    ? await Promise.all([javascript.check(before, [f.witness]), javascript.check(after, [f.witness])])
+    : [null, null];
+  const pyOld = needPy && python ? await python.check(before, [f.witness], {}) : null;
+  const pyNew = needPy && python ? await python.check(after, [f.witness], {}) : null;
+  const jsOk = !needJs || (jsOld.loads && jsNew.loads
+    && jsOld.results[0] === f.old.javascript && jsNew.results[0] === f.new.javascript);
+  const pyOk = !needPy || !python || (pyOld.loads && pyNew.loads
+    && pyOld.results[0] === f.old.python && pyNew.results[0] === f.new.python);
+  return {
+    agrees: jsOk && pyOk,
+    partial: needPy && !python,
+    old: { python: pyOld?.results?.[0] ?? null, javascript: jsOld?.results?.[0] ?? null },
+    new: { python: pyNew?.results?.[0] ?? null, javascript: jsNew?.results?.[0] ?? null },
+  };
+}
+
+async function replaySuggestedFix(original, candidate, witnesses, { javascript, python }) {
+  const strings = [...new Set([...witnesses.filter((w) => typeof w === 'string'), ...PROBES])];
+  const [origJs, fixJs] = await Promise.all([
+    javascript.check(original, strings),
+    javascript.check(candidate, strings),
+  ]);
+  const fixPy = python ? await python.check(candidate, strings, {}) : null;
+  const jsLoaded = origJs.loads && fixJs.loads;
+  const proof2Ok = jsLoaded && strings.every((_, i) => origJs.results[i] === fixJs.results[i]);
+  const proof1Ok = !python || (fixJs.loads && fixPy.loads
+    && strings.every((_, i) => fixJs.results[i] === fixPy.results[i]));
+  return { agrees: proof1Ok && proof2Ok, partial: !python, checked: strings.length };
+}
+
+/**
+ * Replay every finding with a witness and every suggested repair from --diff-schema.
+ * Missing Python is marked partial (never confirmed).
+ */
+export async function evaluateSchemaDiffLive(report, version, { javascript, python }) {
+  const missingNote = `partial: Python ${version.version} not available`;
+  for (const entry of report.entries) {
+    const hasFindings = entry.findings && Object.keys(entry.findings).length > 0;
+    const isAddedDiff = entry.status === 'added' && entry.verdict === 'different' && entry.witness !== undefined;
+    if (!hasFindings && !isAddedDiff && !entry.suggestedFix) continue;
+    let agrees = true;
+    let partial = false;
+    const live = {};
+    if (hasFindings) {
+      live.findings = {};
+      for (const [cat, f] of Object.entries(entry.findings)) {
+        const res = await replayDiffFinding(cat, f, entry.before, entry.after, { javascript, python });
+        live.findings[cat] = res;
+        if (!res.agrees) agrees = false;
+        if (res.partial) partial = true;
+      }
+      // Keep top-level old/new mirrors for newDisagreement backwards compatibility.
+      if (live.findings.newDisagreement) {
+        live.old = live.findings.newDisagreement.old;
+        live.new = live.findings.newDisagreement.new;
+      }
+    }
+    if (isAddedDiff) {
+      const js = await javascript.check(entry.after, [entry.witness]);
+      const py = python ? await python.check(entry.after, [entry.witness], {}) : null;
+      const wantPy = entry.matchedBy === 'python';
+      const jsOk = js.loads && js.results[0] === !wantPy;
+      const pyOk = !python || (py.loads && py.results[0] === wantPy);
+      live.added = { python: py?.results?.[0] ?? null, javascript: js.results?.[0] ?? null, agrees: jsOk && pyOk };
+      if (!live.added.agrees) agrees = false;
+      if (!python) partial = true;
+    }
+    if (entry.suggestedFix) {
+      const orig = entry.after;
+      const witnesses = [entry.witness, entry.findings?.newDisagreement?.witness];
+      live.fix = await replaySuggestedFix(orig, entry.suggestedFix, witnesses, { javascript, python });
+      if (!live.fix.agrees) agrees = false;
+      if (live.fix.partial) partial = true;
+    }
+    entry.live = { ...live, agrees, partial, ...(partial ? { note: missingNote } : {}) };
+  }
+}
+
+/** Replay every witness and suggested repair from --diff-schema live in Node and Python. */
 export async function checkSchemaDiffLive(report, version) {
-  const regressions = report.entries.filter((e) => e.findings?.newDisagreement);
-  if (!regressions.length) return;
   const javascript = new JavaScriptEngine();
   const python = await startPython(version.install);
   try {
-    for (const entry of regressions) {
-      const f = entry.findings.newDisagreement;
-      const [jsOld, jsNew] = await Promise.all([
-        javascript.check(entry.before, [f.witness]),
-        javascript.check(entry.after, [f.witness]),
-      ]);
-      const pyOld = python ? await python.check(entry.before, [f.witness], {}) : null;
-      const pyNew = python ? await python.check(entry.after, [f.witness], {}) : null;
-      const agrees = jsOld.results?.[0] === f.old.javascript
-        && jsNew.results?.[0] === f.new.javascript
-        && (!python || (pyOld.results?.[0] === f.old.python && pyNew.results?.[0] === f.new.python));
-      entry.live = {
-        old: { python: pyOld?.results?.[0] ?? null, javascript: jsOld.results?.[0] ?? null },
-        new: { python: pyNew?.results?.[0] ?? null, javascript: jsNew.results?.[0] ?? null },
-        agrees,
-      };
-    }
+    await evaluateSchemaDiffLive(report, version, { javascript, python });
   } finally {
     python?.stop();
     javascript.stop();

@@ -8,6 +8,9 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { judgeClaim, runAttack } from '../tools/attack.mjs';
+import { evaluateSchemaDiffLive } from '../src/cli-live.js';
+import { JavaScriptEngine, PythonEngine, findPythons } from '../src/engines.js';
+import { renderSchemaDiff } from '../src/render-text.js';
 import { LIVE, VERSION } from './support/python.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -112,3 +115,69 @@ test('negative control: fixes and translations whose engines time out are counte
   assert.ok(row.translationsUnchecked > 0, `translations unchecked ${row.translationsUnchecked}`);
   assert.equal(summary.contradictions.length, 0);
 });
+
+test('negative control: diff live replay catches corruption in every category and marks missing Python partial',
+  async (t) => {
+    const zero = String.fromCodePoint(0x0660);
+    const js = new JavaScriptEngine();
+    const pyInstall = LIVE ? findPythons(VERSION).next().value : null;
+    const py = pyInstall ? new PythonEngine(pyInstall) : null;
+    try {
+      if (py) await py.ready();
+      const missingPyReport = {
+        python: VERSION,
+        summary: { newDisagreement: 1 },
+        problems: [],
+        entries: [{
+          path: '/pattern',
+          before: '^[0-9]+(?![\\s\\S])',
+          after: '^\\d+$',
+          findings: {
+            newDisagreement: { witness: zero, old: { python: false, javascript: false },
+              new: { python: true, javascript: false } },
+          },
+        }],
+      };
+      await evaluateSchemaDiffLive(missingPyReport, { version: VERSION }, { javascript: js, python: null });
+      assert.equal(missingPyReport.entries[0].live.agrees, true);
+      assert.equal(missingPyReport.entries[0].live.partial, true);
+      assert.match(missingPyReport.entries[0].live.note, new RegExp(`partial: Python ${VERSION} not available`));
+      const rendered = renderSchemaDiff('a.json', 'b.json', missingPyReport);
+      assert.match(rendered, /partial: Python/);
+      assert.doesNotMatch(rendered, /engines confirm/);
+
+      if (!py) return t.skip('live Python required for full diff replay negative controls');
+      const cases = [
+        ['resolvedDisagreement', {
+          path: '/p', before: '^\\d+$', after: '^[0-9]+(?![\\s\\S])',
+          findings: { resolvedDisagreement: { witness: zero, old: { python: false, javascript: false },
+            new: { python: false, javascript: false } } },
+        }],
+        ['pythonChanged', {
+          path: '/p', before: '^a(?![\\s\\S])', after: '^b(?![\\s\\S])',
+          findings: { pythonChanged: { witness: 'a', old: { python: false, javascript: true },
+            new: { python: false, javascript: false } } },
+        }],
+        ['javascriptChanged', {
+          path: '/p', before: '^a(?![\\s\\S])', after: '^b(?![\\s\\S])',
+          findings: { javascriptChanged: { witness: 'a', old: { python: true, javascript: false },
+            new: { python: false, javascript: false } } },
+        }],
+        ['added DIFFERENT', {
+          path: '/p', status: 'added', after: '^\\d+$', verdict: 'different',
+          witness: zero, matchedBy: 'javascript',
+        }],
+        ['suggestedFix broken', {
+          path: '/p', status: 'changed', after: '^\\d+$', suggestedFix: '^0(?![\\s\\S])',
+        }],
+      ];
+      for (const [label, entry] of cases) {
+        const rep = { python: VERSION, summary: {}, problems: [], entries: [entry] };
+        await evaluateSchemaDiffLive(rep, { version: VERSION }, { javascript: js, python: py });
+        assert.equal(entry.live.agrees, false, `${label} must disagree`);
+      }
+    } finally {
+      py?.stop();
+      js.stop();
+    }
+  });
