@@ -246,4 +246,11 @@ test('composed attacks: the recorded sweep adds up, covers every Python and foun
     assert.equal(row.contradicted, 0, python);
   }
   assert.deepEqual(attackPatterns(3, DEFAULT_SEED, '3.14'), attackPatterns(3, DEFAULT_SEED, '3.14'), 'seeded');
+  const rows = Object.values(record.pythons);
+  const total = (key) => rows.reduce((n, row) => n + row[key], 0);
+  const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes(`**${(record.count * rows.length).toLocaleString('en')} composed attacks`), 'README total');
+  assert.ok(readme.includes(`all ${total('agreed').toLocaleString('en')} SAME, DIFFERENT and won't-load claims`));
+  const attacks = (record.count * rows.length).toLocaleString('en');
+  assert.ok(readme.includes(`${total('other').toLocaleString('en')} of ${attacks}`));
 });

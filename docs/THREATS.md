@@ -26,6 +26,20 @@ False Friends inspects untrusted regular expressions, JSON Schemas, shared page 
 - **How found:** an ordered token-pair sweep of the interior model against V8 across `u`, `um`, and legacy (16 mismatches in 2,762,535 comparisons) and independently reproducible via `tools/native-check.mjs`.
 - **Fix and guards:** `src/interior.js` now requires `node.fromLookahead === true` and wraps all Boolean results in `Boolean(...)`. Pinned by `test/pairs.test.js` (`contradictory dollar lookaheads at astral interior`), the permanent sweep in `test/small-world.test.js` (`2,774,893` comparisons, `0` mismatches), and the standalone/wired challenge in `test/native-check.test.js` (which turns the old `58a2999` false `SAME` into `ERROR` exit `4`).
 
+## The model is ours: how it is checked from outside
+
+Every SAME rests on False Friends' own parser, machines and Unicode tables, and its two search methods share them. These checks do not:
+
+| Check | What it shares with the solver | What it covers | Evidence |
+|---|---|---|---|
+| Every character | Nothing: each class is compared with what the real engine accepts | All 1,112,064 Unicode scalars, per Python version | [every-character.test.js](../test/every-character.test.js) |
+| Small world | Nothing at the judging end: the real engines answer every string | Thousands of generated patterns on all 585 strings of length 0 to 3, plus 2,774,893 astral-interior comparisons | [small-world.test.js](../test/small-world.test.js) |
+| Native challenge | Nothing: `tools/native-check.mjs` imports no `src/` file | Every short string over the pattern's letters, sentinels and fold partners, on each live SAME (CLI and page) | [native-check.test.js](../test/native-check.test.js) |
+| Composed attacks | Only the verdict under test | 4,000 seeded attacks across Python 3.12 to 3.15; 3,598 claims judged, 0 contradicted | [attack.json](attack.json), [attack.mjs](../tools/attack.mjs) |
+| Census | Nothing at the judging end | 21,980 live answers on 1,277 real SchemaStore regexes | [census.json](census.json) |
+
+The challenges are finite: a feature combination none of them generates could still split the engines. That is why every SAME a user sees can be challenged again, with their own characters, in the page.
+
 ## Out of scope
 
 - False Friends is **not** a production regex sandbox or WAF; do not expose the CLI or local server as a public multi-tenant service.

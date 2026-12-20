@@ -1,0 +1,45 @@
+{
+  "commit": "d8f0b93",
+  "node": "v24.15.0",
+  "seed": 20261220,
+  "count": 1000,
+  "pythons": {
+    "3.12": {
+      "same": 293,
+      "different": 532,
+      "wont-load": 85,
+      "other": 90,
+      "agreed": 910,
+      "contradicted": 0,
+      "unchecked": 0
+    },
+    "3.13": {
+      "same": 301,
+      "different": 534,
+      "wont-load": 80,
+      "other": 85,
+      "agreed": 915,
+      "contradicted": 0,
+      "unchecked": 0
+    },
+    "3.14": {
+      "same": 321,
+      "different": 517,
+      "wont-load": 57,
+      "other": 105,
+      "agreed": 895,
+      "contradicted": 0,
+      "unchecked": 0
+    },
+    "3.15": {
+      "same": 288,
+      "different": 520,
+      "wont-load": 70,
+      "other": 122,
+      "agreed": 878,
+      "contradicted": 0,
+      "unchecked": 0
+    }
+  },
+  "contradictions": []
+}
