@@ -91,6 +91,72 @@ export function attackPatterns(count, seed = DEFAULT_SEED, python = '3.14') {
   return out;
 }
 
+function makeHeldoutFamily(rnd, family, python) {
+  const pick = (list) => list[Math.floor(rnd() * list.length)];
+  const tail = pick(['a', 'b', '0', 'ab', '1234', 'x']);
+  const base = { python, ignoreCase: false, multiline: false, dotAll: false, legacy: false, mode: 'search' };
+  if (family === 0) {
+    // 1. Python comments with escaped delimiters inside alternation.
+    const c = pick([`(?#\\)(a|)${tail}`, `(?#\\\\)${tail}`, `(?#a\\)${tail}`, `(?#\\))`]);
+    return { pattern: `^(?:${c}|${tail})`, options: base };
+  }
+  if (family === 1) {
+    // 2. Non-ASCII and decomposed group names.
+    const name = pick([`caf${ch(0x00e9)}`, `e${ch(0x0301)}`, `a${ch(0x200c)}`, `n${ch(0x0308)}`, `a${ch(0x30fb)}`]);
+    return { pattern: `(?P<${name}>${pick(['a', '\\d', tail])})`, options: base };
+  }
+  if (family === 2) {
+    // 3. Lookbehind with astral characters under JavaScript without u.
+    const astral = pick([ch(0x1f600), ch(0x10d40), `[${ch(0x1f600)}a]`]);
+    return {
+      pattern: `${pick(['(?<=', '(?<!'])}${astral})${pick(['a', '0', '.'])}`,
+      options: { ...base, legacy: true, ignoreCase: rnd() < 0.3 },
+    };
+  }
+  if (family === 3) {
+    // 4. Case-insensitive matching with Unicode \b.
+    const letter = pick([ch(0x017f), ch(0x212a), ch(0x00e9), ch(0x0130), ch(0x0131), 'k', 's']);
+    return {
+      pattern: `\\b${letter}${pick(['', 'a', '+'])}\\b`,
+      options: { ...base, ignoreCase: true, legacy: rnd() < 0.3 },
+    };
+  }
+  if (family === 4) {
+    // 5. Negative lookahead with the final newline under multi-line.
+    const head = pick(['^', '', 'a', '\\w+']);
+    const look = pick(['(?!.*\\n$)', '(?!\\n$)', '(?!$)', '(?!.*\\r?$)']);
+    return { pattern: `${head}${look}${pick(['.*', 'a', '$', ''])}`, options: { ...base, multiline: true } };
+  }
+  if (family === 5) {
+    // 6. Empty alternatives inside nested repeats.
+    const inner = pick(['(|a)', '(a|)', '(a||b)', '(|\\d)']);
+    return { pattern: `^(?:${inner}+)${pick(['*', '+', '?'])}${pick(['$', '', 'a'])}`, options: base };
+  }
+  // 7. Unsupported syntax mixed with malformed syntax (classification order).
+  const pat = pick(['(a)\\1(', '(?i)[z-a]', '(?<n>a)\\k<n>(', '(?#unclosed\\', '(?(1)a|b)[', '\\p{L}[']);
+  return { pattern: pat, options: base };
+}
+
+/** Held-out generator combining all seven targeted families with composed attacks. */
+export function heldoutPatterns(count, seed, python = '3.14') {
+  const rnd = random(seed);
+  const pick = (list) => list[Math.floor(rnd() * list.length)];
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    if (i % 2 === 0) out.push(makeHeldoutFamily(rnd, Math.floor(i / 2) % 7, python));
+    else {
+      out.push({
+        pattern: makePattern(rnd),
+        options: {
+          python, ignoreCase: rnd() < 0.5, multiline: rnd() < 0.25, dotAll: rnd() < 0.25, legacy: rnd() < 0.3,
+          mode: pick(['search', 'search', 'match', 'fullmatch']),
+        },
+      });
+    }
+  }
+  return out;
+}
+
 /** The challenge characters for a pattern: its letters, their case partners and the classic splitters. */
 export function challengeAlphabet(pattern, limit = 12) {
   const out = [];
@@ -279,8 +345,11 @@ export async function judgeClaim(result, pattern, options, hooks = {}) {
 }
 
 /** Run count attacks per Python version and judge every claim (plus fixes and translations). */
-export async function runAttack({ count = 1000, seed = DEFAULT_SEED, pythons = ['3.14'], onDone, hooks = {} } = {}) {
-  const summary = { seed, count, pythons: {}, contradictions: [] };
+export async function runAttack({
+  count = 1000, seed = DEFAULT_SEED, pythons = ['3.14'], onDone, hooks = {}, heldout = false,
+} = {}) {
+  const gen = heldout ? heldoutPatterns : attackPatterns;
+  const summary = { seed, count, heldout, pythons: {}, contradictions: [], uncheckedDetails: [] };
   for (const [index, python] of pythons.entries()) {
     const row = {
       same: 0, different: 0, 'wont-load': 0, other: 0,
@@ -289,11 +358,14 @@ export async function runAttack({ count = 1000, seed = DEFAULT_SEED, pythons = [
       fixesAgreed: 0, fixesContradicted: 0, fixesUnchecked: 0,
       translationsAgreed: 0, translationsContradicted: 0, translationsUnchecked: 0,
     };
-    for (const { pattern, options } of attackPatterns(count, seed + index, python)) {
+    for (const { pattern, options } of gen(count, seed + index, python)) {
       const result = analyze(pattern, options);
       const verdict = await judgeClaim(result, pattern, options, hooks);
       row[verdict.kind in row ? verdict.kind : 'other']++;
       if (verdict.status !== 'skipped') row[verdict.status]++;
+      if (verdict.status === 'unchecked') {
+        summary.uncheckedDetails.push({ python, pattern, options, kind: verdict.kind, reason: verdict.detail });
+      }
       if (verdict.minimality === 'checked') row.minimalityChecked++;
       if (verdict.minimality === 'unchecked') row.minimalityUnchecked++;
       if (verdict.status === 'contradicted') {
@@ -308,8 +380,10 @@ export async function runAttack({ count = 1000, seed = DEFAULT_SEED, pythons = [
       if (result.verdict === 'different' && result.fix) {
         const fv = await judgeClaim({ verdict: 'fixed', fix: result.fix }, pattern, options, hooks);
         if (fv.status === 'agreed') row.fixesAgreed++;
-        else if (fv.status === 'unchecked') row.fixesUnchecked++;
-        else if (fv.status === 'contradicted') {
+        else if (fv.status === 'unchecked') {
+          row.fixesUnchecked++;
+          summary.uncheckedDetails.push({ python, pattern, options, kind: 'fixed', reason: fv.detail });
+        } else if (fv.status === 'contradicted') {
           row.fixesContradicted++;
           summary.contradictions.push({ pattern, options, ...fv });
         }
@@ -319,8 +393,10 @@ export async function runAttack({ count = 1000, seed = DEFAULT_SEED, pythons = [
         if (tr.ok && tr.verdict === 'translated') {
           const tv = await judgeClaim(tr, pattern, options, hooks);
           if (tv.status === 'agreed') row.translationsAgreed++;
-          else if (tv.status === 'unchecked') row.translationsUnchecked++;
-          else if (tv.status === 'contradicted') {
+          else if (tv.status === 'unchecked') {
+            row.translationsUnchecked++;
+            summary.uncheckedDetails.push({ python, pattern, options, kind: 'translated', reason: tv.detail });
+          } else if (tv.status === 'contradicted') {
             row.translationsContradicted++;
             summary.contradictions.push({ pattern, options, ...tv });
           }
