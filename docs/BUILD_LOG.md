@@ -98,3 +98,4 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `7ed764b` | 2026-12-20 14:48 | Added greedy counterexample reducer (`src/reduce.js`) wired into `tools/attack.mjs` and `web/proof-lab.js`. |
 | `8989ec1` | 2026-12-20 14:53 | Added repair benchmark vs B1/B2 baselines (`docs/repair-benchmark.json`) and `--diff-schema` 4-machine regression detection. |
 | `c57f6b9` | 2026-12-20 14:59 | Added 11-defect mutation matrix (`docs/mutants.json`, 10 detected, 0 survived, 1 excluded) and 4.8 s `npm run judge`. |
+| `933abe6` | 2026-12-20 15:38 | Re-recorded 4,000 composed attacks under full judge contract (`3,301` agreed, `0` contradicted, `1` unchecked) and synced docs. |
