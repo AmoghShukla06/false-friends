@@ -163,3 +163,12 @@ test(`contradictory dollar lookaheads at astral interior (${interiorLabel})`, ()
     assert.match(r.stdout, /Python \d\.\d+ matches, JavaScript does not/);
   }
 });
+
+test('D1: Python comment with escaped ) differs from JS across all supported Pythons', () => {
+  for (const version of ['3.12', '3.13', '3.14', '3.15']) {
+    const pair = analyzePair(raw`^(?#\)(b|)1234`, raw`^b?1234`, { python: version });
+    assert.equal(pair.verdict, 'different', `Python ${version}`);
+    assert.equal(pair.witness, 'b1234', `Python ${version}`);
+    assert.equal(pair.matchedBy, 'javascript', `Python ${version}`);
+  }
+});

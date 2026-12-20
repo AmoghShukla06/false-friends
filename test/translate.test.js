@@ -466,3 +466,11 @@ test('M3: live CLI translation runs the real engines when Python is installed', 
   assert.equal(json.ok, true);
   assert.ok(json.live && json.live.checked > 0, `expected live.checked > 0, got ${JSON.stringify(json.live)}`);
 });
+
+test('D1: translating a Python comment with escaped ) keeps Python meaning', () => {
+  const report = translate(raw`^(?#\)(b|)1234`, { from: 'python', python: '3.14' });
+  assert.equal(report.ok, true, report.refusal);
+  assert.equal(report.translation, '^1234');
+  assert.equal(new RegExp(report.translation, 'u').test('b1234'), false);
+  assert.equal(new RegExp(report.translation, 'u').test('1234'), true);
+});

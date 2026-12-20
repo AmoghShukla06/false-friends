@@ -66,7 +66,7 @@ test(`Python ${VERSION}: \\d \\w \\s, the dot and the \\b word set match re on e
     assert.ok(real, `no live Python ${VERSION} and no recorded answers`);
   }
   const dialect = pythonDialect(VERSION);
-  for (const name of ['digit', 'word', 'space', 'dot']) {
+  for (const name of ['digit', 'word', 'space', 'dot', 'identStart', 'identContinue']) {
     assertSameSet(dialect[name], CharSet.fromBounds(real[name]), `Python ${name}`);
   }
   assertSameSet(dialect.wordChars, CharSet.fromBounds(real.boundary), 'Python \\b word set');
@@ -81,7 +81,7 @@ for (const version of availablePythonVersions()) {
     const real = JSON.parse(readFileSync(file, 'utf8'));
     assert.equal(real.python.split('.').slice(0, 2).join('.'), version);
     const dialect = pythonDialect(version);
-    for (const name of ['digit', 'word', 'space', 'dot']) {
+    for (const name of ['digit', 'word', 'space', 'dot', 'identStart', 'identContinue']) {
       assertSameSet(dialect[name], CharSet.fromBounds(real[name]), `Python ${version} ${name}`);
     }
     assertSameSet(dialect.wordChars, CharSet.fromBounds(real.boundary), `Python ${version} \\b word set`);

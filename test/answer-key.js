@@ -99,6 +99,16 @@ export const WONT_LOAD = [
   // \z arrived in Python 3.14, as another name for \Z. JavaScript has neither.
   { pattern: raw`a\z`, python: false, javascript: false, versions: OLD },
   { pattern: raw`a\z`, python: true, javascript: false, versions: NEW },
+  // D1: Python comments consume backslash + next character as one token (1, 2, 3, 4 backslashes).
+  ...[raw`(?#\))a`, raw`(?#\\)a`, raw`(?#\\\\)a`, raw`^(?#\)(b|)1234`, raw`a(?#x)*`]
+    .map((pattern) => ({ pattern, python: true, javascript: false })),
+  ...[raw`(?#\\\)a`, '(?#a\\']
+    .map((pattern) => ({ pattern, python: false, javascript: false })),
+  // D2: Python group names follow str.isidentifier() per version (ZWNJ joined in 3.13+).
+  { pattern: `(?P<e${String.fromCodePoint(0x0301)}>a)`, python: true, javascript: false },
+  { pattern: `(?P<a${String.fromCodePoint(0x200c)}>a)`, python: false, javascript: false, versions: ['3.12'] },
+  { pattern: `(?P<a${String.fromCodePoint(0x200c)}>a)`, python: true, javascript: false,
+    versions: ['3.13', '3.14', '3.15'] },
 ];
 
 export const NOT_SUPPORTED = [

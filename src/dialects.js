@@ -188,6 +188,8 @@ export function python(version, options = {}) {
     digit: config.ascii ? JS_DIGIT : CharSet.fromBounds(table.digit),
     word,
     space: config.ascii ? CharSet.of(9, 10, 11, 12, 13, 32) : CharSet.fromBounds(table.space),
+    identStart: CharSet.fromBounds(table.identStart),
+    identContinue: CharSet.fromBounds(table.identContinue),
     // Without re.DOTALL, `.` matches anything except \n.
     dot: config.dotAll ? CharSet.all() : CharSet.of(NEWLINE).complement(),
     // \b and \B use the same test as \w: str.isalnum() or "_".

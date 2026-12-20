@@ -277,11 +277,11 @@ class Parser {
       if (c === 'P') {
         if (this.peek() === '<') {
           this.i++;
-          name = this.readUntil('>', 'missing >, unterminated name');
+          name = this.readPythonUntil('>', 'missing >, unterminated name');
           this.checkPythonGroupName(name);
         } else if (this.peek() === '=') {
           this.i++;
-          const name = this.readUntil(')', 'missing ), unterminated name');
+          const name = this.readPythonUntil(')', 'missing ), unterminated name');
           if (!this.groupNames.has(name)) throw this.error(`unknown group name '${name}'`);
           return this.defer('backreferences');
         } else {
@@ -291,11 +291,17 @@ class Parser {
       } else if (c === ':') {
         capture = false;
       } else if (c === '#') {
-        // A comment. Python skips it entirely, so a repeat after it applies to
-        // the item before the comment.
+        // A comment follows CPython's Tokenizer: backslash + next char is one token,
+        // so \) does not close the comment and a trailing \ is a bad escape.
         while (true) {
-          if (this.eof()) throw this.error('missing ), unterminated comment');
-          if (this.next() === ')') return null;
+          if (this.eof()) throw this.error('missing ), unterminated comment', start);
+          const ch = this.next();
+          if (ch === '\\') {
+            if (this.eof()) throw this.error('bad escape (end of pattern)', this.i - 1);
+            this.i++;
+          } else if (ch === ')') {
+            return null;
+          }
         }
       } else if (c === '=' || c === '!') {
         lookahead = c;
@@ -336,16 +342,30 @@ class Parser {
   }
 
   checkPythonGroupName(name) {
-    // Python accepts any str.isidentifier() name. This is a close ASCII-first match;
-    // unusual names are refused rather than guessed.
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
-      if (/^[0-9]/.test(name) || name === '' || /[^\p{L}\p{N}_]/u.test(name)) {
-        throw this.error(`bad character in group name '${name}'`);
-      }
-      throw new Unsupported('group names outside ASCII');
-    }
+    // Python accepts any str.isidentifier() name (PEP 3131: NFKC + XID_Start/XID_Continue).
+    // Uses the per-version tables generated from real CPython by tools/make-tables.py.
+    const chars = Array.from(name.normalize('NFKC'));
+    const valid = chars.length > 0
+      && this.dialect.identStart.has(chars[0].codePointAt(0))
+      && chars.slice(1).every((c) => this.dialect.identContinue.has(c.codePointAt(0)));
+    if (!valid) throw this.error(`bad character in group name '${name}'`);
     if (this.groupNames.has(name)) throw this.error(`redefinition of group name '${name}'`);
     this.groupNames.set(name, this.openedGroups + 1);
+  }
+
+  readPythonUntil(terminator, message) {
+    let text = '';
+    while (true) {
+      if (this.eof()) throw this.error(message);
+      const c = this.next();
+      if (c === terminator) return text;
+      if (c === '\\') {
+        if (this.eof()) throw this.error('bad escape (end of pattern)', this.i - 1);
+        text += c + this.next();
+      } else {
+        text += c;
+      }
+    }
   }
 
   readUntil(terminator, message) {

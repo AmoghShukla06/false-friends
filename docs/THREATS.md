@@ -26,6 +26,24 @@ False Friends inspects untrusted regular expressions, JSON Schemas, shared page 
 - **How found:** an ordered token-pair sweep of the interior model against V8 across `u`, `um`, and legacy (16 mismatches in 2,762,535 comparisons) and independently reproducible via `tools/native-check.mjs`.
 - **Fix and guards:** `src/interior.js` now requires `node.fromLookahead === true` and wraps all Boolean results in `Boolean(...)`. Pinned by `test/pairs.test.js` (`contradictory dollar lookaheads at astral interior`), the permanent sweep in `test/small-world.test.js` (`2,774,893` comparisons, `0` mismatches), and the standalone/wired challenge in `test/native-check.test.js` (which turns the old `58a2999` false `SAME` into `ERROR` exit `4`).
 
+### Second post-mortem: Python comment tokenizer false SAME (D1)
+
+- **Defect:** `node src/cli.js --python 3.14 --js '^b?1234' '^(?#\)(b|)1234'` printed `SAME` (exit `0`, 8 states, live strings agreed). Real Python reads `\)` as one escaped token so the comment ends only at the next unescaped `)`, parsing `^(?#\)(b|)1234` as `^1234`; JavaScript has no comment syntax. Witness `b1234` fails in Python and matches in JavaScript. The same wrong parse made `--translate python-to-js` print `^(b|)1234`.
+- **Why every check missed it:** Both proof directions shared the parser; the bounded native challenge enumerated only up to length 4, so it could not reach `b1234` (length 5). An outside review found it.
+- **Fix and guards:** `src/parse.js` now tokenizes `(?#...)`, `(?P<...>`, and `(?P=...)` like CPython's `Tokenizer` (`\` + next char is one token; trailing `\` raises `bad escape (end of pattern)`). Group names (`D2`) now use per-version `identStart`/`identContinue` tables generated from real CPython 3.12-3.15 (`NFKC` + PEP 3131, including combining marks like `U+0301` and 3.13+ ZWNJ/ZWJ). Pinned by `test/answer-key.js`, `test/pairs.test.js`, `test/translate.test.js`, and the seeded tokenizer differential test in `test/reading.test.js`.
+
+### Tokenizer audit summary (`src/parse.js`)
+
+| Construct | Checked against | Finding |
+|---|---|---|
+| Python `(?#...)` comments | CPython 3.12-3.15 `re/_parser.py` | Fixed: `\` + next char is one token; trailing `\` fails with `bad escape`. |
+| Python `(?P<...>` / `(?P=...)` | CPython 3.12-3.15 `re._parser` | Fixed: uses `readPythonUntil` (tokenized) and per-version `str.isidentifier()` tables. |
+| Python character classes `[]a]`, `[\]]`, `[^]a]` | CPython 3.12-3.15 | Matches: leading `]` is literal; `\` consumes next token. |
+| Python `{,n}`, `{,}`, `{}` | CPython 3.12-3.15 | Matches: `{,n}` and `{,}` are repeats; `{}` is literal. |
+| Python `\N{...}` / inline flags | CPython 3.12-3.15 | Deferred as `NOT SUPPORTED` (never guessed). |
+| JavaScript `(?#...)` | Node 24.15 (`u` and legacy) | Matches: throws `Invalid group` in both modes. |
+| JavaScript `countJavaScriptGroups` | Node 24.15 | Known limit: scans raw `(?<name>` without decoding `\uXXXX` inside group names. |
+
 ## The model is ours: how it is checked from outside
 
 Every SAME rests on False Friends' own parser, machines and Unicode tables, and its two search methods share them. These checks do not:

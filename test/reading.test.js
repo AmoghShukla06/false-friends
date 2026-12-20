@@ -224,3 +224,77 @@ test('per-side differential: 64 seeded lookbehind, negated property and boundary
   }
   t.diagnostic(`seed=${DIFF_SEED} cases=64 jsChecks=${jsChecks} pyChecks=${pyChecks} pyOmitted=${pyOmitted}`);
 });
+
+const TOK_SEED = 20261220;
+const TOK_COUNT = 600;
+const TOK_ALPHA = ['\\', '(', ')', '#', '?', '[', ']', 'P', '<', '>', '{', '}', ',', '=', '!', ':', 'a', 'b', '0', '1'];
+const TOK_STRINGS = ['', 'a', 'b', '0', '1', 'ab', 'ba', 'a0', '1a', 'aba', 'b1', 'a1b'];
+const PY_TOK_BATCH = [
+  'import json, re, sys',
+  'data = json.load(sys.stdin)',
+  'out = []',
+  'for p in data["patterns"]:',
+  '  try: rx = re.compile(p)',
+  '  except re.error: out.append(None); continue',
+  '  out.append([bool(rx.search(s)) for s in data["strings"]])',
+  'json.dump(out, sys.stdout)',
+].join('\n');
+
+function tokRandom(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), s | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function tokPatterns(count, seed) {
+  const rnd = tokRandom(seed);
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const len = 1 + Math.floor(rnd() * 8);
+    let p = '';
+    for (let j = 0; j < len; j++) p += pick(TOK_ALPHA);
+    out.push(p);
+  }
+  return out;
+}
+
+test(`tokenizer differential: ${TOK_COUNT} seeded syntax-heavy patterns match re on load and matching`, (t) => {
+  if (!LIVE) return t.skip('live Python required for tokenizer differential');
+  const [install] = findPythons(VERSION);
+  if (!install) return t.skip(`Python ${VERSION} not installed`);
+  const patterns = tokPatterns(TOK_COUNT, TOK_SEED);
+  const run = spawnSync(install.command, [...install.args, '-I', '-X', 'utf8', '-c', PY_TOK_BATCH], {
+    input: JSON.stringify({ patterns, strings: TOK_STRINGS }),
+    encoding: 'utf8',
+    maxBuffer: 1 << 24,
+  });
+  assert.equal(run.status, 0, run.stderr || String(run.error));
+  const real = JSON.parse(run.stdout);
+  const dialect = pythonDialect(VERSION);
+  let loaded = 0;
+  let skipped = 0;
+  for (let i = 0; i < patterns.length; i++) {
+    const p = patterns[i];
+    const parsed = readStatus(p, dialect);
+    if (parsed.status === 'unsupported' || parsed.status === 'limit') {
+      skipped++;
+      continue;
+    }
+    const modelLoads = parsed.status === 'ok';
+    const pyLoads = real[i] !== null;
+    assert.equal(modelLoads, pyLoads, `seed=${TOK_SEED} i=${i} pattern=${showString(p)}`);
+    if (!modelLoads) continue;
+    loaded++;
+    const machine = matcher(parsed.ast, dialect, new Alphabet(setsOf(parsed.ast, dialect)));
+    for (let k = 0; k < TOK_STRINGS.length; k++) {
+      assert.equal(machine.matches(TOK_STRINGS[k]), real[i][k],
+        `seed=${TOK_SEED} pattern=${showString(p)} input=${showString(TOK_STRINGS[k])}`);
+    }
+  }
+  t.diagnostic(`seed=${TOK_SEED} patterns=${TOK_COUNT} loaded=${loaded} skipped=${skipped} mismatches=0`);
+});
