@@ -10,6 +10,7 @@ import { EXAMPLES, TOUR, FIRST, SEMVER } from './examples.js';
 import { runtimesPanel } from './runtimes-panel.js';
 import { verdictEntry, rowsOf, VERDICT_WORDS } from './verdict-panel.js';
 import { proofLab } from './proof-lab.js';
+import { setUpHunt, huntSource } from './census-hunt.js';
 import { el } from './dom.js';
 import { setUpSchemaPanel } from './schema-panel.js';
 import { presetCandidate, clearCandidate } from './candidate-box.js';
@@ -96,6 +97,8 @@ let runtimesLive = { answers: new Map(), names: new Map() };
 let lastDrawn = null;
 let revealed = null;
 let sharedFix = null;
+// A tour step that runs a block of the proof lab once its answer is drawn (see render).
+let labAction = null;
 
 // ---- start up --------------------------------------------------------------
 
@@ -116,6 +119,12 @@ TOUR.forEach((step) => {
     for (const other of tourButtons) other.removeAttribute('aria-current');
     button.dataset.done = 'true';
     button.setAttribute('aria-current', 'step');
+    if (step.hunt) {
+      $('#hunt-filter').value = step.hunt;
+      $('#hunt').click();
+      return;
+    }
+    labAction = step.action ? { pattern: step.pattern, action: step.action } : null;
     sharedFix = step.candidate ?? null;
     if (step.candidate) presetCandidate(step.pattern, step.candidate);
     setPattern(step.pattern, step.options, step.js);
@@ -132,6 +141,7 @@ for (const example of EXAMPLES) {
   button.type = 'button';
   button.textContent = example.label;
   button.addEventListener('click', () => {
+    labAction = null;
     sharedFix = example.candidate ?? null;
     if (example.candidate) presetCandidate(example.pattern, example.candidate);
     setPattern(example.pattern, example.options);
@@ -158,8 +168,21 @@ setUpSchemaPanel({
   },
 });
 
+setUpHunt({
+  button: $('#hunt'),
+  filter: $('#hunt-filter'),
+  status: $('#hunt-status'),
+  open: (pattern, version) => {
+    if (availablePythonVersions().includes(version)) versionSelect.value = version;
+    sharedFix = null;
+    labAction = null;
+    setPattern(pattern);
+  },
+});
+
 input.addEventListener('input', () => {
   sharedFix = null;
+  labAction = null;
   changed();
 });
 jsInput.addEventListener('input', () => {
@@ -382,12 +405,15 @@ function render(result, names = null) {
     : null;
   lastDrawn = [result, names];
   const entry = verdictEntry(result, names);
+  const source = result.pair ? null : huntSource(result.pattern);
+  if (source) entry.prepend(source);
   // The verdict's reveal plays once per pattern, not again when the live checks redraw it.
   if (revealed !== token) entry.classList.add('arrive');
   revealed = token;
   const getPython = () => (pythonState.state === 'ready' ? python : null);
   const lab = proofLab(result, { javascript, pythonEngine: getPython, waitForPython });
   if (lab) entry.append(lab);
+  if (lab && labAction?.pattern === result.pattern) runLabAction(lab, labAction.action);
   if (!result.pair && result.verdict !== 'error') {
     entry.append(translateBox(result, getPython, { waitForPython }));
   }
@@ -404,6 +430,18 @@ function render(result, names = null) {
       : `. The shortest string that splits them has ${length} character${length === 1 ? '' : 's'}.`;
     verdictStatus.textContent = `${label}${extra}`;
   }
+}
+
+/** Presses a proof-lab button for a tour step, once, and brings its block into view. */
+function runLabAction(lab, action) {
+  const block = lab.querySelector(action === 'break' ? '.break-model' : '.challenge');
+  const button = block?.querySelector('button.check');
+  if (!button) return;
+  labAction = null;
+  queueMicrotask(() => {
+    button.click();
+    block.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
 }
 
 // ---- every runtime -----------------------------------------------------------------

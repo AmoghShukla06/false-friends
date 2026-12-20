@@ -28,7 +28,7 @@ Fail on every non-zero exit code. Check property presence for `witness` because 
 
 - **One pattern / `--js`:** `verdict`, optional `witness` (`""` possible), plus `pythonPattern` and `javascriptPattern` for pair mode; `challenge: { checked, alphabet, k }` when the live native challenge runs on `SAME`.
 - **`--translate`:** `ok`, `verdict`, and `translation` only on success (`refusal` and optional `witness` on failure).
-- **`--fix-candidate`:** `ok`, and `proofs` when candidate proofs ran.
+- **`--fix-candidate`:** `ok`, and `proofs` when candidate proofs ran; `undecided: true` (exit 2) when a proof did not finish, with its `reason`, and `undecidable: true` when a proof is outside the supported profile. REFUSED (exit 1) always comes with a string that shows the failure.
 - **`--schema`:** `rows[].paths`, `rows[].verdict`, optional `rows[].witness`.
 - **`--runtimes`:** primary `verdict` plus `runtimes`.
 
@@ -182,7 +182,7 @@ flowchart LR
 | 3. Small world | [`test/small-world.test.js`](../test/small-world.test.js) | Generated regexes against both engines on 585 strings up to length three, plus the astral-interior sweep. |
 | 4. Long strings | [`test/long-strings.test.js`](../test/long-strings.test.js) | Seeded mutations, lookaheads and pinned [real patterns](../test/support/real-patterns.js). |
 | 5. Hostile input | [`test/hostile-input.test.js`](../test/hostile-input.test.js) | Empty, malformed, huge and ambiguous input, the messages, and exit codes. |
-| 6. Break it on purpose | [`test/break-it.test.js`](../test/break-it.test.js) | Switch off each language rule; the answer key must catch every change. |
+| 6. Break it on purpose | [`test/break-it.test.js`](../test/break-it.test.js) | Switch off each language rule; the answer key must catch every change, and each rule the page's **Break the model** offers gives a wrong SAME that the real engines catch. |
 | 7. Reading | [`test/reading.test.js`](../test/reading.test.js) | Load status, parsed shape, per-side differential and behaviour against Python and JavaScript. |
 | 8. Two methods | [`test/two-methods.test.js`](../test/two-methods.test.js) | Reverse search, nested assertions, and agreement wherever both searches finish. |
 | 9. Shortest | [`test/small-world.test.js`](../test/small-world.test.js) | Exhaustive comparisons of shorter strings confirm the witness length. |
@@ -205,7 +205,7 @@ flowchart LR
 | Seeded fuzzing | [`test/fuzz.test.js`](../test/fuzz.test.js) | 2,000 random regexes (20,000 under `--full`); SAME and DIFFERENT answers checked in live engines; 100 CLI runs. |
 | Pages bundle | [`test/pages.test.js`](../test/pages.test.js) | Every asset and import reachable from `index.html` and `web/` is copied by `pages.yml`, plus workflow contract. |
 | Threat model | [`test/threats.test.js`](../test/threats.test.js) | No HTML injection or network uploads, isolated Python `-I`, and server path-traversal refusal. |
-| Native challenge | [`test/native-check.test.js`](../test/native-check.test.js) | Standalone `tools/native-check.mjs` away from the repo, cat pair, positive control, guards and live CLI wiring. |
+| Native challenge | [`test/native-check.test.js`](../test/native-check.test.js) | Standalone `tools/native-check.mjs` away from the repo, cat pair, positive control, guards, live CLI wiring, ES-module callers, and the page's **Challenge this proof** sharing its scan character for character. |
 
 ## How it is judged, and where to look
 

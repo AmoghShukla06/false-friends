@@ -30,6 +30,7 @@ jobs:
           cp -R index.html web src _site/
           cp -R vendor/pyodide _site/vendor/
           cp docs/media/favicon.svg docs/media/social-preview.png _site/docs/media/
+          cp docs/census.json _site/docs/
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

@@ -57,6 +57,14 @@
       <h2 class="small-heading">Try</h2>
       <ul id="examples" class="examples"></ul>
     </nav>
+    <div class="hunt" role="group" aria-labelledby="hunt-heading">
+      <h2 class="small-heading" id="hunt-heading">Hunt in the wild</h2>
+      <div class="hunt-row">
+        <button type="button" id="hunt" class="hunt-button">Pick a real SchemaStore regex</button>
+        <label>whose difference is <select id="hunt-filter"><option value="all">any cause</option><option value="other">not only the final newline</option><option value="newline">only the final newline</option></select></label>
+      </div>
+      <p id="hunt-status" class="hunt-status" aria-live="polite"></p>
+    </div>
     <a href="#answer" class="jump-result">Jump to result</a>
   </form>
 </div>

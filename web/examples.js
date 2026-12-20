@@ -29,12 +29,16 @@ export const HOME_ASSISTANT = {
 // with "0".
 export const TOUR = [
   { label: '1. A false friend', pattern: FIRST },
-  { label: '2. The proved fix', pattern: raw`^[0-9]+(?![\s\S])` },
+  { label: '2. The proved fix', pattern: raw`^[0-9]+(?![\s\S])`, action: 'challenge' },
   { label: '3. A wrong fix, refused', pattern: AVA_TIMEOUT, candidate: AVA_CANDIDATE },
   {
     label: '4. Two projects, one rule', pattern: HOME_ASSISTANT.python, js: HOME_ASSISTANT.javascript,
     options: HOME_ASSISTANT.options,
   },
+  // The page breaks its own model and the real engines catch it (web/proof-lab.js).
+  { label: '5. Break the model', pattern: raw`^\d+(?![\s\S])`, action: 'break' },
+  // A regex from a real public schema whose difference is not only the final newline (web/census-hunt.js).
+  { label: '6. Hunt in the wild', hunt: 'other' },
 ];
 
 export const EXAMPLES = [

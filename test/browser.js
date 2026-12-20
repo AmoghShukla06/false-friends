@@ -14,6 +14,7 @@ import { setUpSchemaPanel } from '../web/schema-panel.js';
 import { translateBox } from '../web/translate-box.js';
 import { candidateBox, presetCandidate, clearCandidate } from '../web/candidate-box.js';
 import { proofLab } from '../web/proof-lab.js';
+import { setUpHunt, huntSource } from '../web/census-hunt.js';
 import { legacyRows } from './support/legacy-cases.js';
 import { jsFlags } from '../src/options.js';
 import { rows as optionRows } from './support/option-cases.js';
@@ -363,7 +364,7 @@ await check('tour step 4 then step 1 closes the pair panel and marks one current
     });
     const doc = frame.contentDocument;
     const buttons = [...doc.querySelectorAll('#tour button')];
-    assert(buttons.length === 4, `expected 4 tour buttons, got ${buttons.length}`);
+    assert(buttons.length === 6, `expected 6 tour buttons, got ${buttons.length}`);
     buttons[3].click();
     assert(doc.querySelector('#pair-box').open, 'step 4 opens pair box');
     buttons[0].click();
@@ -371,6 +372,27 @@ await check('tour step 4 then step 1 closes the pair panel and marks one current
     assert(!doc.querySelector('#options-box').open, 'step 1 closes options box');
     const current = [...doc.querySelectorAll('#tour button[aria-current="step"]')];
     assert(current.length === 1 && current[0] === buttons[0], 'only step 1 is aria-current');
+  } finally {
+    frame.remove();
+  }
+});
+
+await check('tour step 5 breaks the model and the real engines catch it, with no other click', async () => {
+  const frame = document.createElement('iframe');
+  frame.src = '/';
+  document.body.append(frame);
+  try {
+    await new Promise((resolve) => frame.addEventListener('load', resolve));
+    const doc = frame.contentDocument;
+    const step = [...doc.querySelectorAll('#tour button')].find((b) => b.textContent === '5. Break the model');
+    assert(step, 'tour step 5 exists');
+    step.click();
+    let caught = null;
+    for (let i = 0; i < 600 && !caught; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      caught = doc.querySelector('.break-verdict');
+    }
+    assert(caught && caught.classList.contains('caught'), `expected caught, got ${caught?.textContent}`);
   } finally {
     frame.remove();
   }
@@ -434,6 +456,26 @@ await check('break the model: without Python\'s \\d the model says SAME, and the
   assert(/says SAME/.test(lab.querySelector('.break-said').textContent), 'the broken model says SAME');
   assert(verdict && verdict.classList.contains('caught'), `expected caught, got ${verdict?.textContent}`);
   assert(/U\+0660/.test(verdict.textContent), verdict.textContent);
+});
+
+await check('hunt in the wild: a real SchemaStore regex arrives with its source, filtered by cause', async () => {
+  const button = document.createElement('button');
+  const filter = document.createElement('select');
+  filter.append(new Option('other', 'other'));
+  const status = document.createElement('p');
+  let opened = null;
+  const open = (pattern, version) => { opened = { pattern, version }; };
+  setUpHunt({ button, filter, status, open, random: () => 0 });
+  button.click();
+  await until(() => opened);
+  assert(opened && opened.version === '3.14', `expected a 3.14 pattern, got ${JSON.stringify(opened)}`);
+  assert(/1,085 of 1,277 distinct regexes in 1,048 SchemaStore schemas/.test(status.textContent), status.textContent);
+  assert(/the 270 that match/.test(status.textContent), status.textContent);
+  const source = huntSource(opened.pattern);
+  assert(source && /Found in the wild/.test(source.textContent), 'the answer names where the regex came from');
+  assert(/^https:\/\/github\.com\/SchemaStore\/schemastore\/blob\/b195a86/.test(source.querySelector('a').href));
+  assert(huntSource(`${opened.pattern}x`) === null, 'no source line once the box holds something else');
+  assert(analyze(opened.pattern, { python: '3.14' }).verdict === 'different', 'the picked regex differs');
 });
 
 await check('editing an accepted fix withdraws the old verdict at once', async () => {

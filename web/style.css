@@ -199,6 +199,24 @@ select {
 .quick .small-heading { margin: 0; font-size: 0.88rem; flex: none; }
 .quick .examples { margin: 0; gap: 0.35rem; }
 .quick .examples button { font-size: 0.8rem; padding: 0.15rem 0.65rem; }
+
+/* One click loads a regex from a real public schema. */
+.hunt { margin-top: 0.6rem; }
+.hunt .small-heading { margin: 0 0 0.3rem; font-size: 0.88rem; }
+.hunt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.7rem; font: 0.82rem var(--sans); }
+.hunt-button {
+  font: 600 0.82rem/1.3 var(--sans);
+  color: var(--ink);
+  background: var(--different-tint);
+  border: 1px solid var(--different);
+  border-radius: 10px;
+  padding: 0.35rem 0.7rem;
+  cursor: pointer;
+}
+.hunt-button:hover { background: var(--panel); }
+.hunt-status { margin: 0.35rem 0 0; font-size: 0.82rem; color: var(--muted); }
+.hunt-status:empty { display: none; }
+.hunt-source { margin: 0 0 0.7rem; font-size: 0.9rem; overflow-wrap: anywhere; }
 .options label {
   display: inline-flex;
   align-items: center;

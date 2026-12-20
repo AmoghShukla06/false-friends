@@ -25,11 +25,12 @@ Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the short
 **Judging in five minutes**
 
 1. `npm run verify` runs the scorecard and ends `RESULT: ok` (or `npm test` for `fail 0`). No install, no build.
-2. `npm start`, open [localhost:8080](http://localhost:8080/) and follow the four-step tour (**A false friend**, **The proved fix**, **A wrong fix, refused**, **Two projects, one rule**); after step 4, click **1. A false friend** and press **Python's meaning, in JavaScript** under **Translate**.
+2. `npm start`, open [localhost:8080](http://localhost:8080/) and follow the six-step tour (**A false friend**, **The proved fix**, **A wrong fix, refused**, **Two projects, one rule**, **Break the model**, **Hunt in the wild**); after step 6, click **1. A false friend** and press **Python's meaning, in JavaScript** under **Translate**.
+   Don't trust the proof? Under every SAME, **Run the challenge** runs thousands of strings through this browser's JavaScript and real CPython 3.14 (Pyodide). **Break it** removes one of Python's rules from the model and shows the real engines catching the wrong SAME. See [Challenge it in the page](#challenge-it-in-the-page).
 3. [Claims and proof](#claims-and-proof) names a test for every correctness claim.
 4. [Against hand-written tests](#against-hand-written-tests): 48 strings a careful tester might write catch 289 of the 1,085 real differences.
 
-[Try it](#try-it-in-60-seconds) | [Break it](#try-to-break-it) | [Fix](#try-your-own-fix) | [Two patterns](#two-patterns) | [Translate](#translate-with-a-proof) | [Claims](#claims-and-proof) | [Runtimes](#every-runtime-at-once) | [Tests](#tests) | [Guide](docs/GUIDE.md) | [Design](DESIGN.md) | [Log](docs/BUILD_LOG.md) | [AI use](#how-ai-tools-were-used)
+[Try it](#try-it-in-60-seconds) | [Break it](#try-to-break-it) | [Challenge](#challenge-it-in-the-page) | [Fix](#try-your-own-fix) | [Two patterns](#two-patterns) | [Translate](#translate-with-a-proof) | [Claims](#claims-and-proof) | [Runtimes](#every-runtime-at-once) | [Tests](#tests) | [Guide](docs/GUIDE.md) | [Design](DESIGN.md) | [Log](docs/BUILD_LOG.md) | [AI use](#how-ai-tools-were-used)
 
 ## Try to break it
 
@@ -103,6 +104,21 @@ proof          both languages read the pattern identically
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/terminal-dark.svg">
   <img width="100%" src="docs/media/terminal-light.svg" alt="Terminal: node src/cli.js '^\d+$' prints DIFFERENT, the shortest string U+0660, why, another cause, the portable rewrite and its proof; node src/cli.js on the rewrite prints SAME.">
+</picture>
+
+## Challenge it in the page
+
+The page lets you test the tool against the real engines yourself, with no install.
+
+| Under the answer | What it does | Code |
+|---|---|---|
+| **Challenge this proof** (every SAME) | Runs every string up to length 6 over characters you choose, starting from the same 4,681 strings as `tools/native-check.mjs`, in this browser's JavaScript and in CPython 3.14 compiled to WebAssembly. Any disagreement is reported as a bug in False Friends. | [src/challenge.js](src/challenge.js), a character-for-character copy of the native check's scan, pinned by a test |
+| **Break the model** (one pattern) | Replaces one of Python's rules (`$`, `\d`, `\w`, `\s`, `.`, `\b`) with JavaScript's in the solver. The broken model then says SAME on `^\d+(?![\s\S])`, and the real engines catch it on U+0660. This shows the challenge has teeth. | [src/sabotage.js](src/sabotage.js), the same switch as test 6 |
+| **Hunt in the wild** | Loads a random DIFFERENT regex from the 1,085 in the SchemaStore census, with a link to the schema file and path it came from, then calculates it again live. You can filter for causes other than the final newline (270). | [web/census-hunt.js](web/census-hunt.js) |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/lab-dark.png">
+  <img width="100%" src="docs/media/lab-light.png" alt="Break the model on ^\d+(?![\s\S]): with Python's \d read as JavaScript's, the broken model says SAME. Caught: on U+0660 Python 3.14.2 (Pyodide) matches and JavaScript (this browser) does not, so SAME is wrong; the real engines found it among 4,681 strings.">
 </picture>
 
 ## Try your own fix
@@ -186,6 +202,9 @@ Run `node src/cli.js --runtimes '^\d+$'` (or `--versions`) for the fewest inputs
 | An independent checker replays exported cells without importing the solver. | [Standalone checker](tools/replay.mjs) | [exported evidence passes the independent checker in every installed runtime](test/evidence.test.js) | Replay checks examples. Missing runtimes prevent a full pass. |
 | A separate bounded native check runs the raw patterns directly in Python and JavaScript on SAME verdicts and standalone away from the repo. | [Native check](tools/native-check.mjs) | [standalone native-check.mjs runs outside the repo and catches the cat pair](test/native-check.test.js) | Up to 5,000 strings over named characters; can disprove, cannot prove beyond that set. |
 | A hand-written fix must pass the same two proofs. | [Candidate checker](src/candidate.js) | [a hand-written fix is held to both proofs: the AVA timeout candidate loses "0"](test/fix.test.js) | The same limits as the tool's own rewrites. |
+| A hand-written fix whose proof cannot finish is UNDECIDED (exit 2), never REFUSED. | [Candidate checker](src/candidate.js) | [a hand-written fix whose proof cannot finish is UNDECIDED, never REFUSED, and keeps the reason](test/fix.test.js) | REFUSED needs a string that shows the change. |
+| The page's challenge runs the same strings as the native check. | [Page challenge](src/challenge.js) | [the page challenge and native-check.mjs share one scan and enumeration, character for character](test/native-check.test.js) | Bounded; can disprove, cannot prove beyond its strings. |
+| Every rule the page lets you break gives a wrong SAME that the real engines catch. | [Break the model](src/sabotage.js) | [every rule the page lets a visitor break gives a wrong SAME that the real engines catch](test/break-it.test.js) | One example per rule; Python 3.14 already reads `\B` as JavaScript does, so it is not offered there. |
 | Schema traversal reads regex keywords at schema positions. | [Walker](src/schema.js#L155) | [the walk finds pattern values and patternProperties keys in every kind of subschema](test/schema.test.js) | Local declarations in supported keywords. |
 | A schema rule that neither engine loads fails the run with exit code 3. | [Exit codes](src/cli.js) | [a schema rule that neither engine can load fails the run with exit code 3](test/schema.test.js) | A difference anywhere still reports 1. |
 | An example or a property named pattern stays data. | [Walker](src/schema.js#L155) | [a property named "pattern" is a property; patterns in examples, enum, default or const are not rules](test/schema.test.js) | External references stay external. |
