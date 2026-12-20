@@ -75,4 +75,5 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `bf0afdb` | 2026-12-20 07:36 | Fixed tour panel resets and labels, honest 815/270 census headline, and translation refusal wording (Steps 4-6). |
 | `fe2e357` | 2026-12-20 07:38 | Synced `#fix=` shared links, kept focus/caret on redraw, added atomic status and jump link, darkened light `--same`, and handled worker startup errors (Steps 7, 9, 12). |
 | `50641a6` | 2026-12-20 07:41 | Added copy-paste CI recipe and contract test, trimmed README to 233 lines, added false-SAME post-mortem, and updated `DESIGN.md` (Steps 8, 10, 11, 13). |
+| `c471989` | 2026-12-20 07:42 | Added build-log rows for scorecard and Steps 1-13 commits. |
 | `71ea789` | 2026-12-20 06:11 | Recorded the scorecard from clean `b4ffbac` and synced README counts. |
