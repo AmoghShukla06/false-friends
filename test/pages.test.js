@@ -170,3 +170,26 @@ test('every reference reachable from index.html and web/ exists and is copied by
   assert.deepEqual(uncopied, [], `targets not copied by pages.yml:\n${uncopied.join('\n')}`);
   assert.ok(visited.size >= 15, `expected to walk >= 15 modules, walked ${visited.size}`);
 });
+
+test('both workflows have workflow_dispatch, public guards and the seven expected test jobs', () => {
+  const testYml = readFileSync(join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8');
+  const pagesYml = readFileSync(PAGES_YML, 'utf8');
+  assert.match(testYml, /^\s{2}workflow_dispatch:/m, 'test.yml missing workflow_dispatch');
+  assert.match(pagesYml, /^\s{2}workflow_dispatch:/m, 'pages.yml missing workflow_dispatch');
+  assert.match(
+    pagesYml,
+    /if:\s*github\.event\.repository\.private == false && github\.ref == 'refs\/heads\/main'/,
+    'pages.yml missing public main guard',
+  );
+  const publicGuards = testYml.match(/if:\s*github\.event\.repository\.private == false/g) ?? [];
+  assert.equal(publicGuards.length, 2, 'test.yml should guard windows and macos on public repo');
+  const pyList = testYml.match(/python:\s*\[([^\]]+)\]/);
+  assert.ok(pyList, 'test.yml missing python matrix');
+  const pyVersions = pyList[1].split(',').map((s) => s.trim().replaceAll("'", ''));
+  assert.deepEqual(pyVersions, ['3.12', '3.13', '3.14', '3.15']);
+  for (const job of ['live:', 'recorded:', 'windows:', 'macos:']) {
+    assert.match(testYml, new RegExp(`^\\s{2}${job}`, 'm'), `test.yml missing job ${job}`);
+  }
+  const jobCount = pyVersions.length + 3; // 4 ubuntu live + recorded + windows + macos
+  assert.equal(jobCount, 7);
+});
