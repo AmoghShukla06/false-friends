@@ -18,11 +18,15 @@ Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the short
   <img width="100%" src="docs/media/hero-light.svg" alt="^\d+$ is a false friend. The string 0 matches in both languages. U+0660 ARABIC-INDIC DIGIT ZERO matches in Python 3.14 and not in JavaScript: the shortest string that splits them. 0 followed by a newline also matches only in Python. The portable rewrite ^[0-9]+(?![\s\S]) is SAME, proved for every string by two search methods.">
 </picture>
 
-**In 1,048 held-out SchemaStore schemas, 1,085 of 1,277 distinct regexes (85%) differed between Python 3.14 and JavaScript; the final-newline rule was the only identified cause for 815, and 270 had at least one other identified cause. Every one of the 1,085 had a proved portable rewrite.** [Census and method](docs/census.md)
+**In 1,048 held-out SchemaStore schemas, 1,085 of 1,277 distinct regexes (85%) differed between Python 3.14 and JavaScript; the final-newline rule was the only identified cause for 815, and 270 had at least one other identified cause. Every one of the 1,085 had a proved portable rewrite.** **The common two-step fix (`$` to `(?![\s\S])`, then `\d` to `[0-9]`) still failed on 194 of them.** [Census and method](docs/census.md)
 
 **Of the 169 regex uses in CPython 3.14's standard library, 140 translate to JavaScript with a proof, including 32 that JavaScript cannot even load; the other 29 are refused by name. Run in both engines: 69,588 answers, 0 disagreements.** [Translation census](docs/translate.md)
 
 **4,000 composed attacks of the kind a reviewer tries first (astral characters, negative lookarounds, KELVIN SIGN and long s under case folding, JavaScript without `u`, multi-line, dot-all, match modes, Python-only syntax, lookbehinds of several characters) across Python 3.12 to 3.15: all 3,302 SAME, DIFFERENT and won't-load claims were checked in the real engines by a checker that imports nothing from `src/`, and 0 were contradicted (1,897 witnesses also checked to be shortest, 21 too large to enumerate; 305 proved fixes and 2,857 translations agreed, 0 contradicted; 1 translation initially exceeded 3 s in Python 3.15 and settled as `agreed` on 2,862 strings with a 60 s timeout).** [Attack record](docs/attack.json) | `npm run attack`
+
+**Exhaustive over a stated finite domain: 700 generated patterns (grammar `exhaustive-v1`) times all 1,885 strings of up to 3 characters, on Python 3.12 to 3.15: 8,929,245 comparisons with the real engines, 0 failures. Every SAME held on every string, every witness split the engines and none was beaten by a shorter string, and every fix and translation kept its meaning on the whole domain.** [Record](docs/exhaustive.json) | `node tools/exhaustive.mjs`
+
+**A held-out attack, its seeds and rules committed (`e06b8cd`) before it ran: 20,000 new cases over 5 never-used seeds and Python 3.12 to 3.15, 0 contradicted. 16,849 verdicts, 1,170 proved fixes and 14,173 translations agreed in the real engines; 579 claims on 10 distinct patterns (empty alternatives inside nested repeats, such as `^(?:(|a)+)+$`) stayed unchecked because real Python backtracked past 3 s, each listed with its reason.** [Protocol](docs/heldout-protocol.md) | [Record](docs/heldout.json)
 
 **Judging in five minutes**
 
@@ -31,6 +35,7 @@ Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the short
    Don't trust the proof? Under every SAME, **Run the challenge** runs thousands of strings through this browser's JavaScript and real CPython 3.14 (Pyodide). **Break it** removes one of Python's rules from the model and shows the real engines catching the wrong SAME. See [Challenge it in the page](#challenge-it-in-the-page).
 3. [Claims and proof](#claims-and-proof) names a test for every correctness claim.
 4. [Against hand-written tests](#against-hand-written-tests): 48 strings a careful tester might write catch 289 of the 1,085 real differences.
+5. Evidence that does not depend on our own test choices: the [exhaustive record](docs/exhaustive.json) (every pattern of a published grammar against every short string, in the real engines) and the [held-out attack](docs/heldout.json), whose [protocol](docs/heldout-protocol.md) was committed before it ran.
 
 [Try it](#try-it-in-60-seconds) | [Break it](#try-to-break-it) | [Challenge](#challenge-it-in-the-page) | [Fix](#try-your-own-fix) | [Two patterns](#two-patterns) | [Translate](#translate-with-a-proof) | [Claims](#claims-and-proof) | [Runtimes](#every-runtime-at-once) | [Tests](#tests) | [Guide](docs/GUIDE.md) | [Design](DESIGN.md) | [Log](docs/BUILD_LOG.md) | [AI use](#how-ai-tools-were-used)
 

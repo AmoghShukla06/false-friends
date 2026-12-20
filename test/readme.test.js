@@ -93,6 +93,10 @@ test('headline and census table match the committed census', () => {
       : fmt(measures['Proved rewrites']))
     + ' had a proved portable rewrite.**';
   assert.ok(readme.includes(headline), headline);
+  // The next sentence quotes the repair benchmark's two-step baseline (B2) from its own record.
+  const bench = JSON.parse(readFileSync(new URL('docs/repair-benchmark.json', root), 'utf8'));
+  const twoStep = `then \`\\d\` to \`[0-9]\`) still failed on ${fmt(bench.strategies.b2.all.failed)} of them.**`;
+  assert.ok(readme.includes(twoStep), twoStep);
 });
 
 function cli(args, code) {
