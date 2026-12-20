@@ -73,5 +73,21 @@
       "translationsUnchecked": 1
     }
   },
-  "contradictions": []
+  "contradictions": [],
+  "settled": {
+    "timeoutMs": 60000,
+    "result": "agreed",
+    "python": "3.15",
+    "index": 431,
+    "pattern": "[s-t]*(?:(?:[\ud83d\ude00a]k)?[^a-z]*_*|\\d*\\B(?!\ud803\udd40))+0",
+    "options": {
+      "python": "3.15",
+      "ignoreCase": false,
+      "multiline": false,
+      "dotAll": false,
+      "legacy": false,
+      "mode": "fullmatch"
+    },
+    "checked": 2862
+  }
 }

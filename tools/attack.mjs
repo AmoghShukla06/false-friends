@@ -9,7 +9,8 @@
 //
 // Exits 0 when no claim was contradicted, 1 when one was, 2 when nothing could be checked.
 
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { asciiJson } from '../src/format.js';
 import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
@@ -343,11 +344,43 @@ function installedPythons() {
   });
 }
 
+async function settleRecordedUnchecked(timeoutMs = 60000) {
+  const stored = JSON.parse(readFileSync(RECORD, 'utf8'));
+  const target = `[s-t]*(?:(?:[${ch(0x1f600)}a]k)?[^a-z]*_*|\\d*\\B(?!${ch(0x10d40)}))+0`;
+  const list = attackPatterns(stored.count, stored.seed + 3, '3.15');
+  const index = list.findIndex((c) => c.pattern === target && c.options.mode === 'fullmatch');
+  if (index < 0) throw new Error('Recorded unchecked case not found in seed');
+  const { pattern, options } = list[index];
+  const tr = translate(pattern, { from: 'python', ...options });
+  if (!tr.ok || tr.verdict !== 'translated') {
+    throw new Error(`Expected translated result, got ${tr.verdict}`);
+  }
+  const verdict = await judgeTranslateClaim(tr, options, {
+    nativeOne: (lang, pat, opts, strings) =>
+      runNativeOne(lang, pat, { ...opts, pyTimeoutMs: timeoutMs, jsTimeoutMs: timeoutMs }, strings),
+  });
+  stored.settled = {
+    timeoutMs,
+    result: verdict.status,
+    python: '3.15',
+    index,
+    pattern,
+    options,
+    ...(verdict.checked !== undefined ? { checked: verdict.checked } : {}),
+    ...(verdict.detail !== undefined ? { detail: verdict.detail } : {}),
+  };
+  writeFileSync(RECORD, `${asciiJson(stored, 2)}\n`, 'utf8');
+  console.log(`settled case ${index} (Python 3.15, ${timeoutMs} ms): ${verdict.status}`
+    + (verdict.detail ? ` (${verdict.detail})` : ` (${verdict.checked} strings)`));
+  return verdict.status === 'contradicted' ? 1 : 0;
+}
+
 async function main(argv) {
   const { values } = parseArgs({ args: argv, options: {
     count: { type: 'string' }, seed: { type: 'string' }, python: { type: 'string' },
-    record: { type: 'boolean' }, strict: { type: 'boolean' },
+    record: { type: 'boolean' }, strict: { type: 'boolean' }, settle: { type: 'boolean' },
   } });
+  if (values.settle) return settleRecordedUnchecked(60000);
   const count = Number(values.count ?? 1000);
   const seed = Number(values.seed ?? DEFAULT_SEED);
   const pythons = values.python ? values.python.split(',') : installedPythons();
