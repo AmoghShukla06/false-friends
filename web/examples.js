@@ -36,7 +36,11 @@ export const HOME_ASSISTANT = {
 export const TOUR = [
   { label: '1. A false friend', pattern: FIRST },
   { label: '2. The proved fix', pattern: raw`^[0-9]+(?![\s\S])`, action: 'challenge' },
-  { label: '3. Two proofs, three tries', pattern: HANDLE, attempts: HANDLE_ATTEMPTS },
+  // Opens with the first try already checked, so its refusal shows at once and the link carries it.
+  {
+    label: '3. Two proofs, three tries', pattern: HANDLE, attempts: HANDLE_ATTEMPTS,
+    candidate: HANDLE_ATTEMPTS[0].candidate,
+  },
   {
     label: '4. Two projects, one rule', pattern: HOME_ASSISTANT.python, js: HOME_ASSISTANT.javascript,
     options: HOME_ASSISTANT.options,
