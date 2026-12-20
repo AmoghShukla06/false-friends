@@ -1,0 +1,91 @@
+{
+  "commit": "649cc8e",
+  "grammarVersion": "exhaustive-v1",
+  "seed": 20261221,
+  "node": "v24.15.0",
+  "alphabet": [
+    "U+0061",
+    "U+0041",
+    "U+0030",
+    "U+005F",
+    "U+000A",
+    "U+000D",
+    "U+00E9",
+    "U+212A",
+    "U+017F",
+    "U+0660",
+    "U+2028",
+    "U+1F600"
+  ],
+  "maxLength": 3,
+  "stringCount": 1885,
+  "patternCount": 700,
+  "mustRefuse": [
+    "(?i)a",
+    "(?m)a",
+    "(?i:a)",
+    "(?#x)a",
+    "(?#\\)a"
+  ],
+  "perVersion": {
+    "3.12": {
+      "version": "3.12",
+      "patterns": 700,
+      "comparisons": 2228070,
+      "fixes": 199,
+      "translations": 489,
+      "verdicts": {
+        "same": 291,
+        "different": 203,
+        "wont-load": 206
+      },
+      "failures": [],
+      "seconds": 7.2
+    },
+    "3.13": {
+      "version": "3.13",
+      "patterns": 700,
+      "comparisons": 2229955,
+      "fixes": 199,
+      "translations": 490,
+      "verdicts": {
+        "same": 291,
+        "different": 203,
+        "wont-load": 206
+      },
+      "failures": [],
+      "seconds": 6.9
+    },
+    "3.14": {
+      "version": "3.14",
+      "patterns": 700,
+      "comparisons": 2235610,
+      "fixes": 198,
+      "translations": 494,
+      "verdicts": {
+        "same": 292,
+        "different": 202,
+        "wont-load": 206
+      },
+      "failures": [],
+      "seconds": 6.8
+    },
+    "3.15": {
+      "version": "3.15",
+      "patterns": 700,
+      "comparisons": 2235610,
+      "fixes": 198,
+      "translations": 494,
+      "verdicts": {
+        "same": 292,
+        "different": 202,
+        "wont-load": 206
+      },
+      "failures": [],
+      "seconds": 7
+    }
+  },
+  "totalComparisons": 8929245,
+  "failureCount": 0,
+  "failures": []
+}
