@@ -80,3 +80,8 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `819f126` | 2026-12-20 08:06 | Kept the astral, newline and digit sentinels in native-check alphabets; spoken verdicts in words; hero wording; build-log fix. |
 | `54b4f3c` | 2026-12-20 08:54 | Added Challenge this proof and Break the model to the page; native-check probes U+001C and runs from ES-module callers; unfinished fix proofs are UNDECIDED, and editing a fix withdraws its verdict. |
 | `24c4113` | 2026-12-20 09:02 | Added Hunt in the wild over the SchemaStore census, tour steps 5 and 6, the Challenge README section and screenshots. |
+| `707f8e0` | 2026-12-20 09:06 | Recorded the scorecard (`116.9 s`) from clean `24c4113` and synced README. |
+| `a9170f2` | 2026-12-20 09:27 | Added `tools/attack.mjs` (composed attacks judged by the native check), exact-string replay in native-check, and fold partners in case-insensitive challenges. |
+| `865c168` | 2026-12-20 09:30 | Browser check that a case-insensitive SAME is challenged with KELVIN SIGN. |
+| `d8f0b93` | 2026-12-20 09:36 | The attack judge checks the claimed side of a partial won't-load verdict. |
+| `af7b8bb` | 2026-12-20 09:42 | Recorded 4,000 composed attacks (3,598 claims, 0 contradicted); README headline, claims row and THREATS table. |
