@@ -32,9 +32,12 @@ const TYPES = {
 const server = createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost');
-    let path = normalize(join(ROOT, decodeURIComponent(url.pathname)));
-    // Never serve anything outside this folder, whatever the request says.
-    if (path !== ROOT.replace(/[\\/]$/, '') && !path.startsWith(ROOT.endsWith(sep) ? ROOT : ROOT + sep)) {
+    const decoded = decodeURIComponent(url.pathname);
+    let path = normalize(join(ROOT, decoded));
+    // Never serve anything outside this folder, whatever the request says. A backslash is a separator on
+    // Windows and a plain name character elsewhere, so it is refused everywhere: one answer on every system.
+    const outside = path !== ROOT.replace(/[\\/]$/, '') && !path.startsWith(ROOT.endsWith(sep) ? ROOT : ROOT + sep);
+    if (outside || decoded.includes('\\')) {
       response.writeHead(403).end('Forbidden');
       return;
     }
