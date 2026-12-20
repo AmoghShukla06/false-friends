@@ -195,9 +195,14 @@ export function findPatterns(schema, limits = SCHEMA_LIMITS) {
         problems.push({ path: pointer([...keys, 'pattern']), message });
       }
     }
-    if (isObject(node.patternProperties)) {
-      for (const key of Object.keys(node.patternProperties)) {
-        add(key, [...keys, 'patternProperties', key], 'patternProperties');
+    if ('patternProperties' in node) {
+      if (isObject(node.patternProperties)) {
+        for (const key of Object.keys(node.patternProperties)) {
+          add(key, [...keys, 'patternProperties', key], 'patternProperties');
+        }
+      } else {
+        const message = '"patternProperties" is not an object, so no validator can use it';
+        problems.push({ path: pointer([...keys, 'patternProperties']), message });
       }
     }
     for (const word of ONE) if (isObject(node[word])) visit(node[word], [...keys, word]);

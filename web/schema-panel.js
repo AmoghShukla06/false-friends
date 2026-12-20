@@ -84,7 +84,12 @@ function render(name, version, report, open) {
   const regexes = `${report.patterns} regex${report.patterns === 1 ? '' : 'es'}, ${report.distinct} distinct`;
   const how = `compared as re.search in Python ${version} against new RegExp(pattern, "u").test`;
   const nodes = [el('p', 'summary', `${name}: ${regexes}, ${how}. ${verdicts || 'No patterns found.'}`)];
-  for (const problem of report.problems) nodes.push(el('p', 'note', `${problem.path}: ${problem.message}`));
+  for (const problem of report.problems) {
+    const row = el('p', 'schema-problem');
+    row.append(el('strong', 'verdict-word verdict-wont-load', 'Invalid schema '),
+      `${problem.path}: ${problem.message}`);
+    nodes.push(row);
+  }
   if (!report.rows.length) return nodes;
 
   const rows = [...report.rows].sort((a, b) => ORDER.indexOf(a.verdict) - ORDER.indexOf(b.verdict));

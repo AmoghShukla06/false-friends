@@ -146,8 +146,10 @@ test('diff-schema handles hostile schemas and CLI modes cleanly', () => {
     const loop = runCli('--python', VERSION, '--no-live', '--diff-schema', refLoop, refLoop);
     assert.equal(loop.status, 0, loop.stdout + loop.stderr);
 
+    // Non-string pattern is a structural problem: exits 3, never 0.
     const ns = runCli('--python', VERSION, '--no-live', '--diff-schema', nonStr, nonStr);
-    assert.equal(ns.status, 0, ns.stdout + ns.stderr);
+    assert.equal(ns.status, 3, ns.stdout + ns.stderr);
+    assert.match(ns.stdout, /INVALID/);
     assert.match(ns.stdout, /not a string/);
 
     const bad = runCli('--diff-schema', oldClean);
@@ -155,4 +157,62 @@ test('diff-schema handles hostile schemas and CLI modes cleanly', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('unified exit-code contract for --diff-schema load status and structural problems', () => {
+  const bs = '\\';
+  const dir = mkdtempSync(join(tmpdir(), 'ff-diff-contract-'));
+  try {
+    const put = (name, obj) => {
+      const p = join(dir, name);
+      writeFileSync(p, JSON.stringify(obj));
+      return p;
+    };
+    const empty = put('empty.json', {});
+    const oldFoo = put('old-foo.json', { properties: { id: { pattern: 'foo' } } });
+    const oldPyOnly = put('old-py.json', { properties: { id: { pattern: `${bs}Afoo` } } });
+    const rows = [
+      ['foo -> pattern: 3', oldFoo, put('c1.json', { properties: { id: { pattern: 3 } } }), 3],
+      ['foo -> \\Afoo\\Z', oldFoo, put('c2.json', { properties: { id: { pattern: `${bs}Afoo${bs}Z` } } }), 1],
+      ['foo -> (', oldFoo, put('c3.json', { properties: { id: { pattern: '(' } } }), 3],
+      ['absent -> \\Afoo\\Z', empty, put('c4.json', { properties: { id: { pattern: `${bs}Afoo${bs}Z` } } }), 1],
+      ['absent -> patternProperties: 3', empty, put('c5.json', { patternProperties: 3 }), 3],
+      ['switched side (\\Afoo -> \\p{L})', oldPyOnly, put('c6.json', { properties: { id: { pattern: `${bs}p{L}` } } }),
+        1],
+      ['same one-side (\\Afoo -> \\Abar)', oldPyOnly,
+        put('c7.json', { properties: { id: { pattern: `${bs}Abar` } } }), 2],
+      ['resolved load (\\Afoo -> foo)', oldPyOnly, oldFoo, 0],
+    ];
+    for (const [label, a, b, expected] of rows) {
+      const r = runCli('--python', VERSION, '--no-live', '--diff-schema', a, b);
+      assert.equal(r.status, expected, `${label}: got ${r.status}\n${r.stdout}${r.stderr}`);
+    }
+    const sameOneJson = JSON.parse(
+      runCli('--python', VERSION, '--no-live', '--json', '--diff-schema', oldPyOnly,
+        put('c7b.json', { properties: { id: { pattern: `${bs}Abar` } } })).stdout,
+    );
+    assert.match(sameOneJson.entries[0].reason, /still fails to load in JavaScript; not compared/);
+    const resolvedJson = JSON.parse(
+      runCli('--python', VERSION, '--no-live', '--json', '--diff-schema', oldPyOnly, oldFoo).stdout,
+    );
+    assert.equal(resolvedJson.entries[0].loadStatus, 'resolved-load');
+    assert.equal(resolvedJson.entries[0].status, 'resolved');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('schemaDiffExitCode enforces exact precedence: live 4 > 1 > error 4 > 3 > 2 > 0', () => {
+  const base = { summary: { undecided: 0, notSupported: 0 }, problems: [], entries: [] };
+  const liveBad = { categories: ['newDisagreement'], live: { agrees: false } };
+  const reg = { categories: ['newDisagreement'] };
+  const err = { status: 'error' };
+  const prob = { path: '/pattern', message: 'bad' };
+  const unsup = { status: 'not-supported' };
+  assert.equal(schemaDiffExitCode({ ...base, entries: [liveBad, reg] }), 4);
+  assert.equal(schemaDiffExitCode({ ...base, problems: [prob], entries: [reg, err, unsup] }), 1);
+  assert.equal(schemaDiffExitCode({ ...base, problems: [prob], entries: [err, unsup] }), 4);
+  assert.equal(schemaDiffExitCode({ ...base, problems: [prob], entries: [unsup] }), 3);
+  assert.equal(schemaDiffExitCode({ ...base, summary: { undecided: 1, notSupported: 0 }, entries: [unsup] }), 2);
+  assert.equal(schemaDiffExitCode({ ...base, entries: [{ status: 'resolved', loadStatus: 'resolved-load' }] }), 0);
 });

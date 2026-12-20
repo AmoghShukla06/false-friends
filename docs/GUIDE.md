@@ -114,9 +114,19 @@ Without the u flag, JavaScript reads UTF-16 code units, so one astral character 
 | One pattern, `--js` | `SAME` | `DIFFERENT`, or only one loads | `NOT SUPPORTED`, `UNDECIDED` | Neither loads, or unusable input | Internal error or engine contradiction |
 | `--translate` | `TRANSLATED` | `REFUSED` (counterexample) | `NOT SUPPORTED`, `UNDECIDED` | Bad source or unusable input | Contradiction or proof error |
 | `--fix-candidate` | `ACCEPTED` | `REFUSED` (failed proof) | Unresolved or unsupported | Unusable original or input | Engine conflict |
-| `--schema` | All `SAME` | Any `DIFFERENT` or one-loads | Any remaining non-`SAME` | Any neither-loads or bad file | Any internal error |
-| `--diff-schema` | No regressions | Any `newDisagreement` or added diff | Any undecided/unsupported/non-added load issue | Bad file or added neither-loads | Engine disagreement or error |
+| `--schema` | All `SAME` | Any `DIFFERENT` or one-loads | Any remaining non-`SAME` | Any neither-loads, structural problem, or bad file | Live contradiction or internal error |
+| `--diff-schema` | No regressions or load failures | Any `newDisagreement`, added diff, new one-side load failure, or switched load side | Same-side load failure, undecided, or unsupported | Structural problem, bad file, or new/added neither-loads | Live contradiction or internal error |
 | `--runtimes` | Same as primary pair; inspect each grid row separately. | | | | |
+
+Precedence for `--schema` and `--diff-schema` is identical: a live native contradiction gives 4 first, then any 1, then internal error 4, then 3, then 2, then 0.
+
+| Changed or added pointer load status | Exit | Reported as |
+|---|---:|---|
+| New pattern loads in neither engine | 3 | `WON'T LOAD` (neither engine loads it) |
+| New pattern loads in one engine; old loaded in both or was absent | 1 | `WON'T LOAD` (new incompatibility) |
+| Load failure switches side (Python-only to JavaScript-only, or back) | 1 | `WON'T LOAD` (load failure switched side) |
+| Same one-side load failure as before | 2 | Still fails to load in X; not compared |
+| Old failed in one or neither; new loads in both and agrees | 0 | Resolved |
 
 ### Diffing two schemas (`--diff-schema`)
 

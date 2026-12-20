@@ -318,7 +318,7 @@ export function renderSchema(file, version, report) {
   out.row('compared', `re.search(pattern, text) in Python ${version} against new RegExp(pattern, "u").test(text)`);
   const counts = SCHEMA_ORDER.filter((v) => report.counts[v]).map((v) => `${VERDICT_WORDS[v]} ${report.counts[v]}`);
   out.row('verdicts', counts.join('    ') || 'no patterns');
-  for (const problem of report.problems) out.row('note', `${problem.path}: ${problem.message}`);
+  for (const problem of report.problems) out.row('INVALID', `${problem.path}: ${problem.message}`);
   for (const entry of report.rows) {
     out.lines.push('');
     schemaEntry(entry, version, out.row);
@@ -343,7 +343,7 @@ export function renderSchemaDiff(oldFile, newFile, report) {
   if (s.notSupported) parts.push(`not supported ${s.notSupported}`);
   if (s.unchanged) parts.push(`unchanged ${s.unchanged}`);
   out.row('summary', parts.join(', ') || 'no patterns');
-  for (const p of report.problems) out.row('note', `${p.side} ${p.path}: ${p.message}`);
+  for (const p of report.problems) out.row('INVALID', `${p.side} ${p.path}: ${p.message}`);
   for (const entry of report.entries) {
     if (entry.status === 'unchanged' || entry.status === 'equivalent') continue;
     out.lines.push('');
@@ -360,12 +360,13 @@ const DIFF_WORDS = {
 
 function schemaDiffEntry(entry, row) {
   const label = entry.categories?.includes('newDisagreement') ? 'REGRESSION'
-    : entry.status === 'added' ? `ADDED (${VERDICT_WORDS[entry.verdict] ?? entry.verdict})`
-      : entry.status === 'removed' ? 'REMOVED'
-        : entry.status === 'undecided' ? 'UNDECIDED'
-          : entry.status === 'wont-load' ? "WON'T LOAD"
-            : entry.status === 'not-supported' ? 'NOT SUPPORTED'
-              : 'CHANGED';
+    : entry.status === 'resolved' ? 'RESOLVED'
+      : entry.status === 'added' ? `ADDED (${VERDICT_WORDS[entry.verdict] ?? entry.verdict})`
+        : entry.status === 'removed' ? 'REMOVED'
+          : entry.status === 'undecided' ? 'UNDECIDED'
+            : entry.status === 'wont-load' ? "WON'T LOAD"
+              : entry.status === 'not-supported' ? 'NOT SUPPORTED'
+                : 'CHANGED';
   row(label, entry.path);
   if (entry.before !== undefined && entry.before !== null) row('', `before: ${shorten(entry.before)}`);
   if (entry.after !== undefined && entry.after !== null) row('', `after:  ${shorten(entry.after)}`);

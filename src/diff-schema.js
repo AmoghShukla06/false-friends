@@ -59,6 +59,79 @@ function runPredicates(machines, method, alphabet, limits) {
   return { findings, categories, undecidedReason };
 }
 
+function loadSide(res) {
+  if (res.verdict !== 'wont-load') return 'both';
+  if (res.pythonLoads && !res.javascriptLoads) return 'python';
+  if (!res.pythonLoads && res.javascriptLoads) return 'javascript';
+  return 'neither';
+}
+
+function classifyLoadChange(oldPattern, newPattern, options) {
+  const oldRes = analyze(oldPattern, { ...options, explain: false, fix: false });
+  const newRes = analyze(newPattern, { ...options, explain: false, fix: false });
+  const oldSide = loadSide(oldRes);
+  const newSide = loadSide(newRes);
+  if (newSide === 'neither') {
+    return {
+      status: 'wont-load',
+      loadStatus: 'new-neither',
+      pythonLoads: false,
+      javascriptLoads: false,
+      reason: 'neither engine loads the new pattern',
+      categories: [],
+    };
+  }
+  if (newSide !== 'both') {
+    const missing = newSide === 'python' ? 'JavaScript' : 'Python';
+    if (oldSide === newSide) {
+      return {
+        status: 'wont-load',
+        loadStatus: 'same-one-side',
+        pythonLoads: newSide === 'python',
+        javascriptLoads: newSide === 'javascript',
+        reason: `still fails to load in ${missing}; not compared`,
+        categories: [],
+      };
+    }
+    const kind = oldSide === 'both' || oldSide === 'neither' ? 'new-one-side' : 'switched-side';
+    return {
+      status: 'wont-load',
+      loadStatus: kind,
+      pythonLoads: newSide === 'python',
+      javascriptLoads: newSide === 'javascript',
+      reason: kind === 'switched-side'
+        ? `load failure switched side: now fails in ${missing}`
+        : `new pattern fails to load in ${missing}`,
+      categories: [],
+    };
+  }
+  if (newRes.verdict === 'not-supported') {
+    return { status: 'not-supported', feature: newRes.feature, categories: [] };
+  }
+  if (newRes.verdict === 'undecided') {
+    return { status: 'undecided', reason: newRes.reason, categories: [] };
+  }
+  if (oldSide !== 'both') {
+    const out = {
+      status: newRes.verdict === 'different' ? 'changed' : 'resolved',
+      loadStatus: 'resolved-load',
+      pythonLoads: true,
+      javascriptLoads: true,
+      oldLoadStatus: oldSide,
+      reason: 'resolved: both engines load the new pattern',
+      categories: newRes.verdict === 'different' ? ['newDisagreement'] : [],
+      findings: {},
+    };
+    if (newRes.verdict === 'different') {
+      out.witness = newRes.witness;
+      out.matchedBy = newRes.matchedBy;
+      if (newRes.fix?.pattern) out.suggestedFix = newRes.fix.pattern;
+    }
+    return out;
+  }
+  return null;
+}
+
 /**
  * Compare (oldPattern, newPattern) with a 4-machine product walk.
  * Exported directly so unit tests can inspect individual predicates.
@@ -79,9 +152,13 @@ export function diffPatternPair(oldPattern, newPattern, options = {}) {
       parse(newPattern, js).ast,
     ];
   } catch (error) {
+    if (error instanceof PatternError) {
+      const classified = classifyLoadChange(oldPattern, newPattern, { python: version, ...config, limits });
+      if (classified) return classified;
+      return { status: 'wont-load', loadStatus: 'new-neither', reason: error.message, categories: [] };
+    }
     if (error instanceof Unsupported) return { status: 'not-supported', feature: error.feature, categories: [] };
     if (error instanceof LimitReached) return { status: 'undecided', reason: error.message, categories: [] };
-    if (error instanceof PatternError) return { status: 'wont-load', reason: error.message, categories: [] };
     throw error;
   }
 
@@ -200,16 +277,29 @@ export function diffSchemas(oldText, newText, options = {}) {
   };
 }
 
-/** Exit code: 1 regression/added diff, 4 error, 3 added neither-loads, 2 undecided/unsupported, 0 clean. */
+/**
+ * Unified exit-code contract (same precedence as --schema):
+ *   live contradiction -> 4, any 1 -> 1, internal error -> 4,
+ *   any 3 (problem or neither-loads) -> 3, any 2 -> 2, else 0.
+ */
 export function schemaDiffExitCode(report) {
+  if (report.entries.some((e) => e.live && !e.live.agrees)) return 4;
   const addedLoadOne = (e) => e.status === 'added' && e.verdict === 'wont-load'
     && (e.pythonLoads || e.javascriptLoads);
   const addedDifferent = (e) => e.status === 'added' && e.verdict === 'different';
-  if (report.entries.some((e) => e.categories?.includes('newDisagreement') || addedDifferent(e) || addedLoadOne(e))) {
+  const changedLoadOne = (e) => e.loadStatus === 'new-one-side' || e.loadStatus === 'switched-side';
+  if (report.entries.some((e) => e.categories?.includes('newDisagreement')
+    || addedDifferent(e) || addedLoadOne(e) || changedLoadOne(e))) {
     return 1;
   }
   if (report.entries.some((e) => e.verdict === 'error' || e.status === 'error')) return 4;
-  if (report.entries.some((e) => e.status === 'added' && e.verdict === 'wont-load')) return 3;
-  if (report.summary.undecided > 0 || report.summary.notSupported > 0 || report.summary.wontLoad > 0) return 2;
+  const hasProblems = (report.problems?.length ?? 0) > 0;
+  const addedNeither = (e) => e.status === 'added' && e.verdict === 'wont-load';
+  const changedNeither = (e) => e.loadStatus === 'new-neither';
+  if (hasProblems || report.entries.some((e) => addedNeither(e) || changedNeither(e))) return 3;
+  if (report.summary.undecided > 0 || report.summary.notSupported > 0
+    || report.entries.some((e) => e.loadStatus === 'same-one-side')) {
+    return 2;
+  }
   return 0;
 }

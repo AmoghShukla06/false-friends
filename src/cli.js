@@ -368,7 +368,8 @@ async function checkSchema(options) {
   } else {
     process.stdout.write(renderSchema(options.schema, version.version, report) + '\n');
   }
-  return schemaExitCode(report.rows.map((r) => r.result));
+  if (report.rows.some((r) => r.live && !r.live.agrees)) return 4;
+  return schemaExitCode(report.rows.map((r) => r.result), report.problems);
 }
 
 async function checkDiffSchema(options) {
@@ -413,11 +414,11 @@ function pick(result) {
 // that could not be decided.
 // A schema passes (0) only if every rule means the same in both languages. A rule neither engine can
 // load is broken, not portable, so it fails the run with 3, the single-pattern code for "both reject it".
-function schemaExitCode(results) {
+function schemaExitCode(results, problems = []) {
   const loadsInOne = (r) => r.verdict === 'wont-load' && (r.pythonLoads || r.javascriptLoads);
   if (results.some((r) => r.verdict === 'different' || loadsInOne(r))) return 1;
   if (results.some((r) => r.verdict === 'error')) return 4;
-  if (results.some((r) => r.verdict === 'wont-load')) return 3;
+  if (problems.length > 0 || results.some((r) => r.verdict === 'wont-load')) return 3;
   return results.some((r) => r.verdict !== 'same') ? 2 : 0;
 }
 

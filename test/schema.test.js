@@ -291,3 +291,23 @@ test('the documented CI recipe sees four schema verdicts, an empty witness and a
   const broken = await cli(['--python', '3.14', '--js', 'a', 'b', '--no-live', '--mode', 'bad']);
   assert.equal(broken.code, 3);
 });
+
+test('structural schema problems (non-string pattern, non-object/array patternProperties) exit 3', async () => {
+  const { problems: pArr } = findPatterns({ patternProperties: [] });
+  assert.equal(pArr.length, 1);
+  assert.match(pArr[0].message, /not an object/);
+  const { problems: pNum } = findPatterns({ patternProperties: 3 });
+  assert.equal(pNum.length, 1);
+  const cases = [
+    ['pattern: 3', { pattern: 3 }],
+    ['patternProperties: 3', { patternProperties: 3 }],
+    ['patternProperties: []', { patternProperties: [] }],
+    ['same rule plus pattern: 3', { properties: { a: { pattern: '^[a-z]' }, b: { pattern: 3 } } }],
+  ];
+  for (const [label, body] of cases) {
+    const p = file(`prob-${label.replace(/[^a-z0-9]/gi, '_')}.json`, JSON.stringify(body));
+    const run = await cli(['--python', '3.14', '--no-live', '--schema', p]);
+    assert.equal(run.code, 3, `${label}: ${run.stdout}${run.stderr}`);
+    assert.match(run.stdout, /^INVALID\s/m, label);
+  }
+});
