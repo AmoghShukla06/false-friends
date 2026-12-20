@@ -161,6 +161,27 @@ export function scanAlphabet(patterns) {
   return pick;
 }
 
+// Characters that fold to a letter in one engine's case-insensitive matching and not in the other's,
+// keyed by that letter in lower case: KELVIN SIGN, LONG S, dotted and dotless I, CAPITAL SHARP S, MICRO SIGN,
+// ANGSTROM SIGN and OHM SIGN.
+const FOLD_PARTNERS = new Map([
+  ['k', [0x212a]], ['s', [0x17f]], ['i', [0x130, 0x131]], [String.fromCodePoint(0xdf), [0x1e9e]],
+  [String.fromCodePoint(0xb5), [0x3bc]], [String.fromCodePoint(0xe5), [0x212b]],
+  [String.fromCodePoint(0x3c9), [0x2126]],
+]);
+
+/** For a case-insensitive check: the alphabet plus up to extra fold partners of its letters. */
+export function withFoldPartners(alphabet, extra = 4) {
+  const out = [...alphabet];
+  for (const ch of alphabet) {
+    for (const code of FOLD_PARTNERS.get(ch.toLowerCase()) ?? []) {
+      const partner = String.fromCodePoint(code);
+      if (out.length < alphabet.length + extra && !out.includes(partner)) out.push(partner);
+    }
+  }
+  return out;
+}
+
 export function stringCount(alphabetSize, maxLen) {
   let total = 0;
   let power = 1;
@@ -192,9 +213,9 @@ export function enumerateStrings(alphabet, maxLen, maxCount = DEFAULT_MAX_COUNT)
   return result;
 }
 
-function defaultAlphabetAndK(patterns, maxCount) {
-  const scanned = scanAlphabet(patterns);
-  const alphabet = scanned.slice(0, AUTO_ALPHA_LIMIT);
+function defaultAlphabetAndK(patterns, maxCount, ignoreCase = false) {
+  const scanned = scanAlphabet(patterns).slice(0, AUTO_ALPHA_LIMIT);
+  const alphabet = ignoreCase ? withFoldPartners(scanned) : scanned;
   let k = DEFAULT_K;
   while (k > 1 && stringCount(alphabet.length, k) > maxCount) k--;
   return { alphabet, k };
@@ -344,7 +365,7 @@ export async function runNativeCheck(pyPattern, jsPattern, options = {}) {
     alphabet = Array.from(new Set(Array.from(options.alphabet)));
     k = options.k ?? DEFAULT_K;
   } else {
-    const auto = defaultAlphabetAndK([pyPattern, jsPattern], maxCount);
+    const auto = defaultAlphabetAndK([pyPattern, jsPattern], maxCount, Boolean(options.ignoreCase));
     alphabet = auto.alphabet;
     k = options.k ?? auto.k;
   }
@@ -352,10 +373,20 @@ export async function runNativeCheck(pyPattern, jsPattern, options = {}) {
     return { status: 'invalid', exitCode: 3, error: 'k must be a non-negative integer.' };
   }
   let strings;
-  try {
-    strings = enumerateStrings(alphabet, k, maxCount);
-  } catch (error) {
-    return { status: 'invalid', exitCode: 3, error: error.message };
+  if (Array.isArray(options.strings)) {
+    // Exact strings to replay, such as a reported witness of any length; no enumeration.
+    if (!options.strings.every((s) => typeof s === 'string') || options.strings.length > maxCount) {
+      return { status: 'invalid', exitCode: 3, error: `strings must be at most ${maxCount} texts.` };
+    }
+    strings = options.strings;
+    alphabet = [];
+    k = null;
+  } else {
+    try {
+      strings = enumerateStrings(alphabet, k, maxCount);
+    } catch (error) {
+      return { status: 'invalid', exitCode: 3, error: error.message };
+    }
   }
   const flags = jsFlags(options);
   const pyMinor = options.python ?? null;

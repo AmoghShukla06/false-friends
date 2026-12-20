@@ -3,7 +3,8 @@
 // catches the cat astral-interior counterexample, agrees on a positive control,
 // keeps the sentinels in literal-heavy alphabets, refuses oversized enumerations,
 // reports missing Python as incomplete, reports empty-string differences, and
-// turns a contradicted SAME into ERROR exit 4.
+// turns a contradicted SAME into ERROR exit 4. Also the composed attacks of tools/attack.mjs: the judge
+// catches planted wrong claims, a live seeded slice contradicts nothing, and the recorded sweep adds up.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { applyNativeChallenge } from '../src/cli-live.js';
 import { scanAlphabet, enumerateStrings } from '../tools/native-check.mjs';
 import * as pageChallenge from '../src/challenge.js';
+import { attackPatterns, challengeAlphabet, judgeClaim, runAttack, DEFAULT_SEED } from '../tools/attack.mjs';
 import { readFileSync } from 'node:fs';
 import { LIVE, VERSION } from './support/python.js';
 
@@ -133,6 +135,18 @@ test('the page challenge and native-check.mjs share one scan and enumeration, ch
   assert.equal(pageChallenge.enumerateStrings(alphabet, k).length, 4681);
 });
 
+test('a case-insensitive challenge adds the fold partners where the engines can differ', async (t) => {
+  const kelvin = String.fromCodePoint(0x212a);
+  assert.ok(pageChallenge.defaultChallenge(['^k$'], undefined, true).alphabet.includes(kelvin));
+  assert.ok(!pageChallenge.defaultChallenge(['^k$']).alphabet.includes(kelvin));
+  assert.equal(pageChallenge.withFoldPartners(['a', 'b']).length, 2);
+  if (!LIVE) return t.skip('live Python required');
+  const run = spawnSync(process.execPath, [SCRIPT, '--python', VERSION, '-i', '--no-u', `^k(?![${BS}s${BS}S])`,
+    `^k(?![${BS}s${BS}S])`], { encoding: 'utf8', timeout: 60000 });
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.match(run.stdout, /DISAGREE\s+"\\u\{212A\}"/);
+});
+
 test('the page alphabet field reads back what it writes, and refuses what it cannot read', () => {
   const { alphabet } = pageChallenge.defaultChallenge(['^\\d+$']);
   const text = pageChallenge.alphabetText(alphabet);
@@ -193,4 +207,43 @@ test('live CLI SAME reports the native challenge in JSON and text', (t) => {
   assert.ok(Array.isArray(parsed.challenge.alphabet) && parsed.challenge.alphabet.length >= 1);
   // A DIFFERENT verdict passes through the challenge untouched: still exit 1.
   assert.equal(spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8', timeout: 20000 }).status, 1);
+});
+
+test('composed attacks: the native judge contradicts a planted wrong SAME, witness and load claim', async (t) => {
+  if (!LIVE) return t.skip('live Python required');
+  const options = { python: VERSION, mode: 'search' };
+  const sameDigit = await judgeClaim({ verdict: 'same' }, `^${BS}d$`, options);
+  assert.equal(sameDigit.status, 'contradicted', 'U+0660 splits ^\\d$');
+  const end = `(?![${BS}s${BS}S])`;
+  const folded = await judgeClaim({ verdict: 'same' }, `^k${end}`, { ...options, ignoreCase: true, legacy: true });
+  assert.equal(folded.status, 'contradicted', 'KELVIN SIGN folds to k in Python, not in JavaScript without u');
+  const witness = await judgeClaim({ verdict: 'different', witness: 'a' }, 'a', options);
+  assert.equal(witness.status, 'contradicted', 'both engines match "a"');
+  const loads = await judgeClaim({ verdict: 'wont-load', pythonLoads: false, javascriptLoads: true }, 'a', options);
+  assert.equal(loads.status, 'contradicted', 'both engines load "a"');
+  const claim = { verdict: 'wont-load', pythonLoads: true, javascriptLoads: false };
+  const honest = await judgeClaim(claim, '(?P<n>a)', options);
+  assert.equal(honest.status, 'agreed');
+  assert.ok(challengeAlphabet('k').includes(String.fromCodePoint(0x212a)));
+});
+
+test('composed attacks: a live seeded slice gets no claim contradicted by the native engines', async (t) => {
+  if (!LIVE) return t.skip('live Python required');
+  const summary = await runAttack({ count: 60, seed: DEFAULT_SEED + 99, pythons: [VERSION] });
+  const row = summary.pythons[VERSION];
+  assert.deepEqual(summary.contradictions, []);
+  assert.ok(row.agreed >= 40, JSON.stringify(row));
+});
+
+test('composed attacks: the recorded sweep adds up, covers every Python and found nothing', () => {
+  const record = JSON.parse(readFileSync(new URL('../docs/attack.json', import.meta.url), 'utf8'));
+  assert.equal(record.seed, DEFAULT_SEED);
+  assert.deepEqual(Object.keys(record.pythons).sort(), ['3.12', '3.13', '3.14', '3.15']);
+  assert.deepEqual(record.contradictions, []);
+  for (const [python, row] of Object.entries(record.pythons)) {
+    assert.equal(row.same + row.different + row['wont-load'] + row.other, record.count, python);
+    assert.equal(row.agreed + row.contradicted + row.unchecked, row.same + row.different + row['wont-load'], python);
+    assert.equal(row.contradicted, 0, python);
+  }
+  assert.deepEqual(attackPatterns(3, DEFAULT_SEED, '3.14'), attackPatterns(3, DEFAULT_SEED, '3.14'), 'seeded');
 });

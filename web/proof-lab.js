@@ -91,7 +91,7 @@ function challengeBlock({ result, hooks }, stops) {
     return box;
   }
   const patterns = [result.pythonPattern ?? result.pattern, result.javascriptPattern ?? result.pattern];
-  const start = defaultChallenge(patterns);
+  const start = defaultChallenge(patterns, undefined, Boolean(result.options?.ignoreCase));
   const chars = el('input', 'challenge-chars');
   Object.assign(chars, { type: 'text', spellcheck: false, autocomplete: 'off', value: alphabetText(start.alphabet) });
   const length = el('select', 'challenge-length');
@@ -271,7 +271,7 @@ async function judgeBroken({ result, hooks, stops, out, rule, broken, alive }) {
   const python = await withPython(hooks, holder, stops);
   if (!alive()) return;
   if (!python) return holder.replaceChildren(el('p', 'note', 'Python did not load in this page.'));
-  const { alphabet, k } = defaultChallenge([result.pattern]);
+  const { alphabet, k } = defaultChallenge([result.pattern], undefined, Boolean(result.options?.ignoreCase));
   const strings = broken.verdict === 'same' ? enumerateStrings(alphabet, k) : [broken.witness];
   holder.replaceChildren(el('p', 'note', `Running ${strings.length.toLocaleString('en')} strings in both engines...`));
   let replies;
