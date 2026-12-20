@@ -10,7 +10,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { diffPatternPair, diffSchemas, schemaDiffExitCode, DIFF_PREDICATES } from '../src/diff-schema.js';
+import { diffPatterns, diffPatternPair, diffSchemas, schemaDiffExitCode, DIFF_PREDICATES } from '../src/diff-schema.js';
 import { compareFour } from '../src/compare.js';
 import { Alphabet, Machine, setsOf, buildMachine } from '../src/machine.js';
 import { parse } from '../src/parse.js';
@@ -197,6 +197,19 @@ test('unified exit-code contract for --diff-schema load status and structural pr
     );
     assert.equal(resolvedJson.entries[0].loadStatus, 'resolved-load');
     assert.equal(resolvedJson.entries[0].status, 'resolved');
+    assert.equal(resolvedJson.summary.loadFixed, 1);
+    const resolvedText = runCli('--python', VERSION, '--no-live', '--diff-schema', oldPyOnly, oldFoo).stdout;
+    assert.match(resolvedText, /summary +now loads in both 1/);
+
+    // Now loads in both engines, but they disagree: a regression, with its witness and a fix, never "resolved".
+    const digits = put('c8.json', { properties: { id: { pattern: `^${bs}d+$` } } });
+    const loadFixed = runCli('--python', VERSION, '--no-live', '--diff-schema', oldPyOnly, digits);
+    assert.equal(loadFixed.status, 1, loadFixed.stdout);
+    assert.match(loadFixed.stdout, /REGRESSION/);
+    assert.match(loadFixed.stdout, /witness: "\\u0660"/);
+    assert.match(loadFixed.stdout, /but they disagree on it/);
+    assert.match(loadFixed.stdout, /portable: /);
+    assert.doesNotMatch(loadFixed.stdout, /resolved:/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -215,4 +228,14 @@ test('schemaDiffExitCode enforces exact precedence: live 4 > 1 > error 4 > 3 > 2
   assert.equal(schemaDiffExitCode({ ...base, problems: [prob], entries: [unsup] }), 3);
   assert.equal(schemaDiffExitCode({ ...base, summary: { undecided: 1, notSupported: 0 }, entries: [unsup] }), 2);
   assert.equal(schemaDiffExitCode({ ...base, entries: [{ status: 'resolved', loadStatus: 'resolved-load' }] }), 0);
+});
+
+test('diffPatterns shares one code path with diffPatternPair for the Regression Lab', () => {
+  const before = '^[0-9]{4}-(0[1-9]|1[0-2])-01(?![\\s\\S])';
+  const after = '^\\d{4}-(0[1-9]|1[0-2])-01$';
+  const res = diffPatterns(before, after, { python: VERSION });
+  assert.deepEqual(res, diffPatternPair(before, after, { python: VERSION }));
+  assert.ok(res.categories.includes('newDisagreement'));
+  assert.equal(res.findings.newDisagreement.witness, '000' + String.fromCodePoint(0x0660) + '-01-01');
+  assert.equal(res.suggestedFix, before);
 });

@@ -334,6 +334,7 @@ export function renderSchemaDiff(oldFile, newFile, report) {
   const parts = [];
   if (s.newDisagreement) parts.push(`regressions ${s.newDisagreement}`);
   if (s.resolvedDisagreement) parts.push(`resolved ${s.resolvedDisagreement}`);
+  if (s.loadFixed) parts.push(`now loads in both ${s.loadFixed}`);
   if (s.pythonChanged) parts.push(`Python changed ${s.pythonChanged}`);
   if (s.javascriptChanged) parts.push(`JavaScript changed ${s.javascriptChanged}`);
   if (s.added) parts.push(`added ${s.added}`);
@@ -376,7 +377,7 @@ function schemaDiffEntry(entry, row) {
       row('', `${DIFF_WORDS[cat] ?? cat}: ${describe(f.witness)}  (before: ${state(f.old)}; after: ${state(f.new)})`);
     }
   }
-  if (entry.status === 'added' && entry.witness !== undefined) {
+  if ((entry.status === 'added' || entry.loadStatus === 'resolved-load') && entry.witness !== undefined) {
     row('', `witness: ${describe(entry.witness)} (${entry.matchedBy} only)`);
   }
   if (entry.live) {

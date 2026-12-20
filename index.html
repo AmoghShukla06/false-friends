@@ -84,6 +84,20 @@
     <div id="schema-result" class="schema-result" aria-live="polite"></div>
   </section>
 
+  <section id="regression-lab" class="regression-lab" aria-labelledby="regression-heading">
+    <h2 class="small-heading" id="regression-heading">Regression Lab: Before and After</h2>
+    <p>Compare two revisions of one regex to catch a new cross-language disagreement before it ships.</p>
+    <div class="reg-inputs">
+      <label class="reg-field"><span>Before</span>
+        <textarea id="reg-before" rows="1" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+      </label>
+      <label class="reg-field"><span>After</span>
+        <textarea id="reg-after" rows="1" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+      </label>
+    </div>
+    <div id="regression-result" class="regression-result" aria-live="polite"></div>
+  </section>
+
   <p id="engines" class="engines"></p>
 
   <section class="about">

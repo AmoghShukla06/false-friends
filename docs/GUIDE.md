@@ -136,6 +136,7 @@ Run `node src/cli.js --diff-schema old.json new.json` (add `--json` for machine-
 - **`resolvedDisagreement`:** disagreed in `old`, agrees in `new`.
 - **`pythonChanged` / `javascriptChanged`:** acceptance changed in that engine between `old` and `new`.
 - **`added` / `removed` / `unchanged`:** pointers only in `new`, only in `old`, or identical.
+- **`loadFixed`:** the old pattern failed to load in at least one engine and the new one loads in both and agrees. If the new one loads in both but disagrees, it is a `newDisagreement` with its witness and a suggested fix.
 
 A cut-off walk is always reported as `UNDECIDED` (exit 2), never as clean exit 0. Hostile inputs (duplicate keys, oversized files, deep nesting, non-string `pattern` values) follow the same strict rules as `--schema`.
 

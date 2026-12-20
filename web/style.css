@@ -320,6 +320,24 @@ tr td.answer.matches:nth-child(3) .word { color: var(--javascript); }
 .errors dt.javascript { color: var(--javascript); }
 .errors dd { margin: 0; font-family: var(--mono); font-size: 0.9rem; overflow-wrap: anywhere; }
 
+/* Regression Lab: responsive down to 375 px with visible focus rings. */
+.regression-lab { margin: 2rem 0 1.4rem; padding-top: 1.2rem; border-top: 1px solid var(--rule); }
+.reg-inputs { display: grid; gap: 0.7rem; margin: 0.8rem 0; }
+.reg-field { display: grid; gap: 0.25rem; font: 600 0.85rem var(--sans); color: var(--muted); }
+.reg-field textarea {
+  width: 100%; min-width: 0; box-sizing: border-box; font: 1rem var(--mono);
+  padding: 0.45rem 0.6rem; border: 1px solid var(--rule); background: var(--paper); color: var(--ink);
+}
+.reg-field textarea:focus-visible, .reg-actions button:focus-visible { outline: 2px solid var(--python); outline-offset: 2px; }
+.reg-verdict { margin: 0.6rem 0 0.3rem; font: 700 1.05rem var(--sans); }
+.reg-verdict.different { color: var(--different); }
+.reg-verdict.same { color: var(--same); }
+.reg-verdict.alert { color: var(--alert); }
+.reg-witness { margin: 0.25rem 0 0.6rem; overflow-wrap: anywhere; }
+.reg-grid { width: 100%; border-collapse: collapse; margin: 0.4rem 0 0.6rem; }
+.reg-grid th, .reg-grid td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--rule); }
+.reg-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.6rem 0; }
+
 .live-line {
   color: var(--muted);
   font: 0.88rem var(--sans);

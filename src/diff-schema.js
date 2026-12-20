@@ -68,7 +68,8 @@ function loadSide(res) {
 
 function classifyLoadChange(oldPattern, newPattern, options) {
   const oldRes = analyze(oldPattern, { ...options, explain: false, fix: false });
-  const newRes = analyze(newPattern, { ...options, explain: false, fix: false });
+  // The new pattern may now load in both engines but differ; ask for a proved fix to suggest.
+  const newRes = analyze(newPattern, { ...options, explain: false });
   const oldSide = loadSide(oldRes);
   const newSide = loadSide(newRes);
   if (newSide === 'neither') {
@@ -118,7 +119,9 @@ function classifyLoadChange(oldPattern, newPattern, options) {
       pythonLoads: true,
       javascriptLoads: true,
       oldLoadStatus: oldSide,
-      reason: 'resolved: both engines load the new pattern',
+      reason: newRes.verdict === 'different'
+        ? 'both engines load the new pattern, but they disagree on it'
+        : 'resolved: both engines load the new pattern',
       categories: newRes.verdict === 'different' ? ['newDisagreement'] : [],
       findings: {},
     };
@@ -130,6 +133,11 @@ function classifyLoadChange(oldPattern, newPattern, options) {
     return out;
   }
   return null;
+}
+
+/** Single-pattern entry point shared by the schema diff and the page's Regression Lab. */
+export function diffPatterns(oldPattern, newPattern, options = {}) {
+  return diffPatternPair(oldPattern, newPattern, options);
 }
 
 /**
@@ -212,7 +220,7 @@ export function diffSchemas(oldText, newText, options = {}) {
 
   const summary = {
     newDisagreement: 0, resolvedDisagreement: 0, pythonChanged: 0, javascriptChanged: 0,
-    unchanged: 0, added: 0, removed: 0, undecided: 0, wontLoad: 0, notSupported: 0,
+    unchanged: 0, added: 0, removed: 0, undecided: 0, wontLoad: 0, notSupported: 0, loadFixed: 0,
   };
   const entries = [];
   const { schemaLimits: _ignored, ...analyzeOpts } = options;
@@ -264,6 +272,7 @@ export function diffSchemas(oldText, newText, options = {}) {
     else if (diff.status === 'wont-load') summary.wontLoad++;
     else if (diff.status === 'not-supported') summary.notSupported++;
     else if (diff.status === 'equivalent') summary.unchanged++;
+    else if (diff.status === 'resolved') summary.loadFixed++;
     for (const cat of diff.categories) summary[cat]++;
     entries.push({ path, before, after, ...diff });
   }

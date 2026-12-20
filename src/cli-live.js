@@ -211,7 +211,9 @@ export async function evaluateSchemaDiffLive(report, version, { javascript, pyth
   const missingNote = `partial: Python ${version.version} not available`;
   for (const entry of report.entries) {
     const hasFindings = entry.findings && Object.keys(entry.findings).length > 0;
-    const isAddedDiff = entry.status === 'added' && entry.verdict === 'different' && entry.witness !== undefined;
+    // An added pattern, or one that now loads in both engines, carries its witness at the top level.
+    const isAddedDiff = entry.witness !== undefined && entry.matchedBy !== undefined
+      && ((entry.status === 'added' && entry.verdict === 'different') || entry.loadStatus === 'resolved-load');
     if (!hasFindings && !isAddedDiff && !entry.suggestedFix) continue;
     let agrees = true;
     let partial = false;

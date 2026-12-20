@@ -14,6 +14,7 @@ import { setUpSchemaPanel } from '../web/schema-panel.js';
 import { translateBox } from '../web/translate-box.js';
 import { candidateBox, presetCandidate, clearCandidate } from '../web/candidate-box.js';
 import { proofLab } from '../web/proof-lab.js';
+import { setUpRegressionLab, REGRESSION_DEFAULT } from '../web/regression-lab.js';
 import { setUpHunt, huntSource } from '../web/census-hunt.js';
 import { legacyRows } from './support/legacy-cases.js';
 import { jsFlags } from '../src/options.js';
@@ -364,7 +365,7 @@ await check('tour step 4 then step 1 closes the pair panel and marks one current
     });
     const doc = frame.contentDocument;
     const buttons = [...doc.querySelectorAll('#tour button')];
-    assert(buttons.length === 6, `expected 6 tour buttons, got ${buttons.length}`);
+    assert(buttons.length === 7, `expected 7 tour buttons, got ${buttons.length}`);
     buttons[3].click();
     assert(doc.querySelector('#pair-box').open, 'step 4 opens pair box');
     buttons[0].click();
@@ -578,6 +579,64 @@ await check('a translation worker that fails to start says so at once instead of
   );
   box.querySelector('button.check').click();
   await waitForText(box, /Could not start the translation worker/);
+});
+
+await check('Regression Lab detects regression, replays live, proves repair, and applies it', async () => {
+  const beforeInput = document.createElement('textarea');
+  const afterInput = document.createElement('textarea');
+  const output = document.createElement('div');
+  beforeInput.value = REGRESSION_DEFAULT.before;
+  afterInput.value = REGRESSION_DEFAULT.after;
+  const lab = setUpRegressionLab({
+    beforeInput,
+    afterInput,
+    output,
+    python: () => '3.14',
+    javascript,
+    pythonEngine: () => python,
+    waitForPython: (cb) => { cb(python); return () => {}; },
+  });
+  lab.run({ now: true });
+  await waitForText(output, /New disagreement/);
+  assert(/U\+0660/.test(output.textContent), output.textContent);
+  assert(output.querySelector('table.reg-grid'), '2x2 table rendered');
+  const buttons = [...output.querySelectorAll('button')];
+  buttons.find((b) => /Replay in real engines/.test(b.textContent)).click();
+  await waitForText(output, /Confirmed live/);
+  buttons.find((b) => /Prove a safe repair/.test(b.textContent)).click();
+  await waitForText(output, /Safe repair proved/);
+  buttons.find((b) => /Use this repair as After/.test(b.textContent)).click();
+  await waitForText(output, /Equivalent/);
+});
+
+await check('Regression Lab drops stale worker replies after a newer run', async () => {
+  const beforeInput = document.createElement('textarea');
+  const afterInput = document.createElement('textarea');
+  const output = document.createElement('div');
+  beforeInput.value = 'a';
+  afterInput.value = 'b';
+  const workers = [];
+  const lab = setUpRegressionLab({
+    beforeInput,
+    afterInput,
+    output,
+    python: () => '3.14',
+    javascript,
+    pythonEngine: () => python,
+    waitForPython: (cb) => { cb(python); return () => {}; },
+    makeWorker: () => {
+      const w = fakeWorker(() => {});
+      workers.push(w);
+      return w;
+    },
+  });
+  lab.run({ now: true });
+  lab.run({ now: true });
+  workers[0].onmessage?.({ data: { diff: { status: 'wont-load', reason: 'STALE', categories: [] } } });
+  workers[1].onmessage?.({ data: { diff: { status: 'equivalent', categories: [] } } });
+  await new Promise((r) => setTimeout(r, 20));
+  assert(/Equivalent/.test(output.textContent), output.textContent);
+  assert(!/STALE/.test(output.textContent), 'stale reply must not render');
 });
 
 const failed = results.filter((r) => !r.ok).length;

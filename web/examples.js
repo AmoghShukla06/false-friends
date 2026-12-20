@@ -39,6 +39,8 @@ export const TOUR = [
   { label: '5. Break the model', pattern: raw`^\d+(?![\s\S])`, action: 'break' },
   // A regex from a real public schema whose difference is not only the final newline (web/census-hunt.js).
   { label: '6. Hunt in the wild', hunt: 'other' },
+  // Compare Before and After of a regex change (web/regression-lab.js).
+  { label: '7. Regression lab', regression: true },
 ];
 
 export const EXAMPLES = [

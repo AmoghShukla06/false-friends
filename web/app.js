@@ -14,6 +14,7 @@ import { setUpHunt, huntSource } from './census-hunt.js';
 import { el } from './dom.js';
 import { isCurrent } from '../src/freshness.js';
 import { setUpSchemaPanel } from './schema-panel.js';
+import { setUpRegressionLab, REGRESSION_DEFAULT } from './regression-lab.js';
 import { presetCandidate, clearCandidate } from './candidate-box.js';
 import { translateBox } from './translate-box.js';
 
@@ -23,6 +24,8 @@ const input = $('#pattern');
 // read only as Python, and the answer compares the two texts (src/pair.js).
 const pairNote = $('#pair-note');
 const jsInput = $('#js-pattern');
+const regBefore = $('#reg-before');
+const regAfter = $('#reg-after');
 const versionSelect = $('#python');
 const answer = $('#answer');
 const verdictStatus = $('#verdict-status');
@@ -125,6 +128,11 @@ TOUR.forEach((step) => {
       $('#hunt').click();
       return;
     }
+    if (step.regression) {
+      $('#regression-lab')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      regressionLab.run({ now: true });
+      return;
+    }
     labAction = step.action ? { pattern: step.pattern, action: step.action } : null;
     sharedFix = step.candidate ?? null;
     if (step.candidate) presetCandidate(step.pattern, step.candidate);
@@ -167,6 +175,17 @@ setUpSchemaPanel({
     setPattern(pattern);
     input.scrollIntoView({ behavior: 'smooth', block: 'center' });
   },
+});
+
+const regressionLab = setUpRegressionLab({
+  beforeInput: regBefore,
+  afterInput: regAfter,
+  output: $('#regression-result'),
+  python: () => versionSelect.value,
+  javascript,
+  pythonEngine: () => (pythonState.state === 'ready' ? python : null),
+  waitForPython,
+  onHashChange: () => writeAddress(),
 });
 
 setUpHunt({
@@ -221,14 +240,21 @@ function readAddress() {
   const emptyJsHash = params.has('js') && params.get('js') === '';
   jsInput.value = params.get('js') ?? '';
   showPairNote(emptyJsHash ? 'The JavaScript box is empty, so pair mode is off.' : '');
+  regBefore.value = params.has('before') ? params.get('before') : REGRESSION_DEFAULT.before;
+  regAfter.value = params.has('after') ? params.get('after') : REGRESSION_DEFAULT.after;
   autoGrow();
   changed({ now: true, keepAddress: true });
+  regressionLab.run({ now: true });
 }
 
 function writeAddress() {
   const params = new URLSearchParams({ p: input.value, python: versionSelect.value });
   if (jsInput.value) params.set('js', jsInput.value);
   if (sharedFix !== null) params.set('fix', sharedFix);
+  if (regBefore.value !== REGRESSION_DEFAULT.before || regAfter.value !== REGRESSION_DEFAULT.after) {
+    params.set('before', regBefore.value);
+    params.set('after', regAfter.value);
+  }
   for (const [name, value] of Object.entries(getOptions())) {
     if (value === true) params.set(name, '1');
     else if (name === 'mode' && value !== 'search') params.set(name, value);
