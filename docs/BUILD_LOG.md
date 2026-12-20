@@ -85,3 +85,8 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `865c168` | 2026-12-20 09:30 | Browser check that a case-insensitive SAME is challenged with KELVIN SIGN. |
 | `d8f0b93` | 2026-12-20 09:36 | The attack judge checks the claimed side of a partial won't-load verdict. |
 | `af7b8bb` | 2026-12-20 09:42 | Recorded 4,000 composed attacks (3,598 claims, 0 contradicted); README headline, claims row and THREATS table. |
+| `09034ce` | 2026-12-20 09:47 | Recorded the scorecard (`116.8 s`) from clean `af7b8bb` and synced README. |
+| `688fc7d` | 2026-12-20 10:22 | Compared lookbehinds longer than one character, such as `(?<=USD)` and `(?<!foo)`, left to right as character sequences; answer key, small world and recordings extended. |
+| `571b8a3` | 2026-12-20 10:24 | Recordings cover 6,928 patterns per Python version. |
+| `21a8c6d` | 2026-12-20 10:26 | GUIDE section on how long lookbehinds are proved. |
+| `c6aa328` | 2026-12-20 10:31 | Re-recorded 4,000 composed attacks with longer lookbehinds (3,302 claims, 0 contradicted). |
