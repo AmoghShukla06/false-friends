@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { analyze } from '../src/analyze.js';
 import { parse } from '../src/parse.js';
 import { python as pythonDialect, javascript as javascriptDialect } from '../src/dialects.js';
-import { Backward, hasLook } from '../src/backward.js';
+import { Backward, hasLook, hasLongBehind } from '../src/backward.js';
 import { Alphabet, Machine, setsOf } from '../src/machine.js';
 import { JavaScriptEngine } from '../src/engines.js';
 import { showString } from '../src/format.js';
@@ -45,8 +45,8 @@ test(NAME, async (t) => {
     for (const [dialect, real] of [[javascriptDialect(), jsReal], [pythonDialect(VERSION), pyReal]]) {
       const { ast } = parse(pattern, dialect);
       const alphabet = new Alphabet(setsOf(ast, dialect));
-      // Lookaheads have one method; everything else is run both ways.
-      for (const Type of hasLook(ast) ? [Backward] : [Machine, Backward]) {
+      // Lookaheads and long lookbehinds have one method each; everything else is run both ways.
+      for (const Type of hasLook(ast) ? [Backward] : hasLongBehind(ast) ? [Machine] : [Machine, Backward]) {
         const machine = new Type(ast, dialect, alphabet);
         texts.forEach((text, k) => {
           if (machine.matches(text) !== real[k]) {

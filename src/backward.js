@@ -11,6 +11,12 @@ export function hasLook(node) {
   return node.type === 'look' || !!node.items?.some(hasLook) || !!(node.item && hasLook(node.item));
 }
 
+/** A lookbehind longer than one character, which only the left-to-right machine reads. */
+export function hasLongBehind(node) {
+  return node.kind === 'afterSeq' || node.kind === 'notAfterSeq'
+    || !!node.items?.some(hasLongBehind) || !!(node.item && hasLongBehind(node.item));
+}
+
 export function matcher(ast, dialect, alphabet) {
   const Type = hasLook(ast) ? Backward : Machine;
   return buildMachine(Type, ast, dialect, alphabet);
@@ -18,6 +24,8 @@ export function matcher(ast, dialect, alphabet) {
 
 export class Backward {
   constructor(ast, dialect, alphabet) {
+    // Read right to left, the characters a long lookbehind needs have not been read yet.
+    if (hasLongBehind(ast)) throw new LimitReached('a lookbehind longer than one character is read only left to right');
     this.alphabet = alphabet;
     this.reverse = true;
     this.interior = hasInteriorMatch(ast, dialect);

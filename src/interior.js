@@ -13,6 +13,7 @@ export const astralInterior = /\B/u.test('a' + String.fromCodePoint(0x1f600) + '
 //   nonBoundary (\B)                  -> true (neither side is a word char)
 //   after (?<=X)                      -> false (no scalar precedes)
 //   notAfter (?<!X), (?<![\s\S])      -> true (no scalar precedes)
+//   afterSeq / notAfterSeq (?<=XY)    -> as after / notAfter, unless an alternative is empty
 //   look (?=X) / (?!X)                -> Boolean(nullable(X)) !== Boolean(negate)
 export function hasInteriorMatch(ast, dialect) {
   if (dialect.lang !== 'javascript' || dialect.codeUnits || !astralInterior) return false;
@@ -24,6 +25,8 @@ export function hasInteriorMatch(ast, dialect) {
         return Boolean(
           node.kind === 'nonBoundary'
           || node.kind === 'notAfter'
+          || (node.kind === 'notAfterSeq' && !node.seqs.some((seq) => seq.length === 0))
+          || (node.kind === 'afterSeq' && node.seqs.some((seq) => seq.length === 0))
           || (node.kind === 'end' && node.fromLookahead === true),
         );
       case 'group': return Boolean(nullable(node.item));

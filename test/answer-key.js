@@ -49,6 +49,10 @@ export const DIFFERENT = [
   { pattern: raw`(?<!\w)a`, strings: [js(0xaa, 'a')] },
   { pattern: raw`(?<=.)a`, strings: [py('\ra')] },
   { pattern: raw`(?<=a)b$`, strings: [py('ab\n')] },
+  // Longer lookbehinds, followed left to right as sequences of characters.
+  { pattern: raw`(?<=USD)\d+`, strings: [py('USD', 0x660)] },
+  { pattern: raw`(?<!\w\w)a`, strings: [js('0', 0xaa, 'a')] },
+  { pattern: raw`(?<=ab|cd)x$`, strings: [py('abx\n')] },
 ];
 
 export const SAME = [
@@ -71,6 +75,10 @@ export const SAME = [
   raw`(?<![0-9])[0-9]`,
   raw`(?<![\s\S])a`,
   raw`(?<=[a-z])(?=[0-9])`,
+  raw`(?<=ab)c`,
+  raw`(?<!foo)bar`,
+  raw`(?<=[a-z]{2})[0-9]`,
+  raw`(?<=ab|cd)x`,
 ];
 
 // Strings that must match in both, to show SAME is not "matches nothing".
@@ -94,6 +102,6 @@ export const WONT_LOAD = [
 ];
 
 export const NOT_SUPPORTED = [
-  { pattern: raw`(?<=ab)c`, feature: 'lookbehind longer than one character' },
+  { pattern: raw`(?<=\bab)c`, feature: 'lookbehind with an anchor or lookaround inside' },
   { pattern: raw`(a)\1`, feature: 'backreferences' },
 ];

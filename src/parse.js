@@ -131,6 +131,11 @@ class Parser {
     if (!this.isPython) this.checkJavaScriptNames(ast);
     // Python checks lookbehind width when it compiles, after the whole pattern has parsed.
     if (this.compileError) throw this.compileError;
+    // A long lookbehind is read only left to right and a lookahead only right to left.
+    const longBehind = (node) => node.kind === 'afterSeq' || node.kind === 'notAfterSeq';
+    if (!this.deferred && containsNode(ast, longBehind) && containsNode(ast, (node) => node.type === 'look')) {
+      this.deferred = 'a lookahead together with a lookbehind longer than one character';
+    }
     // Reported only now, so that a real syntax error later in the pattern still
     // counts as "won't load", which is what the engine would say.
     if (this.deferred) throw new Unsupported(this.deferred);
@@ -947,16 +952,25 @@ class Parser {
   }
 
   // A lookbehind over exactly one character, such as (?<=[a-z]) or (?<!\d), is an assertion
-  // about the character before the cursor, which both machines can track. Anything longer
-  // stays unsupported, and so does any lookbehind in legacy JavaScript, where it could see
-  // half of a surrogate pair.
+  // about the character before the cursor, which both machines can track. A longer one made
+  // only of characters, such as (?<=USD), (?<!foo) or (?<=ab|cd), becomes a list of character
+  // sequences that the left-to-right machine follows (afterSeq). A lookbehind with an anchor,
+  // lookaround or open-ended repeat inside stays unsupported, and so does any lookbehind in
+  // legacy JavaScript, where it could see half of a surrogate pair.
   lookbehind(negate, item, start) {
     if (this.legacy) return this.defer('lookbehind in JavaScript without the u flag', true, item);
     const set = oneCharacter(item);
     if (!set) {
-      const reason = hasRepeatNode(item)
-        ? 'lookbehind with a quantifier'
-        : 'lookbehind longer than one character';
+      const seqs = sequencesOf(item);
+      if (seqs && seqs.reduce((n, s) => n + s.length, 0) <= MAX_BEHIND_CHARACTERS) {
+        return {
+          type: 'assert', kind: negate ? 'notAfterSeq' : 'afterSeq', seqs, item, fromLookbehind: true,
+          start: this.offset(start), end: this.offset(),
+        };
+      }
+      const reason = seqs ? `lookbehind longer than ${MAX_BEHIND_CHARACTERS} characters in all`
+        : hasRepeatNode(item) ? 'lookbehind with a repeat of varying length'
+          : 'lookbehind with an anchor or lookaround inside';
       return this.defer(reason, true, item);
     }
     return {
@@ -1026,6 +1040,50 @@ function hasRepeatNode(node) {
   if (node.type === 'repeat') return true;
   if (node.item && hasRepeatNode(node.item)) return true;
   return Boolean(node.items?.some(hasRepeatNode));
+}
+
+// How many characters, over all alternatives, a long lookbehind may follow (one bit each).
+const MAX_BEHIND_CHARACTERS = 16;
+
+// A lookbehind body made only of characters, as a list of alternatives, each a list of sets
+// read left to right: (?<=ab|c[0-9]) gives [[a, b], [c, 0-9]]. Fixed repeats are written out.
+// Null when the body has anything else (an anchor, a lookaround, an open-ended repeat).
+function sequencesOf(node) {
+  const LIMIT = 64;
+  switch (node.type) {
+    case 'set': return [[node.set]];
+    case 'empty': return [[]];
+    case 'group': return sequencesOf(node.item);
+    case 'alt': {
+      const out = [];
+      for (const item of node.items) {
+        const seqs = sequencesOf(item);
+        if (!seqs || out.length + seqs.length > LIMIT) return null;
+        out.push(...seqs);
+      }
+      return out;
+    }
+    case 'seq': return node.items.reduce((acc, item) => acc && joinSequences(acc, sequencesOf(item), LIMIT), [[]]);
+    case 'repeat': {
+      if (node.min !== node.max || node.min > MAX_BEHIND_CHARACTERS) return null;
+      const one = sequencesOf(node.item);
+      let acc = [[]];
+      for (let k = 0; k < node.min && acc; k++) acc = joinSequences(acc, one, LIMIT);
+      return acc;
+    }
+    default: return null;
+  }
+}
+
+function joinSequences(left, right, limit) {
+  if (!left || !right || left.length * right.length > limit) return null;
+  return left.flatMap((a) => right.map((b) => [...a, ...b]));
+}
+
+/** Whether a node, or anything inside it, passes test. */
+function containsNode(node, test) {
+  return test(node) || Boolean(node.items?.some((item) => containsNode(item, test)))
+    || Boolean(node.item && containsNode(node.item, test));
 }
 
 // The set of characters a lookbehind body matches when it is exactly one character wide:

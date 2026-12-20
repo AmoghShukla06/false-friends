@@ -134,8 +134,8 @@ test('hostile input: --runtimes on the command line, text and JSON', async () =>
   const summary = /every runtime  3 inputs tell apart all 9 pairs of runtimes that differ \(of 10\); no fewer can/;
   assert.match(text.stdout, summary);
   assert.match(text.stdout, /same always    3\.12 = 3\.13/);
-  const refused = await cli(['--runtimes', '--no-live', '(?<=ab)c']);
-  assert.match(refused.stdout, /every runtime  NOT SUPPORTED: lookbehind longer than one character/);
+  const refused = await cli(['--runtimes', '--no-live', '(?<=\\bab)c']);
+  assert.match(refused.stdout, /every runtime  NOT SUPPORTED: lookbehind with an anchor or lookaround inside/);
   for (const bad of ['(', '\\', '[', 'a'.repeat(5000), '']) {
     assertNoCrash(await cli(['--runtimes', '--no-live', bad]), `--runtimes ${bad.slice(0, 10)}`);
   }

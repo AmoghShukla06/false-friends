@@ -124,7 +124,9 @@ test('the tool never says SAME when the real engines split on a small-world stri
   let same = 0;
   for (const pattern of smallWorldPatterns()) {
     const result = analyze(pattern, { python: VERSION, verdictOnly: true });
-    assert.deepEqual(result.methods, ['forward', 'backward'], pattern);
+    // A lookbehind longer than one character is read left to right only, and says so.
+    const methods = result.oneWay === 'lookbehind' ? ['forward'] : ['forward', 'backward'];
+    assert.deepEqual(result.methods, methods, pattern);
     const py = await pythonResults(pattern);
     const js = new RegExp(pattern, 'u');
     const first = STRINGS.find((text, k) => js.test(text) !== py[k]);

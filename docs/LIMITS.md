@@ -26,7 +26,7 @@ Other Python versions (for example 3.11 or 3.16) are refused with exit code 3 ra
 
 When a pattern uses a feature the prover does not model, False Friends names it and exits with code 2 instead of guessing:
 
-- lookbehind longer than one character (`(?<=ab)`, `(?<!\d\d)`), with a quantifier (`(?<=a{1})b`), or in JavaScript without the `u` flag; one-character lookbehinds such as `(?<=[a-z])` or `(?<!\d)` are compared under `u` mode
+- a lookbehind with an anchor or lookaround inside (`(?<=\bab)`), with a repeat of varying length (`(?<=a{1,2})b`, JavaScript only), longer than 16 characters over all its alternatives, or in JavaScript without the `u` flag; a lookbehind longer than one character together with a lookahead in the same pattern. Lookbehinds made only of characters, such as `(?<=[a-z])`, `(?<!\d)`, `(?<=USD)`, `(?<!foo)`, `(?<=ab|cd)` or `(?<=[a-z]{2})`, are compared under `u` mode; longer ones are proved left to right only, because right to left their characters have not been read yet
 - backreferences (`\1`, `\k<name>`, `(?P=name)`)
 - inline flags (`(?i)`, `(?m:...)`): use the CLI or page option switches for whole-pattern flags
 - conditional groups (`(?(id)yes|no)`)
@@ -61,7 +61,7 @@ Timing figures and timed tests (Python oracle 120 s, README subprocess 5 s, 2,00
 
 ## Translation limits
 
-`--translate` (see [translate.md](translate.md)) refuses by name: backreferences, inline flags, verbose mode (`re.X`), conditional groups, `\N{...}`, lookbehind longer than one character and `\p{...}` with ignore case. An exact class longer than 4,096 characters cannot be proved, so it is refused as `UNDECIDED`; most such cases are `\p{...}` sets translated to Python. A translation that uses `\p{...}` holds for the Unicode version of the engine it was proved with, which the answer names. Python's `re.compile` patterns in the census are read as `re.search`.
+`--translate` (see [translate.md](translate.md)) refuses by name: backreferences, inline flags, verbose mode (`re.X`), conditional groups, `\N{...}`, the lookbehinds listed above, a longer lookbehind whose class JavaScript can write only with a correction, and `\p{...}` with ignore case. An exact class longer than 4,096 characters cannot be proved, so it is refused as `UNDECIDED`; most such cases are `\p{...}` sets translated to Python. A translation that uses `\p{...}` holds for the Unicode version of the engine it was proved with, which the answer names. Python's `re.compile` patterns in the census are read as `re.search`.
 
 ## Known verification gaps
 

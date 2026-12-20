@@ -198,8 +198,8 @@ test('--tests on the command line writes the three files, or nothing with a reas
   assert.match(written.stdout, /^tests written {2}/m);
 
   const refusedFolder = join(folder, 'refused');
-  const refused = await run(process.execPath, [CLI, '--no-live', '--tests', refusedFolder, '(?<=ab)c'], folder);
-  const feature = 'lookbehind longer than one character';
+  const refused = await run(process.execPath, [CLI, '--no-live', '--tests', refusedFolder, '(?<=\\bab)c'], folder);
+  const feature = 'lookbehind with an anchor or lookaround inside';
   const lead = 'No tests to write: the pattern uses a feature the comparison does not cover';
   const why = new RegExp(`${lead} \\(${feature}\\)\\.`);
   assert.match(refused.stdout, why);

@@ -30,9 +30,11 @@ const OTHER = 2;
 const LF = 4;
 const OTHER_LINE = 8;
 // Each distinct one-character lookbehind set gets its own bit from here up: set when the
-// character just read is in it. The bits stay small: a pattern rarely has more than a few.
+// character just read is in it. A longer lookbehind (?<=S1 S2 ... Sn) gets one bit per prefix:
+// bit j is set when the last j characters read are in S1 ... Sj, so bit n says the whole
+// body ends here. The bits stay small: a pattern rarely has more than a few.
 const FIRST_BEHIND_BIT = 16;
-const MAX_BEHIND_SETS = 16;
+const MAX_BEHIND_BITS = 24;
 
 export function lineType(code) {
   if (code === 10) return LF;
@@ -225,6 +227,8 @@ export class Machine {
     this.lines = Uint8Array.from(alphabet.examples, lineType);
     this.newline = alphabet.newline;
     this.behind = []; // [{key, bit, mask}] for each distinct lookbehind set
+    this.chains = []; // [{masks, bits}] for each sequence of a longer lookbehind
+    this.behindBits = 0;
     this.accept = this.add({ kind: ACCEPT });
     this.start = this.compile(ast, this.accept);
     this.cache = new Map();
@@ -258,6 +262,7 @@ export class Machine {
       case 'assert':
         if (node.kind === 'boundary' || node.kind === 'nonBoundary') this.hasBoundary = true;
         if (node.set) return this.add({ kind: ASSERT, test: node.kind, bit: this.behindBit(node.set), next });
+        if (node.seqs) return this.add({ kind: ASSERT, test: node.kind, finals: this.behindChains(node.seqs), next });
         return this.add({ kind: ASSERT, test: node.kind, emptyFails: Boolean(node.emptyFails), next });
       case 'repeat':
         return this.compileRepeat(node, next);
@@ -270,10 +275,27 @@ export class Machine {
     const key = set.key();
     const known = this.behind.find((b) => b.key === key);
     if (known) return known.bit;
-    if (this.behind.length >= MAX_BEHIND_SETS) throw new LimitReached('more than 16 different lookbehind sets');
-    const bit = FIRST_BEHIND_BIT * 2 ** this.behind.length;
+    const bit = this.newBehindBit();
     this.behind.push({ key, bit, mask: this.alphabet.maskOf(set) });
     return bit;
+  }
+
+  newBehindBit() {
+    if (this.behindBits >= MAX_BEHIND_BITS) {
+      throw new LimitReached(`lookbehinds that need more than ${MAX_BEHIND_BITS} characters followed at once`);
+    }
+    return FIRST_BEHIND_BIT * 2 ** this.behindBits++;
+  }
+
+  // One chain per sequence; the bit of its last set says the sequence ends here. An empty
+  // sequence always ends here, written as bit 0.
+  behindChains(seqs) {
+    return seqs.map((seq) => {
+      if (seq.length === 0) return 0;
+      const chain = { masks: seq.map((set) => this.alphabet.maskOf(set)), bits: seq.map(() => this.newBehindBit()) };
+      this.chains.push(chain);
+      return chain.bits[seq.length - 1];
+    });
   }
 
   compileRepeat({ item, min, max }, next) {
@@ -358,6 +380,9 @@ export class Machine {
       // and (?<!X) passes.
       case 'after': return prev !== START && Boolean(prev & node.bit);
       case 'notAfter': return prev === START || !(prev & node.bit);
+      // A longer lookbehind: one of its sequences ended with the character just read.
+      case 'afterSeq': return node.finals.some((bit) => bit === 0 || Boolean(prev & bit));
+      case 'notAfterSeq': return !node.finals.some((bit) => bit === 0 || Boolean(prev & bit));
       default:
         throw new Error(`unknown assertion ${node.test}`);
     }
@@ -393,6 +418,10 @@ export class Machine {
     const kind = this.hasBoundary && this.wordMask[group] ? WORD : OTHER;
     let prev = kind | (this.dialect.config?.multiline ? this.lines[group] : 0);
     for (const { bit, mask } of this.behind) if (mask[group]) prev |= bit;
+    for (const { masks, bits } of this.chains) {
+      if (masks[0][group]) prev |= bits[0];
+      for (let j = 1; j < bits.length; j++) if ((state.prev & bits[j - 1]) && masks[j][group]) prev |= bits[j];
+    }
     return { matched: false, prev, places };
   }
 

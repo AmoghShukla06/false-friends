@@ -100,6 +100,11 @@ export function refused(base, kept) {
       refusal: `None of the forms tried passed; this input breaks the closest attempt (${side} matches; `
         + `${host}). Try another candidate with --js.` };
   }
+  // The translation itself needs something the comparison does not cover: say so by name.
+  if (proof.verdict === 'not-supported') {
+    return { ...base, ok: false, verdict: 'not-supported', feature: proof.feature,
+      refusal: `The translation would need ${proof.feature}, which cannot be proved yet.` };
+  }
   return { ...base, ok: false, verdict: 'undecided',
     refusal: `The proof did not finish: ${proof.reason ?? proof.feature}.` };
 }
@@ -307,6 +312,20 @@ class Printer {
     return negate ? `(?:${open(true)}${cls})|${open(false)}${out}))` : `${open(false)}${cls})${open(true)}${out})`;
   }
 
+  // A longer lookbehind, written alternative by alternative. A class JavaScript can write only
+  // with a correction (two lookarounds) cannot sit inside a sequence, so that is refused by name.
+  longBehind(node) {
+    const one = (set) => {
+      if (this.to === 'python') return pythonClassText(set);
+      const parts = jsSetText(set);
+      if (parts.out) throw new Unsupported('a longer lookbehind whose class JavaScript writes only with a correction');
+      if (parts.property) this.usedProperty = true;
+      return parts.text;
+    };
+    const body = node.seqs.map((seq) => seq.map(one).join('')).join('|');
+    return `(?<${node.kind === 'notAfterSeq' ? '!' : '='}${body})`;
+  }
+
   setText(set) {
     if (this.to === 'python') return pythonClassText(set);
     const { text, property } = jsSetText(set);
@@ -336,6 +355,8 @@ class Printer {
       case 'endLineJS': return `(?=${JS_BREAKS}|${end})`;
       case 'after': return look(node.set, true, false);
       case 'notAfter': return look(node.set, true, true);
+      case 'afterSeq':
+      case 'notAfterSeq': return this.longBehind(node);
       case 'boundary':
       case 'nonBoundary': return boundary(node, (behind, negate) => look(node.wordChars, behind, negate), this.to);
       default: throw new Unsupported(`the ${node.kind} anchor in a translation`);

@@ -49,7 +49,7 @@ Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the short
 | `node src/cli.js --python 3.14 --no-live 'a{1,10000000}'` | `UNDECIDED`, `a repeat count is above 1,000` | 2 |
 | `node src/cli.js --python 3.14 --no-live --mode nope a` | `Use --mode search, match or fullmatch.` | 3 |
 | `node src/cli.js --python 3.14 --no-live --translate python-to-js '(a)\1'` | `NOT SUPPORTED`, `backreferences, which cannot be translated` | 2 |
-| `node src/cli.js --python 3.14 --no-live --js '(?<=ab)c' 'x'` | `NOT SUPPORTED`, `Lookbehind longer than one character` | 2 |
+| `node src/cli.js --python 3.14 --no-live --js '(?<=\bab)c' 'x'` | `NOT SUPPORTED`, `Lookbehind with an anchor or lookaround inside` | 2 |
 | `node src/cli.js --python 3.14 --no-live --schema docs/examples/broken.schema.json` | `WON'T LOAD`, `loads in neither` | 3 |
 | `node src/cli.js --python 3.14 --no-live '^\d+$' --fix-candidate '^0(?![\s\S])'` | `REFUSED`, `"1" matched before and would not now` | 1 |
 
@@ -206,6 +206,7 @@ Run `node src/cli.js --runtimes '^\d+$'` (or `--versions`) for the fewest inputs
 | A hand-written fix must pass the same two proofs. | [Candidate checker](src/candidate.js) | [a hand-written fix is held to both proofs: the AVA timeout candidate loses "0"](test/fix.test.js) | The same limits as the tool's own rewrites. |
 | A hand-written fix whose proof cannot finish is UNDECIDED (exit 2), never REFUSED. | [Candidate checker](src/candidate.js) | [a hand-written fix whose proof cannot finish is UNDECIDED, never REFUSED, and keeps the reason](test/fix.test.js) | REFUSED needs a string that shows the change. |
 | The page's challenge runs the same strings as the native check. | [Page challenge](src/challenge.js) | [the page challenge and native-check.mjs share one scan and enumeration, character for character](test/native-check.test.js) | Bounded; can disprove, cannot prove beyond its strings. |
+| A lookbehind longer than one character, such as `(?<=USD)` or `(?<!foo)`, is followed left to right as sequences of characters. | [Sequences](src/parse.js) | [the tool never says SAME when the real engines split on a small-world string](test/small-world.test.js) | Characters, classes, fixed repeats and alternatives only; proved left to right only; not together with a lookahead. |
 | Composed attacks are judged by the independent native check: every SAME challenged, every witness and load claim replayed. | [Attack sweep](tools/attack.mjs) | [composed attacks: the native judge contradicts a planted wrong SAME, witness and load claim](test/native-check.test.js) | Seeded; bounded strings per SAME; 402 of 4,000 attacks are refused by name (lookbehind without `u`, inline flags) and not judged. |
 | Every rule the page lets you break gives a wrong SAME that the real engines catch. | [Break the model](src/sabotage.js) | [every rule the page lets a visitor break gives a wrong SAME that the real engines catch](test/break-it.test.js) | One example per rule; Python 3.14 already reads `\B` as JavaScript does, so it is not offered there. |
 | Schema traversal reads regex keywords at schema positions. | [Walker](src/schema.js#L155) | [the walk finds pattern values and patternProperties keys in every kind of subschema](test/schema.test.js) | Local declarations in supported keywords. |
@@ -228,7 +229,7 @@ Run `node src/cli.js --runtimes '^\d+$'` (or `--versions`) for the fewest inputs
 
 False Friends never guesses. See [exact versions and limits](docs/LIMITS.md) and the [threat model](docs/THREATS.md) (including the fixed astral-interior false `SAME` post-mortem).
 
-- **NOT SUPPORTED:** lookbehind longer than one character, backreferences, inline flags, conditional groups, non-ASCII group names, lone surrogates, `\p{...}` with ignore case, and limited atomic/possessive/`\N{...}` support.
+- **NOT SUPPORTED:** a lookbehind with an anchor, lookaround or varying-length repeat inside (plain ones such as `(?<=USD)` or `(?<!foo)` are compared), a long lookbehind together with a lookahead, backreferences, inline flags, conditional groups, non-ASCII group names, lone surrogates, `\p{...}` with ignore case, and limited atomic/possessive/`\N{...}` support.
 - **WON'T LOAD:** reported first whenever either engine rejects the syntax (for example `\A` in JavaScript `u` mode).
 - **UNDECIDED:** stops at 4,096 pattern chars, repeat count 1,000, nesting 64, 25,000 states / 2 s per walk (4,096 states for cross-checks/extras), 60,000 forward nodes, and 12,000 reverse vertices / 30M steps.
 - **Out of scope:** captures, match positions, backtracking speed, whole-document validation, and the JavaScript `v` flag.

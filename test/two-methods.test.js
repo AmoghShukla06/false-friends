@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { analyze } from '../src/analyze.js';
 import { parse } from '../src/parse.js';
 import { python, javascript } from '../src/dialects.js';
-import { Backward, hasLook } from '../src/backward.js';
+import { Backward, hasLook, hasLongBehind } from '../src/backward.js';
 import { Alphabet, Machine, setsOf } from '../src/machine.js';
 import { DIFFERENT, SAME } from './answer-key.js';
 import { python as installed, stopPython, recorded, VERSION } from './support/python.js';
@@ -72,8 +72,14 @@ test('reverse search resolves a large forward state space and respects limits', 
 
 test('both directions agree on every eligible answer-key pattern', () => {
   for (const pattern of [...SAME, ...DIFFERENT.map(r => r.pattern)]) {
-    if (hasLook(parse(pattern, javascript()).ast) || pattern.includes('{20}')) continue;
+    const { ast } = parse(pattern, javascript());
+    if (hasLook(ast) || pattern.includes('{20}')) continue;
     const result = analyze(pattern, { python: VERSION, verdictOnly: true });
+    // A lookbehind longer than one character is read left to right only, and says so.
+    if (hasLongBehind(ast)) {
+      assert.deepEqual([result.methods, result.oneWay], [['forward'], 'lookbehind'], pattern);
+      continue;
+    }
     assert.deepEqual(result.methods, ['forward', 'backward'], pattern);
   }
 });

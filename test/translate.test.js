@@ -278,9 +278,9 @@ test('D1 (F04, F07, F08): reasons match active flags, source \\p notes Unicode, 
   assert.equal(legacyLb.verdict, 'not-supported');
   assert.equal(legacyLb.feature, 'lookbehind in JavaScript without the u flag');
 
-  const quantLb = translate(raw`(?<=a{1})b`, { from: 'javascript', python: '3.14' });
+  const quantLb = translate(raw`(?<=a{1,2})b`, { from: 'javascript', python: '3.14' });
   assert.equal(quantLb.verdict, 'not-supported');
-  assert.equal(quantLb.feature, 'lookbehind with a quantifier');
+  assert.equal(quantLb.feature, 'lookbehind with a repeat of varying length');
 });
 
 test('D2 (D02 census, D06): census refuses overwrite on conflict and strict pair check rejects undecided', () => {

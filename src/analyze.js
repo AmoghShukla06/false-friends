@@ -11,7 +11,7 @@
 
 import { normalizeOptions, jsFlags, anchorMode } from './options.js';
 import { hasInteriorMatch } from './interior.js';
-import { Backward, hasLook, matcher } from './backward.js';
+import { Backward, hasLook, hasLongBehind, matcher } from './backward.js';
 import { parse, PatternError, Unsupported, LimitReached } from './parse.js';
 import { python, javascript, availablePythonVersions } from './dialects.js';
 import { Alphabet, Machine, setsOf, buildMachine } from './machine.js';
@@ -210,7 +210,9 @@ export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits, only
   }
 
   const lookahead = hasLook(pyAst) || hasLook(jsAst);
-  const order = lookahead ? ['backward'] : how === 'both' ? ['forward', 'backward'] : [how];
+  // The parser never lets a lookahead and a long lookbehind meet in one pattern.
+  const lookbehind = !lookahead && (hasLongBehind(pyAst) || hasLongBehind(jsAst));
+  const order = lookahead ? ['backward'] : lookbehind ? ['forward'] : how === 'both' ? ['forward', 'backward'] : [how];
   const runs = [[order[0], run(order[0], limits)]];
   if (order[1]) {
     const firstDone = runs[0][1].verdict !== 'undecided';
@@ -221,7 +223,8 @@ export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits, only
   const methods = complete.map(([method]) => method);
   // Why an answer was proved only one way, for the output.
   const unfinished = runs.find(([, r]) => r.verdict === 'undecided');
-  const oneWay = lookahead ? 'lookahead' : unfinished && { method: unfinished[0], reason: unfinished[1].reason };
+  const oneWay = lookahead ? 'lookahead' : lookbehind ? 'lookbehind'
+    : unfinished && { method: unfinished[0], reason: unfinished[1].reason };
   const failure = { verdict: 'error', error: 'The two matching methods disagree. No verdict was issued.' };
   if (!complete.length) {
     if (identical) return { verdict: 'same', proof: 'identical-reading', methods };

@@ -47,6 +47,7 @@ export const EXAMPLES = [
   { label: 'CSAF document ID: splits both ways', pattern: raw`^[\S](.*[\S])?$` },
   { label: 'A word boundary after a letter', pattern: raw`\bcaf` + String.fromCodePoint(0xe9) + raw`\b` },
   { label: 'Password lookaheads', pattern: raw`^(?=.*[A-Z])(?=.*\d).{8,}$` },
+  { label: 'Lookbehind: price after USD', pattern: raw`(?<=USD)\d+` },
   { label: 'Case-insensitive letters', pattern: '^[a-z]+$', options: { ignoreCase: true } },
   { label: 'Multiline on Windows', pattern: '^a$', options: { multiline: true } },
   { label: 'Emoji without u', pattern: '^.$', options: { legacy: true } },

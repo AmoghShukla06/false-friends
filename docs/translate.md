@@ -79,7 +79,7 @@ the engine, if that is short enough to prove (4,096 characters, the longest patt
 reads).
 
 Refused by name: backreferences, inline flags, verbose mode (re.X), conditional groups, `\N{...}`,
-lookbehind longer than one character, and `\p{...}` with ignore case.
+a lookbehind with an anchor, lookaround or varying-length repeat inside, and `\p{...}` with ignore case.
 
 ## The standard library, translated
 

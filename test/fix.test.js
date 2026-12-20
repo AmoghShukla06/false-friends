@@ -63,7 +63,7 @@ test('a hand-written fix is held to both proofs: the AVA timeout candidate loses
   assert.equal(keepsDigit.failed, 'agree');
   assert.match(keepsDigit.reason, /still disagree/);
 
-  assert.match(judgeCandidate(AVA, '(?<=ab)c', { python: VERSION }).reason, /uses lookbehind longer/);
+  assert.match(judgeCandidate(AVA, raw`(?<=\bab)c`, { python: VERSION }).reason, /uses lookbehind with an anchor/);
   assert.match(judgeCandidate(AVA, '(', { python: VERSION }).reason, /does not load in both/);
   assert.match(judgeCandidate('(', 'a', { python: VERSION }).refusal, /JavaScript does not load the original/);
 });
@@ -88,7 +88,7 @@ test('--fix-candidate never blames the candidate for an original it cannot decid
   const cases = [
     ['a{1,10000000}', 'a', /^UNDECIDED {6}The original pattern could not be decided \(a repeat count/m],
     [raw`(a)\1`, 'a', /^NOT SUPPORTED {2}The original pattern uses backreferences/m],
-    [raw`(?<=ab)c`, 'c', /^NOT SUPPORTED {2}The original pattern uses lookbehind longer than one character/m],
+    [raw`(?<=\bab)c`, 'c', /^NOT SUPPORTED {2}The original pattern uses lookbehind with an anchor or lookaround/m],
     [raw`^\d+$`, raw`(a)\1`, /^NOT SUPPORTED {2}The candidate uses backreferences/m],
   ];
   for (const [original, candidate, expected] of cases) {

@@ -156,6 +156,11 @@ function equalNodes(a, b) {
       }
       // A one-character lookbehind is equal only if it looks for the same characters.
       if (a.set || b.set) return Boolean(a.set && b.set) && a.set.equals(b.set);
+      // A longer one only if it has the same sequences of characters, in the same order.
+      if (a.seqs || b.seqs) {
+        return Boolean(a.seqs && b.seqs) && a.seqs.length === b.seqs.length && a.seqs.every((seq, k) =>
+          seq.length === b.seqs[k].length && seq.every((set, j) => set.equals(b.seqs[k][j])));
+      }
       return true;
     default:
       return false;

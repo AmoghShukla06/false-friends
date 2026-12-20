@@ -1,5 +1,5 @@
 // Composed attacks: seeded regexes built from the inputs an outside reviewer would try first (astral
-// characters, negative lookarounds, case folding with KELVIN SIGN and long s, JavaScript without u,
+// characters, negative lookarounds, longer lookbehinds, case folding with KELVIN SIGN and long s, JavaScript without u,
 // multi-line, dot-all, match modes, Python-only syntax). Each is calculated by False Friends, and each
 // claim is then judged by tools/native-check.mjs, which imports nothing from src/: every SAME is
 // challenged on every short string over its letters plus their case partners, every shortest witness
@@ -55,7 +55,10 @@ function makePattern(rnd) {
     if (r < 0.03) return pick(ONE_SIDED);
     if (r < 0.45) return atom() + quant();
     if (r < 0.6) return pick(ASSERTIONS);
-    if (r < 0.85) return pick(LOOKS) + atom() + ')';
+    if (r < 0.72) return pick(LOOKS) + atom() + ')';
+    // Longer lookbehinds: two or three parts, a fixed repeat, or alternatives of one width.
+    if (r < 0.85) return pick(['(?<=', '(?<!']) + pick([atom() + atom(), atom() + atom() + atom(), `${atom()}{2}`,
+      `${pick(LITERALS)}${atom()}|${atom()}${pick(LITERALS)}`]) + ')';
     if (depth < 2) return `(?:${seq(depth + 1)}${rnd() < 0.4 ? `|${seq(depth + 1)}` : ''})${quant()}`;
     return atom();
   };
