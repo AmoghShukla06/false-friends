@@ -129,14 +129,28 @@ export function scorecardFromReport(report, sectionsDef = SECTIONS) {
     totalChecks: report.totals.checks,
     passedChecks: report.totals.passed,
     failedChecks: report.totals.failed,
-    skippedChecks: report.totals.skipped,
+    skippedCount: report.totals.skipped,
+    skippedChecks: report.skippedChecks ?? [],
     durationSeconds: Number((report.totals.durationMs / 1000).toFixed(1)),
     ok: report.ok,
     sections: sectionMap,
   };
 }
 
-/** Parse Node's TAP output (with summary lines and per-test fallback). */
+/** Suggest what would make a skipped check run. */
+export function howToRunSkip(reason = '') {
+  const py = /Python (3\.\d+)/.exec(reason);
+  if (py) return `needs Python ${py[1]}: py -${py[1]}`;
+  if (/no (?:live )?Python|live Python/i.test(reason)) {
+    return 'install Python 3.12-3.15 and unset FALSE_FRIENDS_RECORDED';
+  }
+  if (/scorecard|verify --record/i.test(reason)) return 'run npm run verify (without --record)';
+  if (/FALSE_FRIENDS_FULL|full/i.test(reason)) return 'set FALSE_FRIENDS_FULL=1';
+  if (/Unicode 17/i.test(reason)) return 'run on Node 24+ (Unicode 17.0)';
+  return 'resolve the skip condition above';
+}
+
+/** Parse Node's TAP output (with summary lines, skip details, and per-test fallback). */
 export function parseTap(tapText, exitCode = 0) {
   const lines = tapText.replace(/\r\n/g, '\n').split('\n');
   let passed = 0;
@@ -146,6 +160,7 @@ export function parseTap(tapText, exitCode = 0) {
   let firstFailure = null;
   const summary = {};
   const notes = [];
+  const skippedItems = [];
   for (const line of lines) {
     const stat = /^# (tests|pass|fail|cancelled|skipped|todo|duration_ms) ([0-9.]+)$/.exec(line);
     if (stat) {
@@ -159,8 +174,12 @@ export function parseTap(tapText, exitCode = 0) {
     const testLine = /^(not ok|ok) \d+ - (.+)$/.exec(line);
     if (!testLine) continue;
     const [, status, rest] = testLine;
-    if (/# SKIP\b/.test(rest)) skipped++;
-    else if (/# TODO\b/.test(rest)) todo++;
+    const skipMatch = /^(.*?) # SKIP\s*(.*)$/.exec(rest);
+    if (skipMatch) {
+      skipped++;
+      const reason = oneLine(skipMatch[2] || 'skipped', 160);
+      skippedItems.push({ name: oneLine(skipMatch[1], 160), reason, howToRun: howToRunSkip(reason) });
+    } else if (/# TODO\b/.test(rest)) todo++;
     else if (status === 'ok') passed++;
     else {
       failed++;
@@ -187,6 +206,7 @@ export function parseTap(tapText, exitCode = 0) {
     durationMs,
     firstFailure: firstFailure ? oneLine(firstFailure) : null,
     notes,
+    skippedItems,
   };
 }
 
@@ -232,15 +252,17 @@ export function parseReplayOutput(stdout, status) {
 /** Build the report object and totals shared by ASCII and JSON output. */
 export function buildReport(sections, meta = {}) {
   const totals = { checks: 0, passed: 0, failed: 0, skipped: 0, durationMs: 0 };
+  const skippedChecks = [];
   for (const s of sections) {
     totals.checks += s.checks;
     totals.passed += s.passed;
     totals.failed += s.failed;
     totals.skipped += s.skipped;
     totals.durationMs += s.durationMs;
+    if (s.skippedItems?.length) skippedChecks.push(...s.skippedItems);
   }
   const ok = sections.length > 0 && sections.every(sectionOk);
-  return { meta, sections, totals, ok, notCovered: NOT_COVERED };
+  return { meta, sections, totals, skippedChecks, ok, notCovered: NOT_COVERED };
 }
 
 /** Render the scorecard as ASCII text only. */
@@ -279,6 +301,12 @@ export function formatReport(report) {
       + ` ${col(totals.skipped, 7)} ${col(totalSecs, 7)}`,
   );
   lines.push(`RESULT: ${ok ? 'ok' : 'FAILED'}`);
+  if (report.skippedChecks?.length) {
+    lines.push('Skipped:');
+    for (const s of report.skippedChecks) {
+      lines.push(`  - ${s.name}: ${s.reason} (${s.howToRun})`);
+    }
+  }
   lines.push(notCovered);
   return lines.join('\n');
 }
@@ -337,6 +365,7 @@ function runTestSection(section, env) {
     durationMs: Date.now() - started,
     firstFailure: parsed.firstFailure,
     ...(parsed.notes?.length ? { notes: parsed.notes } : {}),
+    ...(parsed.skippedItems?.length ? { skippedItems: parsed.skippedItems } : {}),
   };
 }
 
@@ -358,10 +387,12 @@ function runBenchmarkCheck(env, pythons) {
   const census = JSON.parse(readFileSync(join(ROOT, 'docs/census.json'), 'utf8'));
   const hasPython = !pythons.recorded && pythons.list.some((p) => p.minor === census.python);
   if (!hasPython) {
+    const reason = `Python ${census.python} not available`;
     return {
       name: 'bench-cli', checks: 1, passed: 0, failed: 0, skipped: 1,
       durationMs: Date.now() - started, firstFailure: null,
-      note: `skipped: Python ${census.python} not available`,
+      note: `skipped: ${reason}`,
+      skippedItems: [{ name: 'bench-cli', reason, howToRun: howToRunSkip(reason) }],
     };
   }
   const run = spawnSync(process.execPath, ['tools/benchmark.mjs', '--check'], {
@@ -397,7 +428,14 @@ function runReplayCheck(env) {
     });
     const parsed = parseReplayOutput(replay.stdout || '', replay.status ?? 1);
     const note = parsed.skipped > 0 && parsed.failed === 0 ? `${parsed.skipped} cells skipped (missing Python)` : null;
-    return { name: 'replay', ...parsed, durationMs: Date.now() - started, note };
+    const skippedItems = parsed.skipped > 0
+      ? [{
+        name: 'replay',
+        reason: `${parsed.skipped} cells not run (missing Python)`,
+        howToRun: 'install Python 3.12-3.15 and unset FALSE_FRIENDS_RECORDED',
+      }]
+      : [];
+    return { name: 'replay', ...parsed, durationMs: Date.now() - started, note, skippedItems };
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

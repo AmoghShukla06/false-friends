@@ -69,6 +69,21 @@ test('TAP parser handles pass, fail, skip and todo lines', () => {
   assert.equal(parsed.todo, 1);
   assert.equal(parsed.durationMs, 42.5);
   assert.equal(parsed.firstFailure, 'breaks here');
+  assert.deepEqual(parsed.skippedItems, [{
+    name: 'skipped check',
+    reason: 'no Python installed',
+    howToRun: 'install Python 3.12-3.15 and unset FALSE_FRIENDS_RECORDED',
+  }]);
+  const pySkip = parseTap('ok 1 - needs py # SKIP Python 3.15 not installed\n', 0);
+  assert.equal(pySkip.skippedItems[0].howToRun, 'needs Python 3.15: py -3.15');
+  const rep = buildReport([{
+    name: 's', checks: 1, passed: 0, failed: 0, skipped: 1, durationMs: 1,
+    skippedItems: pySkip.skippedItems,
+  }], { node: 'v24.15.0', pythons: [] });
+  assert.match(
+    formatReport(rep),
+    /Skipped:\n  - needs py: Python 3\.15 not installed \(needs Python 3\.15: py -3\.15\)/,
+  );
 
   // Fallback when summary lines are missing.
   const bare = [

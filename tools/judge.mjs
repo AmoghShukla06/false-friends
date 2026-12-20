@@ -31,11 +31,15 @@ function detectRuntimes() {
   return { node: process.version, pythons, version: pythons.includes('3.14') ? '3.14' : (pythons[0] ?? '3.14') };
 }
 
+const LIVE_HOW_TO_RUN = 'install Python 3.12-3.15 and unset FALSE_FRIENDS_RECORDED';
+
 async function checkSabotageAndReduce(ver, hasLive) {
   const pyLong = '^(?#\\)(b|)prefix_middle_1234567890';
   const jsLong = '^b?prefix_middle_1234567890';
   const sabotaged = brokenVerdict(pyLong, { python: ver, js: jsLong }, 'comment-tokenizer');
-  if (!hasLive) return { kind: 'skipped', ok: true, detail: 'no live Python installed' };
+  if (!hasLive) {
+    return { kind: 'skipped', ok: true, detail: 'no live Python installed', howToRun: LIVE_HOW_TO_RUN };
+  }
   const caught = await runNativeCheck(pyLong, jsLong, { python: ver });
   const red = await reduceCounterexample(pyLong, jsLong, async (cp, cj) => {
     const b = brokenVerdict(cp, { python: ver, js: cj }, 'comment-tokenizer');
@@ -70,13 +74,17 @@ async function checkTamperedEvidence() {
   }
 }
 
+function makeRow(id, label, kind, ok, detail, howToRun) {
+  return { id, label, kind, ok, detail, ...(howToRun ? { howToRun } : {}) };
+}
+
 async function runChecks() {
   const started = Date.now();
   const rt = detectRuntimes();
   const hasLive = rt.pythons.length > 0 && process.env.FALSE_FRIENDS_RECORDED !== '1';
   const ver = rt.version;
   const rows = [];
-  const add = (id, label, kind, ok, detail) => rows.push({ id, label, kind, ok, detail });
+  const add = (...args) => rows.push(makeRow(...args));
 
   add(1, 'Runtimes detected', 'fresh', true,
     `Node ${rt.node}; Python ${rt.pythons.length ? rt.pythons.join(', ') : 'none installed'}`);
@@ -88,7 +96,7 @@ async function runChecks() {
     `${sample.first.file}: ${sample.pattern} -> ${censusRes.verdict} (${JSON.stringify(censusRes.witness)})`);
 
   if (!hasLive) {
-    add(3, 'Shortest witness + minimality', 'skipped', true, 'no live Python installed');
+    add(3, 'Shortest witness + minimality', 'skipped', true, 'no live Python installed', LIVE_HOW_TO_RUN);
   } else {
     const dig = analyze('^\\d+$', { python: ver });
     const judged = await judgeClaim(dig, '^\\d+$', { python: ver, mode: 'search' });
@@ -104,10 +112,10 @@ async function runChecks() {
   add(5, 'Wrong repair refused', 'fresh', badFix.ok === false && Boolean(badFix.reason), badFix.reason ?? 'refused');
 
   const sab = await checkSabotageAndReduce(ver, hasLive);
-  add(6, 'Sabotage caught + reduced', sab.kind, sab.ok, sab.detail);
+  add(6, 'Sabotage caught + reduced', sab.kind, sab.ok, sab.detail, sab.howToRun);
 
   if (!hasLive) {
-    add(7, 'Judge controls catch false claims', 'skipped', true, 'no live Python installed');
+    add(7, 'Judge controls catch false claims', 'skipped', true, 'no live Python installed', LIVE_HOW_TO_RUN);
   } else {
     const z = String.fromCodePoint(0x0660);
     const planted = await Promise.all([
@@ -158,7 +166,8 @@ async function main() {
   } else {
     for (const r of report.checks) {
       const mark = r.ok ? (r.kind === 'skipped' ? 'SKIP' : 'PASS') : 'FAIL';
-      console.log(`${String(r.id).padStart(2)}. ${mark}  [${r.kind.padEnd(7)}] ${r.label}: ${r.detail}`);
+      const how = r.howToRun ? ` (to run: ${r.howToRun})` : '';
+      console.log(`${String(r.id).padStart(2)}. ${mark}  [${r.kind.padEnd(7)}] ${r.label}: ${r.detail}${how}`);
     }
     console.log(`\n${report.checks.length} checks, ${report.failed} failed, ${report.skipped} skipped`
       + ` in ${report.durationSeconds} s. Full gate: npm run verify`);
