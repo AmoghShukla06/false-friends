@@ -90,3 +90,11 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `571b8a3` | 2026-12-20 10:24 | Recordings cover 6,928 patterns per Python version. |
 | `21a8c6d` | 2026-12-20 10:26 | GUIDE section on how long lookbehinds are proved. |
 | `c6aa328` | 2026-12-20 10:31 | Re-recorded 4,000 composed attacks with longer lookbehinds (3,302 claims, 0 contradicted). |
+| `4b799a3` | 2026-12-20 10:34 | Recorded scorecard from clean `c6aa328` and synced README. |
+| `786c804` | 2026-12-20 14:39 | Recorded per-version Python `identStart`/`identContinue` tables (`3.12` to `3.15`, `D2`). |
+| `d623034` | 2026-12-20 14:39 | Matched CPython's `Tokenizer` for `(?#...)` comments and group names (`D1`, `D2`); added seeded tokenizer differential test and post-mortem. |
+| `c4264f2` | 2026-12-20 14:42 | Implemented full independent judge contract (`D3`), 12 negative controls, and caught uncaught `Unsupported` in `src/translate.js`. |
+| `742d7f3` | 2026-12-20 14:47 | Added structure-aware native challenge generator, mirrored into `src/challenge.js` and proof lab, plus `comment-tokenizer` sabotage. |
+| `7ed764b` | 2026-12-20 14:48 | Added greedy counterexample reducer (`src/reduce.js`) wired into `tools/attack.mjs` and `web/proof-lab.js`. |
+| `8989ec1` | 2026-12-20 14:53 | Added repair benchmark vs B1/B2 baselines (`docs/repair-benchmark.json`) and `--diff-schema` 4-machine regression detection. |
+| `c57f6b9` | 2026-12-20 14:59 | Added 11-defect mutation matrix (`docs/mutants.json`, 10 detected, 0 survived, 1 excluded) and 4.8 s `npm run judge`. |
