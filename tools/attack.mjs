@@ -114,12 +114,15 @@ export async function judgeClaim(result, pattern, options) {
     const status = { disagree: 'agreed', agreed: 'contradicted' }[r.status] ?? 'unchecked';
     return { kind: 'different', status, detail: result.witness };
   }
-  if (result.verdict === 'wont-load' && typeof result.pythonLoads === 'boolean') {
+  // A side the tool declines to read (null) is not claimed; at least one side must be.
+  const claimed = [result.pythonLoads, result.javascriptLoads].filter((v) => typeof v === 'boolean');
+  if (result.verdict === 'wont-load' && claimed.length > 0) {
     const r = await runNativeCheck(pattern, pattern, { ...options, strings: [] });
     if (typeof r.pythonLoads !== 'boolean' && r.status !== 'agreed') return { kind: 'wont-load', status: 'unchecked' };
     const py = r.pythonLoads ?? !r.bothReject;
     const js = r.javascriptLoads ?? !r.bothReject;
-    const same = py === result.pythonLoads && js === result.javascriptLoads;
+    const same = (typeof result.pythonLoads !== 'boolean' || py === result.pythonLoads)
+      && (typeof result.javascriptLoads !== 'boolean' || js === result.javascriptLoads);
     return { kind: 'wont-load', status: same ? 'agreed' : 'contradicted', detail: `python ${py}, javascript ${js}` };
   }
   return { kind: result.verdict, status: 'skipped' };
