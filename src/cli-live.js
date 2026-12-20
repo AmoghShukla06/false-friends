@@ -8,6 +8,7 @@ import { JavaScriptEngine, PythonEngine, EngineTimeout, findPythons } from './en
 import { checkLive } from './live.js';
 import { PROBES } from './probes.js';
 import { showString } from './format.js';
+import { runNativeCheck } from '../tools/native-check.mjs';
 
 /** Start the Python for a version, or null if it is not installed or will not start. */
 async function startPython(install) {
@@ -30,9 +31,14 @@ async function startPython(install) {
 export async function checkPatternLive(result, version) {
   const javascript = new JavaScriptEngine();
   const python = await startPython(version.install);
-  const checked = await checkLive(result, { javascript, python });
+  let checked = await checkLive(result, { javascript, python });
   if (!python) {
     checked.live.notes.push(`Python ${version.version} is not installed here, so Python was not checked live.`);
+  }
+  if (checked.verdict === 'same' && python && checked.live.python) {
+    checked = await applyNativeChallenge(checked);
+  } else if (checked.verdict === 'same') {
+    checked.live.notes.push(`Native challenge did not run because Python ${version.version} is not installed here.`);
   }
   return {
     result: checked,
@@ -42,6 +48,36 @@ export async function checkPatternLive(result, version) {
       javascript.stop();
     },
   };
+}
+
+/** Run the independent bounded native challenge on a SAME verdict. */
+export async function applyNativeChallenge(checked, runner = runNativeCheck) {
+  const pyPattern = checked.pythonPattern ?? checked.pattern;
+  const jsPattern = checked.javascriptPattern ?? checked.pattern;
+  const challenge = await runner(pyPattern, jsPattern, { python: checked.python, ...checked.options });
+  if (challenge.status === 'disagree') {
+    const detail = challenge.witness === undefined
+      ? challenge.reason
+      : `On ${showString(challenge.witness)}, ${challenge.python} gives `
+        + `${challenge.pythonAnswer ? 'a match' : 'no match'} and ${challenge.javascript} gives `
+        + `${challenge.javascriptAnswer ? 'a match' : 'no match'}`;
+    const error = `The calculation disagrees with a real engine. ${detail}. `
+      + 'This is a bug in false-friends; no verdict is given.';
+    return {
+      ...checked,
+      verdict: 'error',
+      error,
+      challenge: { checked: challenge.checked, alphabet: challenge.alphabet, k: challenge.k },
+    };
+  }
+  if (challenge.status === 'agreed') {
+    return {
+      ...checked,
+      challenge: { checked: challenge.checked, alphabet: challenge.alphabet, k: challenge.k },
+    };
+  }
+  const reason = `Native challenge incomplete: ${challenge.reason ?? challenge.error}.`;
+  return { ...checked, live: { ...checked.live, notes: [...(checked.live?.notes ?? []), reason] } };
 }
 
 /** Unicode names, from real Python, for every string a DIFFERENT answer shows. */

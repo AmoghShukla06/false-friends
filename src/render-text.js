@@ -118,6 +118,10 @@ function renderLive(result, row) {
       ? `${live.checked} strings built from the pattern: both engines agree`
       : `${live.checked} strings checked in JavaScript only`);
   }
+  if (result.challenge) {
+    const { checked, alphabet } = result.challenge;
+    row('', `also challenged on ${checked} strings over ${alphabet.length} characters by the real engines`);
+  }
   if (live.fix) {
     const engines = live.fix.python ? 'both engines agree' : 'checked in JavaScript only';
     row('', `portable version: ${live.fix.checked} strings, ${engines}, JavaScript answers as before`);

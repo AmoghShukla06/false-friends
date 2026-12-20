@@ -51,7 +51,7 @@ export const SECTIONS = [
   },
   { name: 'fix', files: ['fix.test.js'] },
   { name: 'translate', files: ['translate.test.js', 'pairs.test.js'] },
-  { name: 'evidence', files: ['evidence.test.js'] },
+  { name: 'evidence', files: ['evidence.test.js', 'native-check.test.js'] },
   { name: 'schemas', files: ['schema.test.js'] },
   { name: 'benchmark', files: ['benchmark.test.js'] },
   {

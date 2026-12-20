@@ -1,0 +1,513 @@
+// Standalone bounded native-engine challenge for a Python/JavaScript regex pair.
+// Imports only Node built-ins so it can be copied away from this repository and run
+// directly against real Python and Node. It can disprove agreement by finding a
+// counterexample in the finite set checked; it never prints SAME and never proves
+// agreement beyond that set.
+//
+// Exits: 0 bounded agreement, 1 counterexample (or load mismatch), 2 incomplete,
+// 3 invalid request.
+
+import { spawn } from 'node:child_process';
+import { Worker } from 'node:worker_threads';
+import { parseArgs } from 'node:util';
+import { pathToFileURL } from 'node:url';
+
+export const DEFAULT_MAX_COUNT = 5000;
+const DEFAULT_K = 4;
+const AUTO_ALPHA_LIMIT = 8;
+const JS_TIMEOUT_MS = 1500;
+const PY_TIMEOUT_MS = 3000;
+const SUPPORTED_MODES = ['search', 'match', 'fullmatch'];
+const META = new Set('^$.*+?()[]{}|\\');
+
+const SENTINELS = [
+  String.fromCodePoint(0x1f600),
+  '\n',
+  String.fromCodePoint(0x0660),
+  '0',
+  String.fromCodePoint(0x00aa),
+  ' ',
+  '\r',
+  '_',
+];
+
+const JS_WORKER = `
+const { parentPort, workerData } = require('node:worker_threads');
+const { pattern, flags, strings } = workerData;
+try {
+  const re = new RegExp(pattern, flags);
+  parentPort.postMessage({ loads: true, results: strings.map((s) => re.test(s)) });
+} catch (error) {
+  parentPort.postMessage({ loads: false, error: String(error && error.message || error) });
+}
+`;
+
+const PY_SCRIPT = `
+import json, re, sys
+data = json.load(sys.stdin)
+flags = 0
+if data.get('ignoreCase'): flags |= re.I
+if data.get('multiline'): flags |= re.M
+if data.get('dotAll'): flags |= re.S
+if data.get('ascii'): flags |= re.A
+mode = data.get('mode', 'search')
+try:
+    rx = re.compile(data['pattern'], flags)
+except re.error as exc:
+    json.dump({'loads': False, 'version': sys.version.split()[0], 'error': str(exc)}, sys.stdout)
+    sys.exit(0)
+out = [bool(getattr(rx, mode)(s)) for s in data['strings']]
+json.dump({'loads': True, 'version': sys.version.split()[0], 'results': out}, sys.stdout)
+`;
+
+function decodeEscape(chars, index) {
+  const next = chars[index + 1];
+  if (next === undefined) return null;
+  if (next === 'n') return { char: '\n', end: index + 1 };
+  if (next === 'r') return { char: '\r', end: index + 1 };
+  if (next === 't') return { char: '\t', end: index + 1 };
+  if (next === 'x' && /^[0-9a-fA-F]{2}$/.test(chars.slice(index + 2, index + 4).join(''))) {
+    const code = parseInt(chars.slice(index + 2, index + 4).join(''), 16);
+    return { char: String.fromCodePoint(code), end: index + 3 };
+  }
+  if (next === 'u' && chars[index + 2] === '{') {
+    const close = chars.indexOf('}', index + 3);
+    const hex = close > index + 3 ? chars.slice(index + 3, close).join('') : '';
+    if (/^[0-9a-fA-F]{1,6}$/.test(hex)) {
+      const code = parseInt(hex, 16);
+      if (code <= 0x10ffff) return { char: String.fromCodePoint(code), end: close };
+    }
+  }
+  if (next === 'u' && /^[0-9a-fA-F]{4}$/.test(chars.slice(index + 2, index + 6).join(''))) {
+    const code = parseInt(chars.slice(index + 2, index + 6).join(''), 16);
+    if (code < 0xd800 || code > 0xdfff) return { char: String.fromCodePoint(code), end: index + 5 };
+  }
+  if (next === 'U' && /^[0-9a-fA-F]{8}$/.test(chars.slice(index + 2, index + 10).join(''))) {
+    const code = parseInt(chars.slice(index + 2, index + 10).join(''), 16);
+    if (code <= 0x10ffff && (code < 0xd800 || code > 0xdfff)) {
+      return { char: String.fromCodePoint(code), end: index + 9 };
+    }
+  }
+  if (META.has(next)) return { char: next, end: index + 1 };
+  return { char: null, end: index + 1 };
+}
+
+function addNeighbor(out, code) {
+  for (const c of [code, code - 1, code + 1]) {
+    if (c >= 0 && c <= 0x10ffff && (c < 0xd800 || c > 0xdfff)) out.push(String.fromCodePoint(c));
+  }
+}
+
+/** Transparent lexical scan: collects literal characters and range-endpoint neighbors. */
+export function scanAlphabet(patterns) {
+  const literals = [];
+  const endpoints = [];
+  for (const text of patterns) {
+    const chars = Array.from(text);
+    let inClass = false;
+    for (let k = 0; k < chars.length; k++) {
+      const c = chars[k];
+      if (c === '\\') {
+        const dec = decodeEscape(chars, k);
+        if (!dec) break;
+        k = dec.end;
+        if (dec.char) (inClass ? endpoints : literals).push(dec.char);
+        continue;
+      }
+      if (inClass) {
+        if (c === ']') {
+          inClass = false;
+        } else if (c !== '-' && c !== '^') {
+          endpoints.push(c);
+          if (chars[k + 1] === '-' && chars[k + 2] && chars[k + 2] !== ']') {
+            addNeighbor(endpoints, c.codePointAt(0));
+            const right = chars[k + 2] === '\\' ? decodeEscape(chars, k + 2) : { char: chars[k + 2], end: k + 2 };
+            if (right?.char) addNeighbor(endpoints, right.char.codePointAt(0));
+            k = right ? right.end : k + 2;
+          }
+        }
+        continue;
+      }
+      if (c === '[') inClass = true;
+      else if (c === '(' && chars[k + 1] === '?') {
+        if (chars[k + 2] === '<' && (chars[k + 3] === '=' || chars[k + 3] === '!')) k += 3;
+        else if (chars[k + 2] === '=' || chars[k + 2] === '!' || chars[k + 2] === ':') k += 2;
+        else k += 1;
+      } else if (!META.has(c)) {
+        literals.push(c);
+      }
+    }
+  }
+  const seen = new Set();
+  const pick = [];
+  const add = (ch) => {
+    if (!seen.has(ch)) {
+      seen.add(ch);
+      pick.push(ch);
+    }
+  };
+  for (const ch of literals) add(ch);
+  for (const ch of SENTINELS) add(ch);
+  for (const ch of endpoints) add(ch);
+  return pick;
+}
+
+export function stringCount(alphabetSize, maxLen) {
+  let total = 0;
+  let power = 1;
+  for (let len = 0; len <= maxLen; len++) {
+    total += power;
+    power *= alphabetSize;
+  }
+  return total;
+}
+
+export function enumerateStrings(alphabet, maxLen, maxCount = DEFAULT_MAX_COUNT) {
+  const count = stringCount(alphabet.length, maxLen);
+  if (count > maxCount) {
+    throw new RangeError(`string count ${count} exceeds limit ${maxCount} (alphabet ${alphabet.length}, k=${maxLen})`);
+  }
+  const result = [''];
+  let layer = [''];
+  for (let len = 1; len <= maxLen; len++) {
+    const next = [];
+    for (const prefix of layer) {
+      for (const ch of alphabet) {
+        const s = prefix + ch;
+        next.push(s);
+        result.push(s);
+      }
+    }
+    layer = next;
+  }
+  return result;
+}
+
+function defaultAlphabetAndK(patterns, maxCount) {
+  const scanned = scanAlphabet(patterns);
+  const alphabet = scanned.slice(0, AUTO_ALPHA_LIMIT);
+  let k = DEFAULT_K;
+  while (k > 1 && stringCount(alphabet.length, k) > maxCount) k--;
+  return { alphabet, k };
+}
+
+function formatChar(ch) {
+  const cp = ch.codePointAt(0);
+  if (ch === '\n') return 'LF';
+  if (ch === '\r') return 'CR';
+  if (ch === '\t') return 'TAB';
+  if (ch === ' ') return 'SP';
+  if (cp >= 0x21 && cp <= 0x7e) return ch;
+  return `U+${cp.toString(16).toUpperCase().padStart(4, '0')}`;
+}
+
+function jsFlags(options) {
+  return (options.ignoreCase ? 'i' : '')
+    + (options.multiline ? 'm' : '')
+    + (options.dotAll ? 's' : '')
+    + (options.legacy ? '' : 'u');
+}
+
+function runJsWorker(pattern, flags, strings, timeoutMs = JS_TIMEOUT_MS) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const worker = new Worker(JS_WORKER, { eval: true, workerData: { pattern, flags, strings } });
+    const done = (value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      worker.terminate().catch(() => {});
+      resolve(value);
+    };
+    const timer = setTimeout(
+      () => done({ incomplete: true, reason: `JavaScript timed out (${timeoutMs} ms)` }),
+      timeoutMs,
+    );
+    worker.on('message', (msg) => done(msg));
+    worker.on('error', (err) => done({ incomplete: true, reason: `JavaScript worker error: ${err.message}` }));
+    worker.on('exit', (code) => {
+      if (code !== 0) done({ incomplete: true, reason: `JavaScript worker exited with ${code}` });
+    });
+  });
+}
+
+function pythonCandidates(minor) {
+  const list = [];
+  if (process.platform === 'win32') {
+    if (minor) list.push(['py', [`-${minor}`, '-I', '-X', 'utf8', '-c', PY_SCRIPT]]);
+    list.push(['py', ['-3', '-I', '-X', 'utf8', '-c', PY_SCRIPT]]);
+  } else {
+    if (minor) list.push([`python${minor}`, ['-I', '-X', 'utf8', '-c', PY_SCRIPT]]);
+    list.push(['python3', ['-I', '-X', 'utf8', '-c', PY_SCRIPT]]);
+  }
+  return list;
+}
+
+function runPythonOnce(cmd, args, payload, timeoutMs) {
+  return new Promise((resolve) => {
+    let settled = false;
+    let stdout = '';
+    let stderr = '';
+    let child;
+    const done = (value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(value);
+    };
+    try {
+      child = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'pipe'] });
+    } catch (error) {
+      return done({ missing: true, reason: error.message });
+    }
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      done({ incomplete: true, reason: `Python timed out (${timeoutMs} ms)` });
+    }, timeoutMs);
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    child.on('error', (error) => done({ missing: error.code === 'ENOENT', incomplete: true, reason: error.message }));
+    child.on('close', (code) => {
+      if (code !== 0) return done({ incomplete: true, reason: stderr.trim() || `Python exited with ${code}` });
+      try {
+        done(JSON.parse(stdout));
+      } catch {
+        done({ incomplete: true, reason: 'Python returned invalid JSON' });
+      }
+    });
+    child.stdin.end(JSON.stringify(payload));
+  });
+}
+
+async function runPython(pattern, options, strings, minor, timeoutMs = PY_TIMEOUT_MS) {
+  if (process.env.FALSE_FRIENDS_RECORDED === '1') {
+    return { incomplete: true, reason: 'Python disabled (FALSE_FRIENDS_RECORDED=1)' };
+  }
+  const payload = {
+    pattern,
+    strings,
+    ignoreCase: Boolean(options.ignoreCase),
+    multiline: Boolean(options.multiline),
+    dotAll: Boolean(options.dotAll),
+    ascii: Boolean(options.ascii),
+    mode: options.mode ?? 'search',
+  };
+  let lastReason = 'Python not found';
+  for (const [cmd, args] of pythonCandidates(minor)) {
+    const reply = await runPythonOnce(cmd, args, payload, timeoutMs);
+    if (reply.missing) {
+      lastReason = reply.reason;
+      continue;
+    }
+    if (minor && reply.version && !reply.version.startsWith(`${minor}.`)) {
+      lastReason = `expected Python ${minor}, found ${reply.version}`;
+      continue;
+    }
+    return reply;
+  }
+  return { incomplete: true, reason: lastReason };
+}
+
+function validReply(reply, expectedLen) {
+  if (!reply || reply.incomplete || typeof reply.loads !== 'boolean') return false;
+  if (!reply.loads) return true;
+  return Array.isArray(reply.results)
+    && reply.results.length === expectedLen
+    && reply.results.every((v) => typeof v === 'boolean');
+}
+
+/** Run the bounded native-engine challenge for two raw regex texts. */
+export async function runNativeCheck(pyPattern, jsPattern, options = {}) {
+  const mode = options.mode ?? 'search';
+  if (!SUPPORTED_MODES.includes(mode)) {
+    return { status: 'invalid', exitCode: 3, error: `Use mode search, match or fullmatch (got ${mode}).` };
+  }
+  const maxCount = options.maxCount ?? DEFAULT_MAX_COUNT;
+  let alphabet;
+  let k;
+  if (options.alphabet !== undefined) {
+    alphabet = Array.from(new Set(Array.from(options.alphabet)));
+    k = options.k ?? DEFAULT_K;
+  } else {
+    const auto = defaultAlphabetAndK([pyPattern, jsPattern], maxCount);
+    alphabet = auto.alphabet;
+    k = options.k ?? auto.k;
+  }
+  if (!Number.isInteger(k) || k < 0) {
+    return { status: 'invalid', exitCode: 3, error: 'k must be a non-negative integer.' };
+  }
+  let strings;
+  try {
+    strings = enumerateStrings(alphabet, k, maxCount);
+  } catch (error) {
+    return { status: 'invalid', exitCode: 3, error: error.message };
+  }
+  const flags = jsFlags(options);
+  const pyMinor = options.python ?? null;
+  const [py, js] = await Promise.all([
+    runPython(pyPattern, { ...options, mode }, strings, pyMinor, options.pyTimeoutMs ?? PY_TIMEOUT_MS),
+    runJsWorker(jsPattern, flags, strings, options.jsTimeoutMs ?? JS_TIMEOUT_MS),
+  ]);
+  const meta = {
+    checked: strings.length,
+    k,
+    alphabet: alphabet.map(formatChar),
+    flags,
+    mode,
+    python: py?.version ? `Python ${py.version}` : null,
+    javascript: `JavaScript (Node ${process.version.slice(1)})`,
+  };
+  if (!validReply(py, strings.length)) {
+    return { status: 'incomplete', exitCode: 2, ...meta, reason: py?.reason ?? 'incomplete Python reply' };
+  }
+  if (!validReply(js, strings.length)) {
+    return { status: 'incomplete', exitCode: 2, ...meta, reason: js?.reason ?? 'incomplete JavaScript reply' };
+  }
+  if (py.loads !== js.loads) {
+    return {
+      status: 'disagree', exitCode: 1, ...meta,
+      pythonLoads: py.loads, javascriptLoads: js.loads,
+      reason: `${meta.python} ${py.loads ? 'loads' : 'rejects'}, ${meta.javascript} ${js.loads ? 'loads' : 'rejects'}`,
+    };
+  }
+  if (!py.loads) {
+    return { status: 'agreed', exitCode: 0, ...meta, bothReject: true };
+  }
+  for (let i = 0; i < strings.length; i++) {
+    if (py.results[i] !== js.results[i]) {
+      return {
+        status: 'disagree', exitCode: 1, ...meta,
+        witness: strings[i], pythonAnswer: py.results[i], javascriptAnswer: js.results[i],
+      };
+    }
+  }
+  return { status: 'agreed', exitCode: 0, ...meta };
+}
+
+function escapeString(text) {
+  let out = '"';
+  for (const ch of Array.from(text)) {
+    const cp = ch.codePointAt(0);
+    if (ch === '\\' || ch === '"') out += '\\' + ch;
+    else if (ch === '\n') out += '\\n';
+    else if (ch === '\r') out += '\\r';
+    else if (ch === '\t') out += '\\t';
+    else if (cp >= 0x20 && cp <= 0x7e) out += ch;
+    else out += `\\u{${cp.toString(16).toUpperCase()}}`;
+  }
+  return out + '"';
+}
+
+function renderReport(report) {
+  if (report.status === 'invalid') return `INVALID        ${report.error}`;
+  const lines = [
+    `engines        ${[report.python, report.javascript].filter(Boolean).join(', ')}`,
+    `alphabet       [${report.alphabet.join(', ')}] (k=${report.k}, ${report.checked} strings)`,
+    `options        Python re.${report.mode}, JavaScript flags "${report.flags}"`,
+  ];
+  if (report.status === 'incomplete') {
+    lines.push(`INCOMPLETE     ${report.reason}`);
+  } else if (report.status === 'disagree') {
+    if (report.witness === undefined) {
+      lines.push(`DISAGREE       ${report.reason}`);
+    } else {
+      const py = report.pythonAnswer ? 'match' : 'no match';
+      const js = report.javascriptAnswer ? 'match' : 'no match';
+      lines.push(`DISAGREE       ${escapeString(report.witness)}  (Python: ${py}, JavaScript: ${js})`);
+    }
+  } else if (report.bothReject) {
+    lines.push('AGREED         bounded: both engines rejected the pattern');
+  } else {
+    lines.push(
+      `AGREED         bounded: ${report.checked} strings tested, 0 disagreements (not a proof beyond k=${report.k})`,
+    );
+  }
+  return lines.join('\n');
+}
+
+const USAGE = `Usage: node tools/native-check.mjs [options] <pythonPattern> <javascriptPattern>
+
+Checks two raw regexes directly in real Python and Node without importing src/.
+Exits 0 bounded agreement, 1 counterexample, 2 incomplete, 3 invalid request.
+
+Options:
+  --python <ver>     Python minor version, e.g. 3.14
+  --alphabet <str>   Explicit characters to enumerate (default: lexical scan + sentinels)
+  --k <n>            Maximum string length (default: 4 if count <= 5000)
+  --max-count <n>    Maximum strings allowed before refusing (default: 5000)
+  --mode <name>      search (default), match or fullmatch
+  -i, --ignore-case  Case-insensitive matching on both sides
+  -m, --multiline    Multi-line ^ and $ on both sides
+  -s, --dotall       Dot matches newlines on both sides
+  --ascii            Python re.ASCII
+  --no-u             JavaScript without the u flag
+  --json             Machine-readable JSON output
+  -h, --help         Show this help`;
+
+async function main(argv) {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: argv,
+      allowPositionals: true,
+      options: {
+        python: { type: 'string' },
+        alphabet: { type: 'string' },
+        k: { type: 'string' },
+        'max-count': { type: 'string' },
+        mode: { type: 'string', default: 'search' },
+        'ignore-case': { type: 'boolean', short: 'i', default: false },
+        multiline: { type: 'boolean', short: 'm', default: false },
+        dotall: { type: 'boolean', short: 's', default: false },
+        ascii: { type: 'boolean', default: false },
+        'no-u': { type: 'boolean', default: false },
+        json: { type: 'boolean', default: false },
+        help: { type: 'boolean', short: 'h', default: false },
+      },
+    });
+  } catch (error) {
+    process.stderr.write(`${error.message}\n`);
+    return 3;
+  }
+  const { values, positionals } = parsed;
+  if (values.help) {
+    process.stdout.write(USAGE + '\n');
+    return 0;
+  }
+  if (positionals.length !== 2) {
+    process.stderr.write('Give two raw patterns: <pythonPattern> <javascriptPattern>.\n');
+    return 3;
+  }
+  const k = values.k === undefined ? undefined : Number(values.k);
+  const maxCount = values['max-count'] === undefined ? DEFAULT_MAX_COUNT : Number(values['max-count']);
+  if ((k !== undefined && (!Number.isInteger(k) || k < 0)) || !Number.isInteger(maxCount) || maxCount < 1) {
+    process.stderr.write('--k must be a non-negative integer and --max-count a positive integer.\n');
+    return 3;
+  }
+  const report = await runNativeCheck(positionals[0], positionals[1], {
+    python: values.python,
+    alphabet: values.alphabet,
+    k,
+    maxCount,
+    mode: values.mode,
+    ignoreCase: values['ignore-case'],
+    multiline: values.multiline,
+    dotAll: values.dotall,
+    ascii: values.ascii,
+    legacy: values['no-u'],
+  });
+  process.stdout.write((values.json ? JSON.stringify(report, null, 2) : renderReport(report)) + '\n');
+  return report.exitCode;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  main(process.argv.slice(2)).then((code) => {
+    process.exitCode = code;
+  });
+}
