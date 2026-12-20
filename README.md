@@ -67,7 +67,7 @@ You need Node 22 or newer. There is nothing to install and no build step. Python
 
 | From the repository root | What you should see | Time on a laptop |
 |---|---|---|
-| `npm run verify` | Scorecard table ending `RESULT: ok`, plus what it does not cover. | About 250 s live |
+| `npm run verify` | Scorecard table ending `RESULT: ok`, plus what it does not cover. | About 110 s live |
 | `npm test` | A summary with `fail 0`. Without Python, live-dependent checks (and the full-only check) are skipped. | About 45 s live, 50 s recorded |
 | `npm start` | `False Friends is running at http://localhost:8080/  (Ctrl+C to stop)` | Under a second |
 
@@ -269,7 +269,7 @@ flowchart LR
 
 ## Tests
 
-`npm test` runs the default suite (browser tests and full fuzz run separately; 487 tests across 27 files; [recorded scorecard](docs/scorecard.json) took 254.7 s live on commit `b4ffbac`, `npm run verify`). Timing figures and timed tests assume an otherwise idle machine. For recorded Python answers, use `FALSE_FRIENDS_RECORDED=1 npm test` in Bash, or set `$env:FALSE_FRIENDS_RECORDED='1'` before `npm test` in PowerShell (clear it with `Remove-Item Env:FALSE_FRIENDS_RECORDED`). To pick one installed Python, set `FALSE_FRIENDS_PYTHON` to its version, such as `3.12`. [How Python is chosen](test/support/python.js)
+`npm test` runs the default suite (browser tests and full fuzz run separately; 487 tests across 27 files; [recorded scorecard](docs/scorecard.json) took 114.1 s live on commit `71ea789`, `npm run verify`). Timing figures and timed tests assume an otherwise idle machine. For recorded Python answers, use `FALSE_FRIENDS_RECORDED=1 npm test` in Bash, or set `$env:FALSE_FRIENDS_RECORDED='1'` before `npm test` in PowerShell (clear it with `Remove-Item Env:FALSE_FRIENDS_RECORDED`). To pick one installed Python, set `FALSE_FRIENDS_PYTHON` to its version, such as `3.12`. [How Python is chosen](test/support/python.js)
 
 <details>
 <summary>20 numbered tests, eight supporting suites, and what each checks</summary>
