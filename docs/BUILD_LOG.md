@@ -103,3 +103,7 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `3b72d35` | 2026-12-20 16:00 | Fix and translation claims judged with structure-aware strings too; unchecked ones counted, so `--strict` fails on them. |
 | `825283e` | 2026-12-20 16:19 | README states measured `npm test` times. |
 | `38b9247` | 2026-12-20 16:58 | Re-recorded strict attack sweep (3,302 claims, 305 fixes, 2,857 translations, 0 contradicted). |
+| `7d3e591` | 2026-12-20 17:04 | Recorded scorecard from clean `38b9247` and synced README. |
+| `f10cd3c` | 2026-12-20 17:08 | The local server refuses backslashes in paths on every system (CI on Linux and macOS found 404 where Windows gave 403). |
+| `82e911f` | 2026-12-20 20:21 | README: non-ASCII group names are compared now. |
+| `1218e9a` | 2026-12-20 20:44 | JavaScript repeated group names follow the running engine; whole suite passes on Node 22.24 and 24.15; CI gains a Node 22 job. |
