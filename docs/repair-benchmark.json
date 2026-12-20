@@ -1,0 +1,139 @@
+{
+  "commit": "7ed764b",
+  "censusCommit": "b195a869342b6510a541edaddae4b863a30ce188",
+  "python": "3.14",
+  "node": "v24.15.0",
+  "differentPatterns": 1085,
+  "onlyDollarPatterns": 815,
+  "otherPatterns": 270,
+  "strategies": {
+    "b1": {
+      "all": {
+        "total": 1085,
+        "passed": 803,
+        "failed": 281,
+        "wontLoad": 0,
+        "unsupported": 0,
+        "unresolved": 1,
+        "nativeConfirmedFailures": 281,
+        "nativeUnconfirmedFailures": 0
+      },
+      "onlyDollar": {
+        "total": 815,
+        "passed": 803,
+        "failed": 11,
+        "wontLoad": 0,
+        "unsupported": 0,
+        "unresolved": 1,
+        "nativeConfirmedFailures": 11,
+        "nativeUnconfirmedFailures": 0
+      },
+      "other": {
+        "total": 270,
+        "passed": 0,
+        "failed": 270,
+        "wontLoad": 0,
+        "unsupported": 0,
+        "unresolved": 0,
+        "nativeConfirmedFailures": 270,
+        "nativeUnconfirmedFailures": 0
+      }
+    },
+    "b2": {
+      "all": {
+        "total": 1085,
+        "passed": 890,
+        "failed": 194,
+        "wontLoad": 0,
+        "unsupported": 0,
+        "unresolved": 1,
+        "nativeConfirmedFailures": 194,
+        "nativeUnconfirmedFailures": 0
+      },
+      "onlyDollar": {
+        "total": 815,
+        "passed": 803,
+        "failed": 11,
+        "wontLoad": 0,
+        "unsupported": 0,
+        "unresolved": 1,
+        "nativeConfirmedFailures": 11,
+        "nativeUnconfirmedFailures": 0
+      },
+      "other": {
+        "total": 270,
+        "passed": 87,
+        "failed": 183,
+        "wontLoad": 0,
+        "unsupported": 0,
+        "unresolved": 0,
+        "nativeConfirmedFailures": 183,
+        "nativeUnconfirmedFailures": 0
+      }
+    },
+    "falseFriends": {
+      "all": {
+        "total": 1085,
+        "passed": 1085,
+        "failed": 0,
+        "wontLoad": 0,
+        "unsupported": 0,
+        "unresolved": 0,
+        "nativeConfirmedFailures": 0,
+        "nativeUnconfirmedFailures": 0
+      },
+      "onlyDollar": {
+        "total": 815,
+        "passed": 815,
+        "failed": 0,
+        "wontLoad": 0,
+        "unsupported": 0,
+        "unresolved": 0,
+        "nativeConfirmedFailures": 0,
+        "nativeUnconfirmedFailures": 0
+      },
+      "other": {
+        "total": 270,
+        "passed": 270,
+        "failed": 0,
+        "wontLoad": 0,
+        "unsupported": 0,
+        "unresolved": 0,
+        "nativeConfirmedFailures": 0,
+        "nativeUnconfirmedFailures": 0
+      }
+    }
+  },
+  "nativeValidation": {
+    "patterns": 1085,
+    "pairs": 27851,
+    "disagreements": 0,
+    "errors": 0,
+    "origJsMatched": 15007,
+    "origJsRejected": 12844
+  },
+  "workedExample": {
+    "pattern": "^\\d{4}-(0[1-9]|1[0-2])-01$",
+    "file": "abc-clinical-demand-forecast-1.0.0.json",
+    "path": "/definitions/PositiveDateMap/patternProperties/^\\d{4}-(0[1-9]|1[0-2])-01$",
+    "uses": 82,
+    "causes": [
+      "digit",
+      "dollar"
+    ],
+    "b1": {
+      "candidate": "^\\d{4}-(0[1-9]|1[0-2])-01(?![\\s\\S])",
+      "ok": false,
+      "witness": "000\u0660-01-01"
+    },
+    "b2": {
+      "candidate": "^[0-9]{4}-(0[1-9]|1[0-2])-01(?![\\s\\S])",
+      "ok": true,
+      "witness": null
+    },
+    "falseFriends": {
+      "candidate": "^[0-9]{4}-(0[1-9]|1[0-2])-01(?![\\s\\S])",
+      "ok": true
+    }
+  }
+}

@@ -169,6 +169,36 @@ export async function checkSchemaLive(report, version) {
   }
 }
 
+/** Replay every new-disagreement witness from --diff-schema live in Node and Python. */
+export async function checkSchemaDiffLive(report, version) {
+  const regressions = report.entries.filter((e) => e.findings?.newDisagreement);
+  if (!regressions.length) return;
+  const javascript = new JavaScriptEngine();
+  const python = await startPython(version.install);
+  try {
+    for (const entry of regressions) {
+      const f = entry.findings.newDisagreement;
+      const [jsOld, jsNew] = await Promise.all([
+        javascript.check(entry.before, [f.witness]),
+        javascript.check(entry.after, [f.witness]),
+      ]);
+      const pyOld = python ? await python.check(entry.before, [f.witness], {}) : null;
+      const pyNew = python ? await python.check(entry.after, [f.witness], {}) : null;
+      const agrees = jsOld.results?.[0] === f.old.javascript
+        && jsNew.results?.[0] === f.new.javascript
+        && (!python || (pyOld.results?.[0] === f.old.python && pyNew.results?.[0] === f.new.python));
+      entry.live = {
+        old: { python: pyOld?.results?.[0] ?? null, javascript: jsOld.results?.[0] ?? null },
+        new: { python: pyNew?.results?.[0] ?? null, javascript: jsNew.results?.[0] ?? null },
+        agrees,
+      };
+    }
+  } finally {
+    python?.stop();
+    javascript.stop();
+  }
+}
+
 /**
  * Run a proved translation against injected engine instances. Separates three outcomes:
  *   - a present engine rejects either pattern: `rejected: true` (contradicts the proof)

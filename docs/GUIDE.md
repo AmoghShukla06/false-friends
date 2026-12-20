@@ -115,7 +115,19 @@ Without the u flag, JavaScript reads UTF-16 code units, so one astral character 
 | `--translate` | `TRANSLATED` | `REFUSED` (counterexample) | `NOT SUPPORTED`, `UNDECIDED` | Bad source or unusable input | Contradiction or proof error |
 | `--fix-candidate` | `ACCEPTED` | `REFUSED` (failed proof) | Unresolved or unsupported | Unusable original or input | Engine conflict |
 | `--schema` | All `SAME` | Any `DIFFERENT` or one-loads | Any remaining non-`SAME` | Any neither-loads or bad file | Any internal error |
+| `--diff-schema` | No regressions | Any `newDisagreement` or added diff | Any undecided/unsupported/non-added load issue | Bad file or added neither-loads | Engine disagreement or error |
 | `--runtimes` | Same as primary pair; inspect each grid row separately. | | | | |
+
+### Diffing two schemas (`--diff-schema`)
+
+Run `node src/cli.js --diff-schema old.json new.json` (add `--json` for machine-readable output) to find cross-language regressions between two revisions of a JSON Schema. For every pointer holding a `pattern` value or `patternProperties` key present in both schemas with different text, a four-machine product walk over `(P_old, J_old, P_new, J_new)` finds the shortest string in each category:
+
+- **`newDisagreement` (exit 1):** accepted by one engine and rejected by the other in `new`, where `old` agreed. Suggests a proved portable fix when available, and replays the witness live unless `--no-live` is passed.
+- **`resolvedDisagreement`:** disagreed in `old`, agrees in `new`.
+- **`pythonChanged` / `javascriptChanged`:** acceptance changed in that engine between `old` and `new`.
+- **`added` / `removed` / `unchanged`:** pointers only in `new`, only in `old`, or identical.
+
+A cut-off walk is always reported as `UNDECIDED` (exit 2), never as clean exit 0. Hostile inputs (duplicate keys, oversized files, deep nesting, non-string `pattern` values) follow the same strict rules as `--schema`.
 
 [CLI implementation](../src/cli.js)
 

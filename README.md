@@ -181,6 +181,8 @@ Python 3.14 has Unicode 16.0 and Node 24 has 17.0, so the ten digits new in 17.0
 
 The linter flags one SAME pattern in four and gives neither a witness nor a fix. Hand lists miss cases like `^[a-z]+-\d+$`, which needs `"a-0\n"`.
 
+**Repair baselines over the 1,085 differing census regexes** ([`repair-benchmark.mjs`](tools/repair-benchmark.mjs) | [results](docs/repair-benchmark.json)): replacing only a terminal `$` with `(?![\s\S])` (B1) still leaves **281** confirmed failures (0 of 270 non-dollar-only cases fixed); adding `\d` to `[0-9]` / `0-9` (B2) still leaves **194** confirmed failures (87 of 270 fixed). False Friends produced a verified repair for all **1,085** (270 of 270 other cases), replayed live over 27,851 pattern/input pairs with 0 disagreements and 0 errors. Worked example from `abc-clinical-demand-forecast-1.0.0.json` (`^\d{4}-(0[1-9]|1[0-2])-01$`, 82 uses): B1 gives `^\d{4}-(0[1-9]|1[0-2])-01(?![\s\S])`, still `DIFFERENT` on `"000\u0660-01-01"`; False Friends gives `^[0-9]{4}-(0[1-9]|1[0-2])-01(?![\s\S])`, `ACCEPTED`.
+
 ## Every runtime at once
 
 <picture>
@@ -210,6 +212,7 @@ Run `node src/cli.js --runtimes '^\d+$'` (or `--versions`) for the fewest inputs
 | Composed attacks are judged by the independent native check: every SAME challenged, every witness and load claim replayed. | [Attack sweep](tools/attack.mjs) | [composed attacks: the native judge contradicts a planted wrong SAME, witness and load claim](test/native-check.test.js) | Seeded; bounded strings per SAME; 698 of 4,000 attacks are refused by name (lookbehind without `u`, a long lookbehind beside a lookahead, inline flags) and not judged. |
 | Every rule the page lets you break gives a wrong SAME that the real engines catch. | [Break the model](src/sabotage.js) | [every rule the page lets a visitor break gives a wrong SAME that the real engines catch](test/break-it.test.js) | One example per rule; Python 3.14 already reads `\B` as JavaScript does, so it is not offered there. |
 | Schema traversal reads regex keywords at schema positions. | [Walker](src/schema.js#L155) | [the walk finds pattern values and patternProperties keys in every kind of subschema](test/schema.test.js) | Local declarations in supported keywords. |
+| `--diff-schema old new` flags cross-language regressions via a 4-machine walk. | [Schema diff](src/diff-schema.js) | [diffSchemas classifies every category and replays regression witnesses natively](test/diff-schema.test.js) | Cut-off walks exit 2 (`UNDECIDED`), never 0. |
 | A schema rule that neither engine loads fails the run with exit code 3. | [Exit codes](src/cli.js) | [a schema rule that neither engine can load fails the run with exit code 3](test/schema.test.js) | A difference anywhere still reports 1. |
 | An example or a property named pattern stays data. | [Walker](src/schema.js#L155) | [a property named "pattern" is a property; patterns in examples, enum, default or const are not rules](test/schema.test.js) | External references stay external. |
 | Hostile cases return a verdict or a named refusal. | [Input checks](src/analyze.js#L83) | [hostile input: analyze() never throws, whatever it is given](test/hostile-input.test.js) | Tested adversarial corpus and resource bounds below. |

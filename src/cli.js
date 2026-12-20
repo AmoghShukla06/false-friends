@@ -25,11 +25,12 @@ import { acrossVersions } from './versions.js';
 import { runtimeMap } from './runtimes.js';
 import { evidenceFiles, cannotExport } from './evidence.js';
 import { scanSchema, SchemaError, SCHEMA_LIMITS } from './schema.js';
+import { diffSchemas, schemaDiffExitCode } from './diff-schema.js';
 import { availablePythonVersions } from './dialects.js';
 import { findPythons } from './engines.js';
 import { asciiJson, copyFormats } from './format.js';
 import {
-  checkPatternLive, unicodeNames, checkVersionsLive, checkRuntimesLive, checkSchemaLive,
+  checkPatternLive, unicodeNames, checkVersionsLive, checkRuntimesLive, checkSchemaLive, checkSchemaDiffLive,
   checkTranslationLive, applyTranslationLive, checkPairInJavaScript,
 } from './cli-live.js';
 import { translate } from './translate.js';
@@ -37,8 +38,8 @@ import { judgeCandidate } from './candidate.js';
 import { jsFlags } from './options.js';
 import { showString } from './format.js';
 import {
-  renderResult, renderVersions, renderRuntimes, renderSchema, renderTestsWritten, renderCandidate, renderTranslation,
-  SCHEMA_ORDER,
+  renderResult, renderVersions, renderRuntimes, renderSchema, renderSchemaDiff, renderTestsWritten,
+  renderCandidate, renderTranslation, SCHEMA_ORDER,
 } from './render-text.js';
 
 const USAGE = `false-friends: does this regex mean the same in Python and JavaScript?
@@ -67,6 +68,8 @@ Options
                        real runtimes with: node tools/replay.mjs <folder>/evidence.json
   --schema <file>      check every regex in a JSON Schema: each "pattern" value
                        and "patternProperties" key, as validators use them
+  --diff-schema <old> <new>
+                       find cross-language regressions between two schemas
   --fix-candidate <p>  check your own portable version of the pattern: it must
                        mean the same in both languages and keep JavaScript's
                        meaning (exit 0 accepted, 1 refused, 2 unresolved,
@@ -92,6 +95,9 @@ Exit codes by mode:
                        3 unusable original or input, 4 engine conflict
   --schema             0 all SAME, 1 any DIFFERENT/one-loads, 4 any error,
                        3 any neither-loads, 2 any remaining non-SAME
+  --diff-schema        0 no regressions, 1 new disagreement or added diff,
+                       2 undecided/unsupported, 3 bad file or added neither-loads,
+                       4 engine disagreement or error
   --runtimes           same exit code as the primary pair; inspect grid rows`;
 
 const OPTIONS = {
@@ -106,6 +112,7 @@ const OPTIONS = {
   runtimes: { type: 'boolean', default: false },
   tests: { type: 'string' },
   schema: { type: 'string' },
+  'diff-schema': { type: 'string' },
   'fix-candidate': { type: 'string' },
   js: { type: 'string' },
   translate: { type: 'string' },
@@ -132,6 +139,7 @@ async function main(argv) {
     process.stdout.write(USAGE + '\n');
     return 0;
   }
+  if (options['diff-schema'] !== undefined) return checkDiffSchema(options);
   return options.schema === undefined ? checkPattern(options) : checkSchema(options);
 }
 
@@ -361,6 +369,35 @@ async function checkSchema(options) {
     process.stdout.write(renderSchema(options.schema, version.version, report) + '\n');
   }
   return schemaExitCode(report.rows.map((r) => r.result));
+}
+
+async function checkDiffSchema(options) {
+  const other = ['schema', 'js', 'translate', 'fix-candidate', 'versions', 'runtimes', 'tests', 'file']
+    .find((o) => hasOption(options, o));
+  if (other) throw new InputError(`--diff-schema takes two schema files; it does not go with --${other}.`);
+  if (options.positionals.length !== 1 || !options['diff-schema'].trim() || !options.positionals[0].trim()) {
+    throw new InputError('Use --diff-schema <old.json> <new.json>.');
+  }
+  const oldFile = options['diff-schema'];
+  const newFile = options.positionals[0];
+  const oldText = decode(readBytes(oldFile, SCHEMA_LIMITS.bytes), oldFile);
+  const newText = decode(readBytes(newFile, SCHEMA_LIMITS.bytes), newFile);
+  const version = await choosePython(options.python);
+  let report;
+  try {
+    report = diffSchemas(oldText, newText, { python: version.version });
+  } catch (error) {
+    if (error instanceof SchemaError) throw new InputError(error.message);
+    throw error;
+  }
+  if (!options['no-live']) await checkSchemaDiffLive(report, version);
+  if (options.json) {
+    process.stdout.write(asciiJson({ old: oldFile, new: newFile, ...report }, 2) + '\n');
+  } else {
+    process.stdout.write(renderSchemaDiff(oldFile, newFile, report) + '\n');
+  }
+  if (report.entries.some((e) => e.live && !e.live.agrees)) return 4;
+  return schemaDiffExitCode(report);
 }
 
 const SCHEMA_FIELDS = ['verdict', 'witness', 'matchedBy', 'reason', 'proof', 'pythonLoads', 'javascriptLoads',

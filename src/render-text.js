@@ -326,6 +326,59 @@ export function renderSchema(file, version, report) {
   return out.text();
 }
 
+/** Cross-language schema diff, regressions first. */
+export function renderSchemaDiff(oldFile, newFile, report) {
+  const out = rows();
+  out.row('diff', `${oldFile} -> ${newFile}  (Python ${report.python})`);
+  const s = report.summary;
+  const parts = [];
+  if (s.newDisagreement) parts.push(`regressions ${s.newDisagreement}`);
+  if (s.resolvedDisagreement) parts.push(`resolved ${s.resolvedDisagreement}`);
+  if (s.pythonChanged) parts.push(`python changed ${s.pythonChanged}`);
+  if (s.javascriptChanged) parts.push(`js changed ${s.javascriptChanged}`);
+  if (s.added) parts.push(`added ${s.added}`);
+  if (s.removed) parts.push(`removed ${s.removed}`);
+  if (s.undecided) parts.push(`undecided ${s.undecided}`);
+  if (s.wontLoad) parts.push(`won't load ${s.wontLoad}`);
+  if (s.notSupported) parts.push(`not supported ${s.notSupported}`);
+  if (s.unchanged) parts.push(`unchanged ${s.unchanged}`);
+  out.row('summary', parts.join(', ') || 'no patterns');
+  for (const p of report.problems) out.row('note', `${p.side} ${p.path}: ${p.message}`);
+  for (const entry of report.entries) {
+    if (entry.status === 'unchanged' || entry.status === 'equivalent') continue;
+    out.lines.push('');
+    schemaDiffEntry(entry, out.row);
+  }
+  return out.text();
+}
+
+function schemaDiffEntry(entry, row) {
+  const label = entry.categories?.includes('newDisagreement') ? 'REGRESSION'
+    : entry.status === 'added' ? `ADDED (${VERDICT_WORDS[entry.verdict] ?? entry.verdict})`
+      : entry.status === 'removed' ? 'REMOVED'
+        : entry.status === 'undecided' ? 'UNDECIDED'
+          : entry.status === 'wont-load' ? "WON'T LOAD"
+            : entry.status === 'not-supported' ? 'NOT SUPPORTED'
+              : 'CHANGED';
+  row(label, entry.path);
+  if (entry.before !== undefined && entry.before !== null) row('', `before: ${shorten(entry.before)}`);
+  if (entry.after !== undefined && entry.after !== null) row('', `after:  ${shorten(entry.after)}`);
+  if (entry.findings) {
+    for (const [cat, f] of Object.entries(entry.findings)) {
+      const state = (s) => `py=${s.python ? 'yes' : 'no'}, js=${s.javascript ? 'yes' : 'no'}`;
+      row('', `${cat}: ${describe(f.witness)}  (before: ${state(f.old)}; after: ${state(f.new)})`);
+    }
+  }
+  if (entry.status === 'added' && entry.witness !== undefined) {
+    row('', `witness: ${describe(entry.witness)} (${entry.matchedBy} only)`);
+  }
+  if (entry.live) {
+    row('', entry.live.agrees ? 'run live: engines confirm' : 'run live: ENGINE DISAGREEMENT');
+  }
+  if (entry.reason ?? entry.feature) row('', entry.reason ?? entry.feature);
+  if (entry.suggestedFix) row('', `portable: ${shorten(entry.suggestedFix)}`);
+}
+
 function schemaEntry({ pattern, paths, result, live }, version, row) {
   row(VERDICT_WORDS[result.verdict] ?? result.verdict, shorten(pattern));
   row('', `at ${paths[0]}${paths.length > 1 ? ` (and ${paths.length - 1} more)` : ''}`);

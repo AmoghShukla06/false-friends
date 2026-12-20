@@ -77,6 +77,61 @@ export function compareMachines(a, b, limits = DEFAULT_SEARCH_LIMITS, only = und
   return { verdict: 'same', states: seen.size };
 }
 
+/**
+ * Breadth-first product walk over four machines sharing one Alphabet.
+ * Stops at the shortest string where predicate(accepts[0..3]) is true.
+ * @returns {{verdict: 'found', groups: number[], bits: boolean[], states: number}
+ *   | {verdict: 'none', states: number}
+ *   | {verdict: 'undecided', checkedLength: number, reason: string, states: number}}
+ */
+export function compareFour(machines, predicate, limits = DEFAULT_SEARCH_LIMITS) {
+  const [m0, m1, m2, m3] = machines;
+  if (m1.alphabet !== m0.alphabet || m2.alphabet !== m0.alphabet || m3.alphabet !== m0.alphabet) {
+    throw new Error('all four machines must share one alphabet');
+  }
+  const groupCount = m0.alphabet.size;
+  const started = Date.now();
+  const steppers = machines.map(stepper);
+  const s = machines.map((m) => m.initial());
+  const k = machines.map((m, i) => m.key(s[i]));
+  const first = { s, k, parent: null, group: -1, depth: 0 };
+  const queue = [first];
+  const seen = new Set([k.join('#')]);
+
+  for (let head = 0; head < queue.length; head++) {
+    const entry = queue[head];
+    if ((head & 15) === 0 && Date.now() - started > limits.milliseconds) {
+      const reason = `more than ${limits.milliseconds / 1000} seconds`;
+      return { verdict: 'undecided', checkedLength: entry.depth - 1, reason, states: seen.size };
+    }
+    const bits = machines.map((m, i) => m.acceptsAtEnd(entry.s[i]));
+    if (predicate(bits)) {
+      return { verdict: 'found', groups: pathTo(entry), bits, states: seen.size };
+    }
+    if (entry.s.every((st) => st.matched)) continue;
+
+    const rows = steppers.map((fn, i) => fn(entry.s[i], entry.k[i]));
+    for (let group = 0; group < groupCount; group++) {
+      const next = rows.map((row) => row(group));
+      const keyStr = next.map((n) => n.k).join('#');
+      if (seen.has(keyStr)) continue;
+      if (seen.size >= limits.states) {
+        const reason = `more than ${limits.states.toLocaleString('en')} states`;
+        return { verdict: 'undecided', checkedLength: entry.depth - 1, reason, states: seen.size };
+      }
+      seen.add(keyStr);
+      queue.push({
+        s: next.map((n) => n.s),
+        k: next.map((n) => n.k),
+        parent: entry,
+        group,
+        depth: entry.depth + 1,
+      });
+    }
+  }
+  return { verdict: 'none', states: seen.size };
+}
+
 function key(a, b, sa, sb) {
   return `${a.key(sa)}#${b.key(sb)}`;
 }
