@@ -79,6 +79,13 @@ function startRun(way, result, ctx) {
     ctx.stop();
     ctx.out.replaceChildren(el('p', 'note', 'The proof took longer than 15 seconds, so it was stopped.'));
   }, ctx.limitMs);
+  own.onerror = () => {
+    clearTimeout(timer);
+    if (mine !== ctx.current()) return;
+    ctx.stop();
+    const message = 'Could not start the translation worker. Check that the server is reachable and try again.';
+    ctx.out.replaceChildren(el('p', 'note', message));
+  };
   own.onmessage = async ({ data }) => {
     clearTimeout(timer);
     if (mine !== ctx.current()) return;

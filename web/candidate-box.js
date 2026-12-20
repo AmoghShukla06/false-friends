@@ -12,17 +12,36 @@ import { el } from './dom.js';
 const LIMIT_MS = 15000;
 let current = null;
 let preset = null;
+let clearRequested = false;
 
 /** Puts a candidate in the box for this pattern and checks it as soon as the box appears. */
 export function presetCandidate(pattern, candidate) {
   preset = { pattern, candidate };
+  clearRequested = false;
+}
+
+/** Clears the cached candidate box when a hash navigation removes #fix=. */
+export function clearCandidate() {
+  preset = null;
+  clearRequested = true;
 }
 
 /** The box for this answer; the same element for as long as the pattern, version and options stay. */
 export function candidateBox(result) {
   const key = JSON.stringify([result.pattern, result.python, result.options]);
-  if (current?.key === key) return current.node;
+  if (current?.key === key) {
+    if (preset?.pattern === result.pattern) {
+      const value = preset.candidate;
+      preset = null;
+      current.apply(value);
+    } else if (clearRequested) {
+      clearRequested = false;
+      current.clear();
+    }
+    return current.node;
+  }
   current?.stop();
+  clearRequested = false;
   current = { key, ...build(result) };
   return current.node;
 }
@@ -45,24 +64,29 @@ function build(result) {
   box.append(row, out);
 
   let worker = null;
+  let timer = null;
+  let runId = 0;
   const stop = () => {
+    clearTimeout(timer);
+    timer = null;
+    runId++;
     worker?.terminate();
     worker = null;
   };
   const check = () => {
     stop();
     if (!field.value) return out.replaceChildren(el('p', 'note', 'Type a pattern first.'));
+    const mine = runId;
     out.replaceChildren(el('p', 'note', 'Checking both proofs...'));
     const own = new Worker(new URL('./workers/candidate.js', import.meta.url), { type: 'module' });
     worker = own;
-    const timer = setTimeout(() => {
-      if (worker !== own) return;
+    timer = setTimeout(() => {
+      if (mine !== runId) return;
       stop();
       out.replaceChildren(el('p', 'note', 'The proofs took longer than 15 seconds, so they were stopped.'));
     }, LIMIT_MS);
     own.onmessage = ({ data }) => {
-      clearTimeout(timer);
-      if (worker !== own) return;
+      if (mine !== runId) return;
       stop();
       out.replaceChildren(...(data.error ? [el('p', 'note', data.error)] : verdict(data.report, use)));
     };
@@ -73,16 +97,25 @@ function build(result) {
     field.value = pattern;
     check();
   };
+  const apply = (value) => {
+    field.value = value;
+    queueMicrotask(check);
+  };
+  const clear = () => {
+    stop();
+    field.value = '';
+    out.replaceChildren();
+  };
   box.addEventListener('submit', (event) => {
     event.preventDefault();
     check();
   });
   if (preset?.pattern === result.pattern) {
-    field.value = preset.candidate;
+    const value = preset.candidate;
     preset = null;
-    queueMicrotask(check);
+    apply(value);
   }
-  return { node: box, stop };
+  return { node: box, stop, apply, clear };
 }
 
 function verdict(report, use) {

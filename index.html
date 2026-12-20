@@ -57,11 +57,13 @@
       <h2 class="small-heading">Try</h2>
       <ul id="examples" class="examples"></ul>
     </nav>
+    <a href="#answer" class="jump-result">Jump to result</a>
   </form>
 </div>
 
 <div class="results">
-  <section id="answer" class="answer" aria-live="polite"></section>
+  <p id="verdict-status" class="offscreen" role="status" aria-live="polite" aria-atomic="true"></p>
+  <section id="answer" class="answer"></section>
 
   <p class="semver">The official SemVer regex has the same problem. <a href="#" id="see-semver">See it.</a></p>
 

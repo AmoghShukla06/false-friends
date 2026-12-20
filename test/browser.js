@@ -12,6 +12,7 @@ import { EngineTimeout } from '../src/engine-timeout.js';
 import { BrowserJavaScriptEngine, PyodideEngine } from '../web/engines.js';
 import { setUpSchemaPanel } from '../web/schema-panel.js';
 import { translateBox } from '../web/translate-box.js';
+import { candidateBox, presetCandidate, clearCandidate } from '../web/candidate-box.js';
 import { legacyRows } from './support/legacy-cases.js';
 import { jsFlags } from '../src/options.js';
 import { rows as optionRows } from './support/option-cases.js';
@@ -348,6 +349,119 @@ await check('F06: explicit empty #js= hash shows the pair-mode-off note', async 
   } finally {
     frame.remove();
   }
+});
+
+await check('Step 4: tour 4 then tour 1 resets pair panel and keeps one aria-current', async () => {
+  const frame = document.createElement('iframe');
+  frame.src = '/';
+  document.body.append(frame);
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('iframe timeout')), 8000);
+      frame.addEventListener('load', () => { clearTimeout(timer); resolve(); });
+    });
+    const doc = frame.contentDocument;
+    const buttons = [...doc.querySelectorAll('#tour button')];
+    assert(buttons.length === 4, `expected 4 tour buttons, got ${buttons.length}`);
+    buttons[3].click();
+    assert(doc.querySelector('#pair-box').open, 'step 4 opens pair box');
+    buttons[0].click();
+    assert(!doc.querySelector('#pair-box').open, 'step 1 closes pair box');
+    assert(!doc.querySelector('#options-box').open, 'step 1 closes options box');
+    const current = [...doc.querySelectorAll('#tour button[aria-current="step"]')];
+    assert(current.length === 1 && current[0] === buttons[0], 'only step 1 is aria-current');
+  } finally {
+    frame.remove();
+  }
+});
+
+await check('Step 7: candidateBox consumes cache-hit preset A -> B -> clear', async () => {
+  const result = {
+    pattern: '^\\d+$',
+    python: '3.14',
+    options: { ignoreCase: false, multiline: false, dotAll: false, ascii: false, legacy: false, mode: 'search' },
+  };
+  presetCandidate(result.pattern, 'a');
+  const first = candidateBox(result);
+  await new Promise((r) => setTimeout(r, 20));
+  assert(first.querySelector('.candidate-input').value === 'a', 'preset a applied');
+  presetCandidate(result.pattern, 'b');
+  const second = candidateBox(result);
+  assert(second === first, 'reuses cached element');
+  await new Promise((r) => setTimeout(r, 20));
+  assert(second.querySelector('.candidate-input').value === 'b', 'preset b applied on cache hit');
+  clearCandidate();
+  candidateBox(result);
+  assert(second.querySelector('.candidate-input').value === '', 'cleared when #fix removed');
+});
+
+await check('Step 7: tour 3 encodes #fix= in the URL hash', async () => {
+  const frame = document.createElement('iframe');
+  frame.src = '/';
+  document.body.append(frame);
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('iframe timeout')), 8000);
+      frame.addEventListener('load', () => { clearTimeout(timer); resolve(); });
+    });
+    const doc = frame.contentDocument;
+    const buttons = [...doc.querySelectorAll('#tour button')];
+    buttons[2].click();
+    const params = new URLSearchParams(frame.contentWindow.location.hash.slice(1));
+    assert(params.has('fix') && params.get('fix').length > 0, `expected #fix in hash, got ${params}`);
+  } finally {
+    frame.remove();
+  }
+});
+
+await check('Step 9: atomic verdict status, jump link and light --same contrast >= 4.5:1', async () => {
+  const frame = document.createElement('iframe');
+  frame.src = '/';
+  document.body.append(frame);
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('iframe timeout')), 8000);
+      frame.addEventListener('load', () => { clearTimeout(timer); resolve(); });
+    });
+    const doc = frame.contentDocument;
+    const win = frame.contentWindow;
+    assert(!doc.querySelector('#answer').hasAttribute('aria-live'), '#answer must not be aria-live');
+    const statusEl = doc.querySelector('#verdict-status');
+    assert(statusEl && statusEl.getAttribute('aria-atomic') === 'true', 'atomic verdict status required');
+    assert(Boolean(doc.querySelector('a.jump-result[href="#answer"]')), 'jump-result link required');
+    const sameHex = win.getComputedStyle(doc.documentElement).getPropertyValue('--same').trim();
+    const dark = win.matchMedia('(prefers-color-scheme: dark)').matches;
+    assert(dark ? sameHex === '#3bc9db' : sameHex === '#0a6c7c', `unexpected --same token: ${sameHex}`);
+    const css = await (await fetch('/web/style.css')).text();
+    const light = css.match(/^\s*--same:\s*(#[0-9a-f]{6});/m);
+    assert(light && light[1] === '#0a6c7c', `expected light --same #0a6c7c, got ${light?.[1]}`);
+    const lum = (hex) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const [hi, lo] = [lum('#0a6c7c'), lum('#e3f5f8')].sort((a, b) => b - a);
+    assert((hi + 0.05) / (lo + 0.05) >= 4.5, 'light --same contrast must be >= 4.5:1');
+  } finally {
+    frame.remove();
+  }
+});
+
+await check('Step 12: translate worker startup error stops immediately instead of timing out', async () => {
+  const box = translateBox(
+    { pattern: 'a', python: '3.14', options: { mode: 'search' }, pythonLoads: true, javascriptLoads: true },
+    () => ({ check: async () => ({ loads: true, results: [true, true] }) }),
+    {
+      fresh: true,
+      limitMs: 15000,
+      makeWorker: () => {
+        const w = fakeWorker(() => setTimeout(() => w.onerror?.(new Error('fetch failed')), 10));
+        return w;
+      },
+    },
+  );
+  box.querySelector('button.check').click();
+  await waitForText(box, /Could not start the translation worker/);
 });
 
 const failed = results.filter((r) => !r.ok).length;

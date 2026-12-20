@@ -11,7 +11,7 @@ import { runtimesPanel } from './runtimes-panel.js';
 import { verdictEntry, rowsOf } from './verdict-panel.js';
 import { el } from './dom.js';
 import { setUpSchemaPanel } from './schema-panel.js';
-import { presetCandidate } from './candidate-box.js';
+import { presetCandidate, clearCandidate } from './candidate-box.js';
 import { translateBox } from './translate-box.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -22,6 +22,7 @@ const pairNote = $('#pair-note');
 const jsInput = $('#js-pattern');
 const versionSelect = $('#python');
 const answer = $('#answer');
+const verdictStatus = $('#verdict-status');
 const optionInputs = {
   ignoreCase: $('#ignore-case'),
   multiline: $('#multiline'),
@@ -93,6 +94,7 @@ let runtimesShown = { token: -1, report: null };
 let runtimesLive = { answers: new Map(), names: new Map() };
 let lastDrawn = null;
 let revealed = null;
+let sharedFix = null;
 
 // ---- start up --------------------------------------------------------------
 
@@ -113,6 +115,7 @@ TOUR.forEach((step) => {
     for (const other of tourButtons) other.removeAttribute('aria-current');
     button.dataset.done = 'true';
     button.setAttribute('aria-current', 'step');
+    sharedFix = step.candidate ?? null;
     if (step.candidate) presetCandidate(step.pattern, step.candidate);
     setPattern(step.pattern, step.options, step.js);
   });
@@ -128,6 +131,7 @@ for (const example of EXAMPLES) {
   button.type = 'button';
   button.textContent = example.label;
   button.addEventListener('click', () => {
+    sharedFix = example.candidate ?? null;
     if (example.candidate) presetCandidate(example.pattern, example.candidate);
     setPattern(example.pattern, example.options);
   });
@@ -137,6 +141,7 @@ for (const example of EXAMPLES) {
 }
 $('#see-semver').addEventListener('click', (event) => {
   event.preventDefault();
+  sharedFix = null;
   setPattern(SEMVER);
 });
 
@@ -152,7 +157,10 @@ setUpSchemaPanel({
   },
 });
 
-input.addEventListener('input', () => changed());
+input.addEventListener('input', () => {
+  sharedFix = null;
+  changed();
+});
 jsInput.addEventListener('input', () => {
   showPairNote('');
   changed();
@@ -177,7 +185,13 @@ function readAddress() {
   const flags = Object.fromEntries(Object.keys(optionInputs).map((name) => [name, params.get(name) === '1']));
   setOptions({ ...flags, mode: params.get('mode') });
   // A shared link can carry a candidate fix: it goes in the fix box and is checked at once.
-  if (params.has('fix')) presetCandidate(pattern, params.get('fix'));
+  if (params.has('fix')) {
+    sharedFix = params.get('fix');
+    presetCandidate(pattern, sharedFix);
+  } else {
+    sharedFix = null;
+    clearCandidate();
+  }
   input.value = pattern;
   const emptyJsHash = params.has('js') && params.get('js') === '';
   jsInput.value = params.get('js') ?? '';
@@ -189,6 +203,7 @@ function readAddress() {
 function writeAddress() {
   const params = new URLSearchParams({ p: input.value, python: versionSelect.value });
   if (jsInput.value) params.set('js', jsInput.value);
+  if (sharedFix !== null) params.set('fix', sharedFix);
   for (const [name, value] of Object.entries(getOptions())) {
     if (value === true) params.set(name, '1');
     else if (name === 'mode' && value !== 'search') params.set(name, value);
@@ -359,6 +374,11 @@ function showFailure(error) {
 
 // The verdict, then the five-runtime grid once it has arrived for this pattern.
 function render(result, names = null) {
+  const active = document.activeElement;
+  const keepFocus = active && answer.contains(active) ? active : null;
+  const caret = keepFocus && typeof keepFocus.selectionStart === 'number'
+    ? [keepFocus.selectionStart, keepFocus.selectionEnd, keepFocus.selectionDirection]
+    : null;
   lastDrawn = [result, names];
   const entry = verdictEntry(result, names);
   // The verdict's reveal plays once per pattern, not again when the live checks redraw it.
@@ -370,6 +390,17 @@ function render(result, names = null) {
   }
   if (runtimesShown.token === token) entry.append(runtimesPanel(runtimesShown.report, runtimesLive));
   answer.replaceChildren(entry);
+  if (keepFocus && answer.contains(keepFocus)) {
+    keepFocus.focus({ preventScroll: true });
+    if (caret && typeof keepFocus.setSelectionRange === 'function') keepFocus.setSelectionRange(...caret);
+  }
+  if (verdictStatus) {
+    const label = result.verdict.toUpperCase();
+    const extra = result.verdict === 'different' && typeof result.witness === 'string'
+      ? ` shortest witness length ${Array.from(result.witness).length}`
+      : '';
+    verdictStatus.textContent = `${label}${extra}`;
+  }
 }
 
 // ---- every runtime -----------------------------------------------------------------
