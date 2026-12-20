@@ -67,4 +67,12 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `048b09e` | 2026-12-20 00:05 | Added build-log rows for the scorecard and F/D/Q hardening commits. |
 | `2439553` | 2026-12-20 00:12 | Recorded the scorecard from clean `048b09e` and synced README counts. |
 | `b4ffbac` | 2026-12-20 06:05 | Added idle-machine timing note, restored translator full-fuzz figure, and refreshed translation census (`1,103/1,111`, 0 disagreements). |
+| `71ea789` | 2026-12-20 06:11 | Recorded scorecard from clean `b4ffbac` and synced README counts. |
+| `58a2999` | 2026-12-20 06:27 | Recorded idle-machine scorecard (`114.1 s`) from clean `71ea789` and synced README. |
+| `fc4a2e5` | 2026-12-20 07:30 | Fixed false SAME at V8 astral-interior position (`src/interior.js`) and added permanent 2.77M-comparison sweep (Step 1). |
+| `a2e30a3` | 2026-12-20 07:31 | Added `workflow_dispatch` trigger to `test.yml` and asserted workflow contract in `test/pages.test.js` (Step 2). |
+| `21dafa8` | 2026-12-20 07:34 | Added standalone `tools/native-check.mjs` and wired bounded native challenge into live CLI SAME checks (Step 3). |
+| `bf0afdb` | 2026-12-20 07:36 | Fixed tour panel resets and labels, honest 815/270 census headline, and translation refusal wording (Steps 4-6). |
+| `fe2e357` | 2026-12-20 07:38 | Synced `#fix=` shared links, kept focus/caret on redraw, added atomic status and jump link, darkened light `--same`, and handled worker startup errors (Steps 7, 9, 12). |
+| `50641a6` | 2026-12-20 07:41 | Added copy-paste CI recipe and contract test, trimmed README to 233 lines, added false-SAME post-mortem, and updated `DESIGN.md` (Steps 8, 10, 11, 13). |
 | `71ea789` | 2026-12-20 06:11 | Recorded the scorecard from clean `b4ffbac` and synced README counts. |
