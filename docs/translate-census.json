@@ -27,7 +27,7 @@
     "checked": 69588,
     "disagreements": []
    },
-   "seconds": 7,
+   "seconds": 2,
    "rows": [
     {
      "corpus": "stdlib",
@@ -2149,18 +2149,18 @@
     "undecided": 2
    },
    "results": {
-    "translated": 1103,
-    "undecided": 8
+    "translated": 1104,
+    "undecided": 7
    },
    "reasons": {
-    "the proof did not finish": 3,
+    "the proof did not finish": 2,
     "the exact translation is over 4,096 characters": 5
    },
    "live": {
-    "checked": 554767,
+    "checked": 555284,
     "disagreements": []
    },
-   "seconds": 9,
+   "seconds": 7,
    "rows": [
     {
      "corpus": "schemastore",
@@ -4268,8 +4268,11 @@
      "pattern": "^https?:\\/\\/(www\\.)?[-a-zA-Z0-9@:%._\\+~#=]{1,256}\\.[a-zA-Z0-9()]{1,6}\\b([-a-zA-Z0-9()@:%_\\+.~#?&//=]*)$",
      "file": "dein.json",
      "before": "different",
-     "result": "undecided",
-     "reason": "the proof did not finish"
+     "result": "translated",
+     "translation": "^https?:\\/\\/(www\\.)?[-a-zA-Z0-9@:%._\\+~#=]{1,256}\\.[a-zA-Z0-9()]{1,6}(?:(?<=[0-9A-Z_a-z])(?![0-9A-Z_a-z])|(?<![0-9A-Z_a-z])(?=[0-9A-Z_a-z]))([-a-zA-Z0-9()@:%_\\+.~#?&//=]*)\\Z",
+     "targetFlags": "",
+     "changes": 2,
+     "live": 517
     },
     {
      "corpus": "schemastore",

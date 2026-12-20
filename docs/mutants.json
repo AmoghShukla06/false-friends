@@ -1,8 +1,8 @@
 {
-  "commit": "92e92b3",
+  "commit": "e35dd53",
   "node": "v24.15.0",
   "python": "3.14",
-  "durationSeconds": 91.6,
+  "durationSeconds": 28.6,
   "counts": {
     "total": 16,
     "detected": 16,
@@ -33,7 +33,7 @@
       "expectedDetector": "character oracle",
       "status": "detected",
       "detector": "test/every-character.test.js",
-      "detail": "\u2716 Python 3.14: \\d \\w \\s, the dot and the \\b word set match re on every character (6896.6485ms)"
+      "detail": "\u2716 Python 3.14: \\d \\w \\s, the dot and the \\b word set match re on every character (2141.2716ms)"
     },
     {
       "id": "accepting-state-flipped",
@@ -41,7 +41,7 @@
       "expectedDetector": "small world",
       "status": "detected",
       "detector": "test/small-world.test.js",
-      "detail": "\u2716 machines agree with both real engines on every small-world string (5.4517ms)"
+      "detail": "\u2716 machines agree with both real engines on every small-world string (1.6087ms)"
     },
     {
       "id": "witness-side-reversed",
@@ -65,7 +65,7 @@
       "expectedDetector": "rewrite test",
       "status": "detected",
       "detector": "test/fix.test.js",
-      "detail": "\u2716 both proofs are required: ^0(?![\\s\\S]) is portable, but it is no fix for ^\\d$ (43.3699ms)"
+      "detail": "\u2716 test\\fix.test.js (109.9631ms)"
     },
     {
       "id": "comment-tokenizer-regression",
@@ -81,7 +81,7 @@
       "expectedDetector": "resource-limit test",
       "status": "detected",
       "detector": "test/hostile-input.test.js",
-      "detail": "\u2716 resource limits: state budget cut-off returns undecided, never same (10.1974ms)"
+      "detail": "\u2716 resource limits: state budget cut-off returns undecided, never same (2.5866ms)"
     },
     {
       "id": "stale-async-page",
@@ -89,7 +89,7 @@
       "expectedDetector": "freshness guard test",
       "status": "detected",
       "detector": "test/mutants.test.js",
-      "detail": "\u2716 freshness guard rejects stale async request ids after a newer request or cancel (4.7786ms)"
+      "detail": "\u2716 freshness guard rejects stale async request ids after a newer request or cancel (0.9697ms)"
     },
     {
       "id": "tampered-evidence-digest",
@@ -105,7 +105,7 @@
       "expectedDetector": "schema diff exit contract test",
       "status": "detected",
       "detector": "test/diff-schema.test.js",
-      "detail": "\u2716 unified exit-code contract for --diff-schema load status and structural problems (1183.8764ms)"
+      "detail": "\u2716 unified exit-code contract for --diff-schema load status and structural problems (300.5208ms)"
     },
     {
       "id": "non-string-pattern-exit-0",
@@ -113,7 +113,7 @@
       "expectedDetector": "schema structural problem test",
       "status": "detected",
       "detector": "test/schema.test.js",
-      "detail": "\u2716 test\\schema.test.js (364.0498ms)"
+      "detail": "\u2716 test\\schema.test.js (208.826ms)"
     },
     {
       "id": "diff-old-new-swapped",
@@ -121,7 +121,7 @@
       "expectedDetector": "schema diff predicate test",
       "status": "detected",
       "detector": "test/diff-schema.test.js",
-      "detail": "\u2716 diff-schema predicates identify all four categories on hand-built machines (20.2763ms)"
+      "detail": "\u2716 diff-schema predicates identify all four categories on hand-built machines (5.2845ms)"
     },
     {
       "id": "live-confirmed-without-python",
@@ -129,7 +129,7 @@
       "expectedDetector": "diff live replay control test",
       "status": "detected",
       "detector": "test/judge-controls.test.js",
-      "detail": "\u2716 negative control: diff live replay catches corruption in every category and marks missing Python partial (509.2161ms)"
+      "detail": "\u2716 negative control: diff live replay catches corruption in every category and marks missing Python partial (236.3338ms)"
     },
     {
       "id": "translation-changes-python",

@@ -1,6 +1,26 @@
 {
-  "commit": "e06b8cd",
+  "commit": "e35dd53",
   "protocol": "docs/heldout-protocol.md",
+  "firstRun": {
+    "commit": "e06b8cd",
+    "recordedIn": "6853887",
+    "node": "v24.15.0",
+    "durationSeconds": 5386.6,
+    "totals": {
+      "cases": 20000,
+      "agreed": 16849,
+      "contradicted": 0,
+      "unchecked": 1,
+      "fixesAgreed": 1170,
+      "fixesContradicted": 0,
+      "fixesUnchecked": 288,
+      "translationsAgreed": 14173,
+      "translationsContradicted": 0,
+      "translationsUnchecked": 290
+    },
+    "uncheckedClaims": 579,
+    "uncheckedPatterns": 10
+  },
   "node": "v24.15.0",
   "pythons": [
     "3.12",
@@ -16,22 +36,22 @@
     98765431
   ],
   "countPerSeedPerPython": 1000,
-  "durationSeconds": 5386.6,
+  "durationSeconds": 5312,
   "totals": {
     "cases": 20000,
     "agreed": 16849,
     "contradicted": 0,
     "unchecked": 1,
-    "fixesAgreed": 1170,
+    "fixesAgreed": 1171,
     "fixesContradicted": 0,
-    "fixesUnchecked": 288,
-    "translationsAgreed": 14173,
+    "fixesUnchecked": 287,
+    "translationsAgreed": 14174,
     "translationsContradicted": 0,
-    "translationsUnchecked": 290
+    "translationsUnchecked": 289
   },
   "perSeed": {
     "16180339": {
-      "seconds": 1143.9,
+      "seconds": 1065.1,
       "pythons": {
         "3.12": {
           "same": 244,
@@ -104,7 +124,7 @@
       }
     },
     "27182819": {
-      "seconds": 1010.4,
+      "seconds": 1071.3,
       "pythons": {
         "3.12": {
           "same": 216,
@@ -177,7 +197,7 @@
       }
     },
     "31415927": {
-      "seconds": 990.8,
+      "seconds": 1048.4,
       "pythons": {
         "3.12": {
           "same": 208,
@@ -250,7 +270,7 @@
       }
     },
     "42424243": {
-      "seconds": 962.5,
+      "seconds": 1013,
       "pythons": {
         "3.12": {
           "same": 204,
@@ -323,7 +343,7 @@
       }
     },
     "98765431": {
-      "seconds": 1278.8,
+      "seconds": 1114,
       "pythons": {
         "3.12": {
           "same": 226,
@@ -386,12 +406,12 @@
           "unchecked": 1,
           "minimalityChecked": 385,
           "minimalityUnchecked": 1,
-          "fixesAgreed": 47,
+          "fixesAgreed": 48,
           "fixesContradicted": 0,
-          "fixesUnchecked": 19,
-          "translationsAgreed": 770,
+          "fixesUnchecked": 18,
+          "translationsAgreed": 771,
           "translationsContradicted": 0,
-          "translationsUnchecked": 20
+          "translationsUnchecked": 19
         }
       }
     }
@@ -8658,36 +8678,6 @@
         "multiline": false,
         "dotAll": false,
         "legacy": true,
-        "mode": "search"
-      },
-      "kind": "translated",
-      "reason": "Python timed out (3000 ms)"
-    },
-    {
-      "seed": 98765431,
-      "python": "3.15",
-      "pattern": "^(?:(|\\d)+)*$",
-      "options": {
-        "python": "3.15",
-        "ignoreCase": false,
-        "multiline": false,
-        "dotAll": false,
-        "legacy": false,
-        "mode": "search"
-      },
-      "kind": "fixed",
-      "reason": "Python timed out (3000 ms)"
-    },
-    {
-      "seed": 98765431,
-      "python": "3.15",
-      "pattern": "^(?:(|\\d)+)*$",
-      "options": {
-        "python": "3.15",
-        "ignoreCase": false,
-        "multiline": false,
-        "dotAll": false,
-        "legacy": false,
         "mode": "search"
       },
       "kind": "translated",

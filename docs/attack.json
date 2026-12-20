@@ -1,8 +1,9 @@
 {
-  "commit": "825283e",
+  "commit": "e35dd53",
   "node": "v24.15.0",
   "seed": 20261220,
   "count": 1000,
+  "heldout": false,
   "pythons": {
     "3.12": {
       "same": 283,
@@ -68,26 +69,11 @@
       "fixesAgreed": 70,
       "fixesContradicted": 0,
       "fixesUnchecked": 0,
-      "translationsAgreed": 784,
+      "translationsAgreed": 785,
       "translationsContradicted": 0,
-      "translationsUnchecked": 1
+      "translationsUnchecked": 0
     }
   },
   "contradictions": [],
-  "settled": {
-    "timeoutMs": 60000,
-    "result": "agreed",
-    "python": "3.15",
-    "index": 431,
-    "pattern": "[s-t]*(?:(?:[\ud83d\ude00a]k)?[^a-z]*_*|\\d*\\B(?!\ud803\udd40))+0",
-    "options": {
-      "python": "3.15",
-      "ignoreCase": false,
-      "multiline": false,
-      "dotAll": false,
-      "legacy": false,
-      "mode": "fullmatch"
-    },
-    "checked": 2862
-  }
+  "uncheckedDetails": []
 }
