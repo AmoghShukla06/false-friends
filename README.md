@@ -63,7 +63,7 @@ The proof covers every Unicode scalar string in the stated profile. Both search 
 
 | From the repository root | What you should see | Time on a laptop |
 |---|---|---|
-| `npm run verify` | Scorecard table ending `RESULT: ok`, plus what it does not cover. | About 130 s live |
+| `npm run verify` | Scorecard table ending `RESULT: ok`, plus what it does not cover. | About 120 s live |
 | `npm test` | A summary with `fail 0`. Without Python, live-dependent checks (and full-only) are skipped. | About 50 s live, 45 s recorded, on Node 22 or 24 (`npm run judge` takes about 5 s) |
 | `npm start` | `False Friends is running at http://localhost:8080/  (Ctrl+C to stop)` | Under a second |
 
@@ -240,7 +240,7 @@ False Friends never guesses. See [exact versions and limits](docs/LIMITS.md) and
 
 ## Tests
 
-`npm test` runs the default suite (browser tests and full fuzz run separately; passes on Node 22.24 and 24.15; 595 tests across 33 files; [recorded scorecard](docs/scorecard.json) took 126.2 s live on commit `1218e9a`, `npm run verify`). Timing figures and timed tests assume an otherwise idle machine. Use `FALSE_FRIENDS_RECORDED=1 npm test` for recorded Python answers or `FALSE_FRIENDS_PYTHON=3.12 npm test` for one installed version. Full inventory (20 numbered tests and supporting suites): [docs/GUIDE.md](docs/GUIDE.md#test-inventory). Browser key after `npm start`: [localhost:8080/test/browser.html](http://localhost:8080/test/browser.html).
+`npm test` runs the default suite (browser tests and full fuzz run separately; passes on Node 22.24 and 24.15; 601 tests across 34 files; [recorded scorecard](docs/scorecard.json) took 124.2 s live on commit `0ed72d9`, `npm run verify`). Timing figures and timed tests assume an otherwise idle machine. Use `FALSE_FRIENDS_RECORDED=1 npm test` for recorded Python answers or `FALSE_FRIENDS_PYTHON=3.12 npm test` for one installed version. Full inventory (20 numbered tests and supporting suites): [docs/GUIDE.md](docs/GUIDE.md#test-inventory). Browser key after `npm start`: [localhost:8080/test/browser.html](http://localhost:8080/test/browser.html).
 
 ## Main decisions
 
