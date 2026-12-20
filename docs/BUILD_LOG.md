@@ -64,3 +64,6 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `e8e6eaf` | 2026-12-19 23:34 | Merged input notes through all CLI modes, expanded `--help` exit codes, qualified docs claims, and fixed links and tour text (`D07`-`D10`, `F09`, `F11`, `F12`, `Q01`, `Q02`). |
 | `9b70294` | 2026-12-19 23:46 | Removed dead ternary and unused attempt fields in `src/translate.js` (`Q03`). |
 | `407078f` | 2026-12-20 00:02 | Rejected lone-surrogate patterns in `translate()` after full translator fuzz caught `z` + U+FEFF + U+DC00. |
+| `048b09e` | 2026-12-20 00:05 | Added build-log rows for the scorecard and F/D/Q hardening commits. |
+| `2439553` | 2026-12-20 00:12 | Recorded the scorecard from clean `048b09e` and synced README counts. |
+| `b4ffbac` | 2026-12-20 06:05 | Added idle-machine timing note, restored translator full-fuzz figure, and refreshed translation census (`1,103/1,111`, 0 disagreements). |
