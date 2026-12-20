@@ -1,42 +1,42 @@
 {
-  "commit": "d8f0b93",
+  "commit": "21a8c6d",
   "node": "v24.15.0",
   "seed": 20261220,
   "count": 1000,
   "pythons": {
     "3.12": {
-      "same": 293,
-      "different": 532,
-      "wont-load": 85,
-      "other": 90,
-      "agreed": 910,
+      "same": 283,
+      "different": 478,
+      "wont-load": 76,
+      "other": 163,
+      "agreed": 837,
       "contradicted": 0,
       "unchecked": 0
     },
     "3.13": {
-      "same": 301,
-      "different": 534,
-      "wont-load": 80,
-      "other": 85,
-      "agreed": 915,
+      "same": 270,
+      "different": 492,
+      "wont-load": 68,
+      "other": 170,
+      "agreed": 830,
       "contradicted": 0,
       "unchecked": 0
     },
     "3.14": {
-      "same": 321,
-      "different": 517,
-      "wont-load": 57,
-      "other": 105,
-      "agreed": 895,
+      "same": 263,
+      "different": 489,
+      "wont-load": 69,
+      "other": 179,
+      "agreed": 821,
       "contradicted": 0,
       "unchecked": 0
     },
     "3.15": {
-      "same": 288,
-      "different": 520,
-      "wont-load": 70,
-      "other": 122,
-      "agreed": 878,
+      "same": 291,
+      "different": 459,
+      "wont-load": 64,
+      "other": 186,
+      "agreed": 814,
       "contradicted": 0,
       "unchecked": 0
     }
