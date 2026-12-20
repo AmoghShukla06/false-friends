@@ -1,6 +1,6 @@
 {
-  "commit": "52f1b34",
-  "recordedAt": "2026-12-20T20:40:30.232Z",
+  "commit": "1815d51",
+  "recordedAt": "2026-12-20T20:51:59.448Z",
   "node": "v24.15.0",
   "pythons": [
     "3.14.11",
@@ -28,7 +28,7 @@
       "howToRun": "run npm run verify (without --record)"
     }
   ],
-  "durationSeconds": 122.1,
+  "durationSeconds": 121.4,
   "ok": true,
   "sections": {
     "precision": {
@@ -48,17 +48,17 @@
       "passed": 39,
       "failed": 0,
       "skipped": 0,
-      "seconds": 12.4
+      "seconds": 12.2
     },
     "fuzz": {
       "checks": 2,
       "passed": 2,
       "failed": 0,
       "skipped": 0,
-      "seconds": 31.4,
+      "seconds": 31.8,
       "notes": [
         "seed=20261219 patterns=2000 verdicts={\"same\":663,\"different\":545,\"wont-load\":759,\"not-supported\":26,\"undecided\":7}",
-        "witnesses=545 checked in JS live + Python 3.14 live; maxCall=2812ms (\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\")"
+        "witnesses=545 checked in JS live + Python 3.14 live; maxCall=3079ms (\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\")"
       ]
     },
     "runtimes": {
@@ -66,28 +66,28 @@
       "passed": 34,
       "failed": 0,
       "skipped": 0,
-      "seconds": 10.5
+      "seconds": 10.4
     },
     "fix": {
       "checks": 19,
       "passed": 19,
       "failed": 0,
       "skipped": 0,
-      "seconds": 6.5
+      "seconds": 6.4
     },
     "translate": {
       "checks": 29,
       "passed": 29,
       "failed": 0,
       "skipped": 0,
-      "seconds": 21.1
+      "seconds": 20.3
     },
     "evidence": {
       "checks": 43,
       "passed": 43,
       "failed": 0,
       "skipped": 0,
-      "seconds": 15.8
+      "seconds": 15.7
     },
     "schemas": {
       "checks": 25,
@@ -108,7 +108,7 @@
       "passed": 26,
       "failed": 0,
       "skipped": 1,
-      "seconds": 4.3
+      "seconds": 4.8
     },
     "media": {
       "checks": 1,
@@ -129,14 +129,14 @@
       "passed": 15,
       "failed": 0,
       "skipped": 0,
-      "seconds": 0.7
+      "seconds": 0.6
     },
     "break-it": {
       "checks": 11,
       "passed": 11,
       "failed": 0,
       "skipped": 0,
-      "seconds": 2.1
+      "seconds": 1.9
     }
   }
 }

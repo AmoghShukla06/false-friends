@@ -123,3 +123,4 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `e35dd53` | 2026-12-21 00:17 | Release candidate: `docs/release.json` pins each evidence file's commit and hash; a test fails if `src/` or `tools/` changed after it. |
 | `37ede91` | 2026-12-21 02:05 | All evidence re-recorded on `e35dd53`: 0 contradicted in the attack, held-out and exhaustive runs; mutation matrix 16 of 16. |
 | `52f1b34` | 2026-12-21 02:08 | Release manifest for the new evidence; scorecard recorded from clean `52f1b34` (634 checks, 0 failed). |
+| `1815d51` | 2026-12-21 02:19 | Tour step 3 opens with the first try checked, so its refusal shows at once and the share link carries it; scorecard recorded from clean `1815d51`. |
