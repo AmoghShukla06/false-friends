@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { analyzePair } from '../src/pair.js';
 import { analyze } from '../src/analyze.js';
+import { astralInterior } from '../src/interior.js';
 import { showString } from '../src/format.js';
 import { VERSION, NOTICE, LIVE, python, stopPython } from './support/python.js';
 import { DIFFERENT, SAME, WONT_LOAD } from './answer-key.js';
@@ -122,4 +123,43 @@ test('M4: live CLI pair check runs the JavaScript pattern on the JavaScript side
   });
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, /^DIFFERENT\b/m);
+});
+
+const bs = '\\';
+const astralPy = `[${bs}U00010000-${bs}U0010ffff]`;
+const astralJs = `[${bs}u{10000}-${bs}u{10ffff}]`;
+const interiorLabel = astralInterior ? 'astralInterior=true' : 'astralInterior=false';
+
+test(`contradictory dollar lookaheads at astral interior (${interiorLabel})`, () => {
+  const contradict = '(?=$)(?!$)';
+  assert.equal(analyzePair('(?!)a', contradict, { python: VERSION }).verdict, 'same');
+  assert.equal(analyze(contradict, { python: VERSION }).verdict, 'same');
+  const variants = [
+    ['(?=$)(?!$)', 'cat'],
+    ['(?!$)(?=$)', 'cat'],
+    ['(?=(?:$))(?!$)', 'cat'],
+    ['(?=$)(?!$)', 'rain'],
+    ['(?=$)(?!$)', 'test'],
+    ['(?=$)(?!$)', 'abc123'],
+    ['(?=$)(?!$)', 'hi'],
+  ];
+  for (const [dead, suffix] of variants) {
+    const js = `${dead}|${astralJs}(?!${suffix})`;
+    const pair = analyzePair(astralPy, js, { python: VERSION });
+    assert.equal(pair.verdict, 'different', js);
+    assert.equal(pair.matchedBy, 'python', js);
+    assert.equal(Array.from(pair.witness).length, 1 + suffix.length, js);
+    assert.ok(pair.witness.endsWith(suffix), js);
+  }
+  const catJs = `(?=$)(?!$)|${astralJs}(?!cat)`;
+  const argsList = [
+    ['src/cli.js', '--python', VERSION, '--no-live', '--js', catJs, astralPy],
+    ...(LIVE ? [['src/cli.js', '--python', VERSION, '--js', catJs, astralPy]] : []),
+  ];
+  for (const args of argsList) {
+    const r = spawnSync(process.execPath, args, { cwd: new URL('../', import.meta.url), encoding: 'utf8' });
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /^DIFFERENT\b/m);
+    assert.match(r.stdout, /Python \d\.\d+ matches, JavaScript does not/);
+  }
 });

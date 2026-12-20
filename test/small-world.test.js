@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { parse } from '../src/parse.js';
 import { python as pythonDialect, javascript as javascriptDialect } from '../src/dialects.js';
 import { Alphabet, Machine, setsOf } from '../src/machine.js';
+import { matcher } from '../src/backward.js';
 import { analyze } from '../src/analyze.js';
 import { showString } from '../src/format.js';
 import { VERSION, NOTICE, LIVE, python, stopPython, recorded } from './support/python.js';
@@ -140,4 +141,52 @@ test('the tool never says SAME when the real engines split on a small-world stri
     assert.equal(split, undefined, why);
   }
   assert.ok(same > 100, `${same} patterns called SAME`);
+});
+
+test('interior sweep: ordered token pairs agree with V8 under u, um and legacy', (t) => {
+  const tokens = [
+    'a', '\\b', '\\B', '\\w', '\\W', '.', '^', '$',
+    '(?=a)', '(?!a)', '(?=.)', '(?!.)', '(?<=a)', '(?<!a)', '(?<=.)', '(?<!.)',
+    '(?=\\B)', '(?!\\b)', '(?=\\b)', '(?!\\B)', '(?=\\W)', '(?!\\W)',
+    '(?=^)', '(?=$)', '(?!$)', '(?=\\w)', '(?!\\w)',
+    '[\\s\\S]', '(?![\\s\\S])', '(?<![\\s\\S])',
+    '(?:a?)', '(?:\\b)*', '(?:\\B)+', 'a*', '.*', '',
+  ];
+  const strings = allStrings(['a', String.fromCodePoint(0x1f600), ' ', '\n', '\r'], 4);
+  const modes = [['u', {}, 'u'], ['um', { multiline: true }, 'um'], ['legacy', { legacy: true }, '']];
+  let comparisons = 0;
+  let excluded = 0;
+  for (const [label, opts, flags] of modes) {
+    const dialect = javascriptDialect(opts);
+    for (const t1 of tokens) {
+      for (const t2 of tokens) {
+        const pattern = t1 + t2;
+        let regex;
+        try {
+          regex = new RegExp(pattern, flags);
+        } catch {
+          excluded++;
+          continue;
+        }
+        let ast;
+        try {
+          ast = parse(pattern, dialect).ast;
+        } catch {
+          excluded++;
+          continue;
+        }
+        const match = matcher(ast, dialect, new Alphabet(setsOf(ast, dialect)));
+        for (const s of strings) {
+          comparisons++;
+          const want = regex.test(s);
+          const got = match.matches(s);
+          if (got !== want) {
+            assert.fail(`[${label}] ${showString(pattern)} on ${showString(s)}: got ${got}, want ${want}`);
+          }
+        }
+      }
+    }
+  }
+  t.diagnostic(`comparisons=${comparisons} excluded=${excluded} mismatches=0`);
+  assert.ok(comparisons > 2_000_000, `${comparisons} comparisons`);
 });
