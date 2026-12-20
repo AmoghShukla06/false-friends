@@ -171,7 +171,7 @@ test('every reference reachable from index.html and web/ exists and is copied by
   assert.ok(visited.size >= 15, `expected to walk >= 15 modules, walked ${visited.size}`);
 });
 
-test('both workflows have workflow_dispatch, public guards and the seven expected test jobs', () => {
+test('both workflows have workflow_dispatch, public guards and the eight expected test jobs', () => {
   const testYml = readFileSync(join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8');
   const pagesYml = readFileSync(PAGES_YML, 'utf8');
   assert.match(testYml, /^\s{2}workflow_dispatch:/m, 'test.yml missing workflow_dispatch');
@@ -187,9 +187,11 @@ test('both workflows have workflow_dispatch, public guards and the seven expecte
   assert.ok(pyList, 'test.yml missing python matrix');
   const pyVersions = pyList[1].split(',').map((s) => s.trim().replaceAll("'", ''));
   assert.deepEqual(pyVersions, ['3.12', '3.13', '3.14', '3.15']);
-  for (const job of ['live:', 'recorded:', 'windows:', 'macos:']) {
+  for (const job of ['live:', 'node22:', 'recorded:', 'windows:', 'macos:']) {
     assert.match(testYml, new RegExp(`^\\s{2}${job}`, 'm'), `test.yml missing job ${job}`);
   }
-  const jobCount = pyVersions.length + 3; // 4 ubuntu live + recorded + windows + macos
-  assert.equal(jobCount, 7);
+  // The oldest Node the README promises runs the whole suite.
+  assert.match(testYml, /node22:[\s\S]*?node-version: 22\n/, 'node22 job must use Node 22');
+  const jobCount = pyVersions.length + 4; // 4 ubuntu live + Node 22 + recorded + windows + macos
+  assert.equal(jobCount, 8);
 });

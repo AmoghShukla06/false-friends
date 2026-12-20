@@ -33,6 +33,24 @@ jobs:
         env:
           FALSE_FRIENDS_PYTHON: ${{ matrix.python }}
 
+  # The README promises Node 22 or newer; the oldest supported Node runs the whole suite too.
+  node22:
+    name: ubuntu-latest, Node 22, Python 3.14
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: Tests on Node 22 with live Python 3.14
+        run: npm test
+        env:
+          FALSE_FRIENDS_PYTHON: '3.14'
+
   recorded:
     name: ubuntu-latest, no Python (recorded answers)
     runs-on: ubuntu-latest

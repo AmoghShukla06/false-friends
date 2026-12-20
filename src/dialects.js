@@ -144,6 +144,17 @@ export function compareVersions(a, b) {
   return a1 - b1 || a2 - b2;
 }
 
+// ES2025 lets two groups share a name in different alternatives, (?<a>x)|(?<a>y). Engines before it
+// (Node 22, older browsers) refuse that. "JavaScript" here is the engine running this code, so ask it once.
+const DUPLICATE_NAMES_IN_ALTERNATIVES = (() => {
+  try {
+    new RegExp('(?<a>x)|(?<a>y)', 'u');
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
 export function javascript(options = {}) {
   const config = normalizeOptions(options);
   const groups = config.ignoreCase ? (config.legacy ? javascriptLegacyGroups() : caseGroups()) : null;
@@ -162,6 +173,7 @@ export function javascript(options = {}) {
     dollar: config.multiline ? 'endLineJS' : 'end',
     emptyNonBoundaryFails: false,
     lowerZ: false,
+    duplicateNamesInAlternatives: DUPLICATE_NAMES_IN_ALTERNATIVES,
     switched: [],
   };
 }

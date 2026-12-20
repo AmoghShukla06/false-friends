@@ -846,7 +846,8 @@ class Parser {
 
   // Since ES2025 two groups may share a name only if they sit in different
   // alternatives, so that at most one of them can take part in a match:
-  // (?<a>x)|(?<a>y) loads, (?<a>x)(?<a>y) does not.
+  // (?<a>x)|(?<a>y) loads, (?<a>x)(?<a>y) does not. Older engines (Node 22)
+  // refuse every repeated name; the dialect says which engine is running.
   checkJavaScriptNames(node) {
     const names = new Set();
     const addAll = (from, into) => {
@@ -858,7 +859,12 @@ class Parser {
     switch (node.type) {
       case 'alt': {
         const all = new Set();
-        for (const branch of node.items) for (const entry of this.checkJavaScriptNames(branch)) all.add(entry);
+        const shared = this.dialect.duplicateNamesInAlternatives !== false;
+        for (const branch of node.items) {
+          const found = this.checkJavaScriptNames(branch);
+          if (shared) for (const entry of found) all.add(entry);
+          else addAll(found, all);
+        }
         return all;
       }
       case 'seq':
