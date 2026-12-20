@@ -465,6 +465,17 @@ button.check {
   cursor: pointer;
 }
 button.check:hover { background: var(--python); }
+/* Three tries: each prepared fix, and which of the two proofs it passed. */
+.tries-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.6rem; }
+.tries-buttons button.check { background: var(--panel); color: var(--ink); border: 1px solid var(--rule); }
+.tries-buttons button.check:hover { background: var(--python-tint); }
+.tries-buttons button.check:focus-visible { outline: 2px solid var(--python); outline-offset: 2px; }
+.tries { width: 100%; border-collapse: collapse; margin-top: 0.8rem; font-size: 0.92rem; }
+.tries:not(:has(tbody tr)) { display: none; }
+.tries th, .tries td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--rule); }
+.tries .tries-pattern { font-family: var(--mono); overflow-wrap: anywhere; }
+.tries td.safe { color: var(--same); font-weight: 700; }
+.tries td.unsafe { color: var(--different); font-weight: 700; }
 .candidate-result:empty { display: none; }
 .candidate-result { margin-top: 0.8rem; }
 .candidate-verdict { margin: 0 0 0.5rem; padding-left: 0.7rem; border-left: 4px solid var(--rule); }

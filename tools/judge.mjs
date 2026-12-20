@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// One-command judge demo: `npm run judge`. Runs 10 real checks in under 60 s and
+// One-command judge demo: `npm run judge`. Runs 12 real checks in under 60 s and
 // prints each line marked fresh, replayed or skipped (with the reason), then
 // points to `npm run verify` for the full gate.
 //
@@ -18,9 +18,11 @@ import { reduceCounterexample } from '../src/reduce.js';
 import { runtimeMap } from '../src/runtimes.js';
 import { buildEvidence, digest } from '../src/evidence.js';
 import { findPythons } from '../src/engines.js';
-import { asciiJson } from '../src/format.js';
+import { asciiJson, showString } from '../src/format.js';
 import { runNativeCheck, structuredStrings } from './native-check.mjs';
 import { judgeClaim } from './attack.mjs';
+import { diffPatterns } from '../src/diff-schema.js';
+import { HANDLE, HANDLE_ATTEMPTS } from '../web/examples.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const CENSUS_PATH = join(ROOT, 'docs', 'census.json');
@@ -76,6 +78,50 @@ async function checkTamperedEvidence() {
 
 function makeRow(id, label, kind, ok, detail, howToRun) {
   return { id, label, kind, ok, detail, ...(howToRun ? { howToRun } : {}) };
+}
+
+// The page's tour step 3 and Regression Lab, run here without a browser. Three hand-written fixes of a
+// real SchemaStore handle: one fails "languages agree", one fails "JavaScript kept", one passes both.
+function checkTriesAndRegression(ver) {
+  const words = HANDLE_ATTEMPTS.map(({ candidate }) => {
+    const { ok, proofs = {} } = judgeCandidate(HANDLE, candidate, { python: ver });
+    return [proofs.agree?.verdict === 'same', proofs.javascriptUnchanged?.verdict === 'same', ok];
+  });
+  const want = [[false, true, false], [true, false, false], [true, true, true]];
+  const yes = (row) => row.map((b) => (b ? 'y' : 'n')).join('');
+  const tries = {
+    ok: JSON.stringify(words) === JSON.stringify(want),
+    detail: `${HANDLE}: agree/kept/safe = ${words.map(yes).join(', ')} (want nyn, ynn, yyy)`,
+  };
+  const before = '^[0-9]{4}-(0[1-9]|1[0-2])-01(?![\\s\\S])';
+  const after = '^\\d{4}-(0[1-9]|1[0-2])-01$';
+  const diff = diffPatterns(before, after, { python: ver });
+  const found = diff.findings?.newDisagreement;
+  const repaired = diff.suggestedFix ? diffPatterns(before, diff.suggestedFix, { python: ver }) : null;
+  const regression = {
+    ok: Boolean(found) && found.new.python && !found.new.javascript && repaired?.status === 'equivalent',
+    detail: `${after}: new disagreement on ${found ? showString(found.witness) : 'none'};`
+      + ` suggested fix -> ${repaired?.status}`,
+  };
+  return { tries, regression };
+}
+
+// Checks 10 to 12: the fixed comment-parsing false SAME, the three tries and the Regression Lab.
+async function addLastChecks(add, ver, hasLive) {
+  const d1 = analyzePair('^(?#\\)(b|)1234', '^b?1234', { python: ver });
+  if (!hasLive) {
+    add(10, 'Fixed comment-parsing false SAME stays DIFFERENT', 'fresh',
+      d1.verdict === 'different' && d1.witness === 'b1234',
+      `${d1.verdict} on ${JSON.stringify(d1.witness)} (${d1.matchedBy} only; live skipped)`);
+  } else {
+    const live = await runNativeCheck('^(?#\\)(b|)1234', '^b?1234', { python: ver, strings: [d1.witness] });
+    add(10, 'Fixed comment-parsing false SAME stays DIFFERENT', 'fresh',
+      d1.verdict === 'different' && d1.witness === 'b1234' && live.status === 'disagree',
+      `${d1.verdict} on ${JSON.stringify(d1.witness)} (${d1.matchedBy} only, live confirmed)`);
+  }
+  const { tries, regression } = checkTriesAndRegression(ver);
+  add(11, 'Two proofs, three tries', 'fresh', tries.ok, tries.detail);
+  add(12, 'Regression caught and repaired', 'fresh', regression.ok, regression.detail);
 }
 
 async function runChecks() {
@@ -137,17 +183,7 @@ async function runChecks() {
     unsup.verdict === 'not-supported' && /backreferences/i.test(unsup.feature ?? ''),
     `${unsup.verdict}: ${unsup.feature}`);
 
-  const d1 = analyzePair('^(?#\\)(b|)1234', '^b?1234', { python: ver });
-  if (!hasLive) {
-    add(10, 'Fixed comment-parsing false SAME stays DIFFERENT', 'fresh',
-      d1.verdict === 'different' && d1.witness === 'b1234',
-      `${d1.verdict} on ${JSON.stringify(d1.witness)} (${d1.matchedBy} only; live skipped)`);
-  } else {
-    const live = await runNativeCheck('^(?#\\)(b|)1234', '^b?1234', { python: ver, strings: [d1.witness] });
-    add(10, 'Fixed comment-parsing false SAME stays DIFFERENT', 'fresh',
-      d1.verdict === 'different' && d1.witness === 'b1234' && live.status === 'disagree',
-      `${d1.verdict} on ${JSON.stringify(d1.witness)} (${d1.matchedBy} only, live confirmed)`);
-  }
+  await addLastChecks(add, ver, hasLive);
 
   return {
     node: rt.node,

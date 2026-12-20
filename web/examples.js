@@ -11,8 +11,15 @@ export const SEMVER = [
 
 export const FIRST = raw`^\d+$`;
 
-const AVA_TIMEOUT = raw`^(\d+(?:\.\d+)?)(ms|s|m)?$`;
-const AVA_CANDIDATE = raw`^[0-9]+s(?![\s\S])`;
+// SchemaStore's anywork-ac-1.0.json (/allOf/0/then/...): a handle such as @team. Three fixes a
+// person might try. The first still splits the languages on @ and U+00AA, the second agrees but
+// stops JavaScript accepting @0, and only the third passes both proofs. npm run judge checks all three.
+export const HANDLE = raw`^@\w+$`;
+export const HANDLE_ATTEMPTS = [
+  { label: 'Try 1: fix the ending', candidate: raw`^@\w+(?![\s\S])` },
+  { label: 'Try 2: ASCII letters', candidate: raw`^@[a-zA-Z]+(?![\s\S])` },
+  { label: 'Try 3: the proved fix', candidate: raw`^@[0-9A-Z_a-z]+(?![\s\S])` },
+];
 
 // Home Assistant's entity-id rule, written twice: homeassistant/core.py at 8b4af9a7
 // (VALID_ENTITY_ID, used with re.match) and the frontend's src/common/entity/valid_entity_id.ts at
@@ -23,14 +30,13 @@ export const HOME_ASSISTANT = {
   options: { mode: 'match', legacy: true },
 };
 
-// Four-step tour shown above the examples: false friend, proved fix, refused fix, and one rule
-// written twice. The AVA step is SchemaStore's AVA config schema, "timeout": the unit is optional,
-// so "0" is valid, and the candidate is the fix a person might write, which the fix box refuses
-// with "0".
+// The tour shown above the examples: a false friend, the proved fix, three hand-written fixes held to
+// both proofs, one rule written twice, the model broken on purpose, a regex from the wild, and a
+// regression caught between two versions of a rule.
 export const TOUR = [
   { label: '1. A false friend', pattern: FIRST },
   { label: '2. The proved fix', pattern: raw`^[0-9]+(?![\s\S])`, action: 'challenge' },
-  { label: '3. A wrong fix, refused', pattern: AVA_TIMEOUT, candidate: AVA_CANDIDATE },
+  { label: '3. Two proofs, three tries', pattern: HANDLE, attempts: HANDLE_ATTEMPTS },
   {
     label: '4. Two projects, one rule', pattern: HOME_ASSISTANT.python, js: HOME_ASSISTANT.javascript,
     options: HOME_ASSISTANT.options,

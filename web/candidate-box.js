@@ -14,6 +14,12 @@ const LIMIT_MS = 15000;
 let current = null;
 let preset = null;
 let clearRequested = false;
+let tries = null;
+
+/** Shows a row of prepared attempts for this pattern, each held to both proofs in a running table. */
+export function presetAttempts(pattern, attempts) {
+  tries = { pattern, attempts };
+}
 
 /** Puts a candidate in the box for this pattern and checks it as soon as the box appears. */
 export function presetCandidate(pattern, candidate) {
@@ -31,6 +37,7 @@ export function clearCandidate() {
 export function candidateBox(result) {
   const key = JSON.stringify([result.pattern, result.python, result.options]);
   if (current?.key === key) {
+    if (tries?.pattern === result.pattern) current.showTries(tries.attempts);
     if (preset?.pattern === result.pattern) {
       const value = preset.candidate;
       preset = null;
@@ -44,6 +51,7 @@ export function candidateBox(result) {
   current?.stop();
   clearRequested = false;
   current = { key, ...build(result) };
+  if (tries?.pattern === result.pattern) current.showTries(tries.attempts);
   return current.node;
 }
 
@@ -63,6 +71,7 @@ function build(result) {
   const out = el('div', 'candidate-result');
   out.setAttribute('aria-live', 'polite');
   box.append(row, out);
+  const table = triesTable();
 
   let worker = null;
   let timer = null;
@@ -90,6 +99,7 @@ function build(result) {
       if (!isCurrent(mine, runId)) return;
       stop();
       out.replaceChildren(...(data.error ? [el('p', 'note', data.error)] : verdict(data.report, use)));
+      if (data.report) table.record(data.report);
     };
     const { pattern: original, python, options: config } = result;
     own.postMessage({ original, candidate: field.value, python, config });
@@ -111,8 +121,7 @@ function build(result) {
     event.preventDefault();
     check();
   });
-  // A verdict belongs to the text it was given. Editing that text withdraws it at once, and a check
-  // still running for the old text is stopped, so an old "Accepted" never sits beside new text.
+  // Editing the text withdraws its verdict and stops its check: an old "Accepted" never sits by new text.
   field.addEventListener('input', () => {
     if (!out.hasChildNodes() && worker === null) return;
     stop();
@@ -123,7 +132,46 @@ function build(result) {
     preset = null;
     apply(value);
   }
-  return { node: box, stop, apply, clear };
+  return { node: box, stop, apply, clear, showTries: (attempts) => showTries(box, row, table, attempts, use) };
+}
+
+// Puts one button per prepared attempt above the field, once, and the running table under the result.
+function showTries(box, row, table, attempts, use) {
+  if (box.contains(table.node)) return;
+  const buttons = el('div', 'tries-buttons');
+  for (const attempt of attempts) {
+    const button = el('button', 'check', attempt.label);
+    button.type = 'button';
+    button.addEventListener('click', () => use(attempt.candidate));
+    buttons.append(button);
+  }
+  box.insertBefore(buttons, row);
+  box.append(table.node);
+}
+
+// One row per candidate checked: did the languages agree on it, did JavaScript keep its meaning, and
+// so is it safe. A fix can pass either proof alone and still be wrong; the table shows why both exist.
+function triesTable() {
+  const node = el('table', 'tries');
+  const head = el('tr');
+  for (const word of ['Candidate', 'Languages agree', 'JavaScript kept', 'Safe']) head.append(el('th', null, word));
+  const body = el('tbody');
+  const thead = el('thead');
+  thead.append(head);
+  node.append(thead, body);
+  const rows = new Map();
+  const record = (report) => {
+    const proofs = report.proofs ?? {};
+    const word = (proof) => (proof?.verdict === 'same' ? 'yes' : proof ? 'no' : 'not checked');
+    const tr = el('tr');
+    tr.append(el('td', 'tries-pattern', report.candidate), el('td', null, word(proofs.agree)),
+      el('td', null, word(proofs.javascriptUnchanged)),
+      el('td', report.ok ? 'safe' : 'unsafe', report.ok ? 'yes' : 'no'));
+    rows.get(report.candidate)?.remove();
+    rows.set(report.candidate, tr);
+    body.append(tr);
+  };
+  return { node, record };
 }
 
 function verdict(report, use) {

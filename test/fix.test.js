@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { analyze, compareReadings } from '../src/analyze.js';
 import { checkFix, rewrite, FIXABLE } from '../src/fix.js';
 import { judgeCandidate } from '../src/candidate.js';
+import { HANDLE, HANDLE_ATTEMPTS } from '../web/examples.js';
 import { spawnSync } from 'node:child_process';
 import { DEFAULT_SEARCH_LIMITS } from '../src/compare.js';
 import { CharSet, SCALARS } from '../src/charset.js';
@@ -48,6 +49,20 @@ test('both proofs are required: ^0(?![\\s\\S]) is portable, but it is no fix for
 
 // SchemaStore's AVA schema (ava.json, "timeout"): the unit is optional, so "0" is a valid timeout.
 const AVA = raw`^(\d+(?:\.\d+)?)(ms|s|m)?$`;
+
+test('the tour three tries: each proof catches a fix the other passes, and only the third is safe', () => {
+  const judged = HANDLE_ATTEMPTS.map(({ candidate }) => judgeCandidate(HANDLE, candidate, { python: VERSION }));
+  const [ending, ascii, proved] = judged;
+  assert.equal(ending.ok, false);
+  assert.equal(ending.proofs.agree.verdict, 'different', 'U+00AA is a word character in Python only');
+  assert.equal(ending.proofs.agree.witness, '@' + String.fromCodePoint(0xaa));
+  assert.equal(ending.proofs.javascriptUnchanged.verdict, 'same');
+  assert.equal(ascii.ok, false);
+  assert.equal(ascii.proofs.agree.verdict, 'same');
+  assert.equal(ascii.proofs.javascriptUnchanged.verdict, 'different', 'JavaScript accepted @0 before');
+  assert.equal(ascii.proofs.javascriptUnchanged.witness, '@0');
+  assert.equal(proved.ok, true);
+});
 
 test('a hand-written fix is held to both proofs: the AVA timeout candidate loses "0"', () => {
   const plausible = judgeCandidate(AVA, raw`^[0-9]+s(?![\s\S])`, { python: VERSION });

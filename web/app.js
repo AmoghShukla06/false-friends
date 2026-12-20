@@ -15,7 +15,7 @@ import { el } from './dom.js';
 import { isCurrent } from '../src/freshness.js';
 import { setUpSchemaPanel } from './schema-panel.js';
 import { setUpRegressionLab, REGRESSION_DEFAULT } from './regression-lab.js';
-import { presetCandidate, clearCandidate } from './candidate-box.js';
+import { presetCandidate, presetAttempts, clearCandidate } from './candidate-box.js';
 import { translateBox } from './translate-box.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -136,6 +136,7 @@ TOUR.forEach((step) => {
     labAction = step.action ? { pattern: step.pattern, action: step.action } : null;
     sharedFix = step.candidate ?? null;
     if (step.candidate) presetCandidate(step.pattern, step.candidate);
+    if (step.attempts) presetAttempts(step.pattern, step.attempts);
     setPattern(step.pattern, step.options, step.js);
   });
   tourButtons.push(button);
