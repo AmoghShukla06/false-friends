@@ -2,7 +2,8 @@
 // evidence file, the commit it was recorded on and its SHA-256. These tests check the hashes, and
 // that nothing in src/ or tools/ changed after any of those commits, so no number in the README can
 // come from older code. Without git history (a ZIP download or a shallow clone) the second check is
-// skipped by name.
+// skipped by name. While `npm run verify -- --record` is writing docs/scorecard.json, that one entry
+// is left out: the scorecard being recorded cannot already be listed with its own hash.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,10 +16,13 @@ import { EVIDENCE, buildManifest } from '../tools/release-manifest.mjs';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const manifest = JSON.parse(readFileSync(join(ROOT, 'docs', 'release.json'), 'utf8'));
 const git = (...args) => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' });
+const recording = process.env.FALSE_FRIENDS_RECORDING === '1';
+const checked = (files) => Object.fromEntries(Object.entries(files)
+  .filter(([path]) => !(recording && path === 'docs/scorecard.json')));
 
 test('docs/release.json lists every evidence file with its current hash and recorded commit', () => {
   assert.deepEqual(Object.keys(manifest.files).sort(), Object.keys(EVIDENCE).sort());
-  assert.deepEqual(manifest.files, buildManifest().files, 'run node tools/release-manifest.mjs');
+  assert.deepEqual(checked(manifest.files), checked(buildManifest().files), 'run node tools/release-manifest.mjs');
 });
 
 const history = existsSync(join(ROOT, '.git'))
@@ -27,7 +31,7 @@ const history = existsSync(join(ROOT, '.git'))
 test('no file in src/ or tools/ changed after any evidence was recorded', {
   skip: history ? false : 'needs the git history of the evidence commits (not a ZIP download or a shallow clone)',
 }, () => {
-  for (const [path, { commit }] of Object.entries(manifest.files)) {
+  for (const [path, { commit }] of Object.entries(checked(manifest.files))) {
     const changed = git('diff', '--name-only', commit, 'HEAD', '--', 'src', 'tools').stdout.trim();
     assert.equal(changed, '', `${path} was recorded on ${commit}; changed since: ${changed.split('\n').join(', ')}`);
   }
