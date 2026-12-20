@@ -14,7 +14,8 @@ import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { analyze } from '../src/analyze.js';
-import { runNativeCheck } from './native-check.mjs';
+import { translate } from '../src/translate.js';
+import { runNativeCheck, runNativeOne, enumerateStrings, stringCount } from './native-check.mjs';
 
 export const DEFAULT_SEED = 20261220;
 const RECORD = new URL('../docs/attack.json', import.meta.url);
@@ -31,7 +32,7 @@ const LOOKS = ['(?=', '(?!', '(?<=', '(?<!'];
 const ONE_SIDED = ['(?P<n>a)', '\\Z', '\\A', '\\p{L}', '(?<n>a)\\k<n>', '\\u{1F600}', '\\x{41}', '(?i:a)',
   '[[:alpha:]]'];
 // Characters every challenge includes, whatever the pattern: the classic splitters.
-const ALWAYS = ['\n', ch(0x212a), ch(0x17f), ch(0x1f600), ch(0x660), '_'];
+const ALWAYS = ['\n', ch(0x212a), ch(0x17f), ch(0x1f600), ch(0x660), '_', '1', '0'];
 const PARTNERS = { k: ['K', ch(0x212a)], s: ['S', ch(0x17f)], i: ['I', ch(0x130), ch(0x131)], [ch(0xdf)]: [ch(0x1e9e)],
   [ch(0xb5)]: [ch(0x3bc), ch(0x39c)], [ch(0x3a9)]: [ch(0x2126), ch(0x3c9)] };
 
@@ -103,27 +104,159 @@ export function challengeAlphabet(pattern, limit = 12) {
   return out.slice(0, limit);
 }
 
-/** Judge one claim with the independent native check. Returns 'agreed', 'contradicted' or 'unchecked'. */
-export async function judgeClaim(result, pattern, options) {
+const MINIMALITY_MAX_COUNT = 50000;
+
+function minimalityAlphabet(pattern, witness) {
+  const out = challengeAlphabet(pattern, 12);
+  for (const c of Array.from(witness)) {
+    if (!out.includes(c)) out.push(c);
+  }
+  return out;
+}
+
+async function checkMinimality(pattern, witness, options, nativeCheck) {
+  const maxLen = Array.from(witness).length - 1;
+  if (maxLen < 0) return { status: 'checked', checked: 0, scope: 'empty witness' };
+  const alphabet = minimalityAlphabet(pattern, witness);
+  const total = stringCount(alphabet.length, maxLen);
+  if (total > MINIMALITY_MAX_COUNT) {
+    return { status: 'unchecked', checked: 0, scope: `${total} shorter strings exceeds ${MINIMALITY_MAX_COUNT}` };
+  }
+  const shorter = enumerateStrings(alphabet, maxLen, MINIMALITY_MAX_COUNT);
+  const r = await nativeCheck(pattern, pattern, { ...options, strings: shorter, maxCount: MINIMALITY_MAX_COUNT });
+  if (r.status === 'incomplete' || r.status === 'invalid') {
+    return { status: 'unchecked', checked: 0, scope: r.reason ?? r.error ?? 'incomplete' };
+  }
+  if (r.status === 'disagree') {
+    return { status: 'contradicted', checked: shorter.length, detail: r.witness ?? r.reason };
+  }
+  return { status: 'checked', checked: shorter.length, scope: `all ${shorter.length} strings < len ${maxLen + 1}` };
+}
+
+async function judgeFixClaim(result, pattern, options, hooks) {
+  const nativeCheck = hooks.nativeCheck ?? runNativeCheck;
+  const nativeOne = hooks.nativeOne ?? runNativeOne;
+  const candidate = result.fix?.pattern ?? result.candidate;
+  const alphabet = challengeAlphabet(pattern + candidate).join('');
+  const k = Array.from(alphabet).length <= 7 ? 4 : 3;
+  const strings = enumerateStrings(Array.from(alphabet), k, 6000);
+  const r = await nativeCheck(candidate, candidate, { ...options, strings, maxCount: 6000 });
+  if (r.status === 'incomplete' || r.status === 'invalid') {
+    return { kind: 'fixed', status: 'unchecked', detail: r.reason ?? r.error };
+  }
+  if (r.bothReject || r.pythonLoads === false || r.javascriptLoads === false) {
+    return { kind: 'fixed', status: 'contradicted', detail: 'candidate failed to load in at least one engine' };
+  }
+  if (r.status === 'disagree') {
+    return { kind: 'fixed', status: 'contradicted', detail: r.witness ?? r.reason };
+  }
+  const [origJs, fixJs] = await Promise.all([
+    nativeOne('javascript', pattern, options, strings),
+    nativeOne('javascript', candidate, options, strings),
+  ]);
+  if (origJs.status !== 'ok' || fixJs.status !== 'ok') {
+    return { kind: 'fixed', status: 'unchecked', detail: origJs.reason ?? fixJs.reason };
+  }
+  if (!origJs.loads || !fixJs.loads) {
+    return { kind: 'fixed', status: 'contradicted', detail: 'original or candidate rejected by JavaScript' };
+  }
+  for (let i = 0; i < strings.length; i++) {
+    if (origJs.results[i] !== fixJs.results[i]) {
+      return { kind: 'fixed', status: 'contradicted', detail: strings[i] };
+    }
+  }
+  return { kind: 'fixed', status: 'agreed', checked: strings.length };
+}
+
+async function judgeTranslateClaim(result, options, hooks) {
+  const nativeOne = hooks.nativeOne ?? runNativeOne;
+  const fromPython = result.from === 'python';
+  const [pyPattern, jsPattern] = fromPython
+    ? [result.pattern, result.translation]
+    : [result.translation, result.pattern];
+  const alphabet = challengeAlphabet(pyPattern + jsPattern).join('');
+  const k = Array.from(alphabet).length <= 7 ? 4 : 3;
+  const strings = enumerateStrings(Array.from(alphabet), k, 6000);
+  if (!strings.includes('')) strings.unshift('');
+  const pyOpts = fromPython ? { ...options, ...(result.config ?? {}) } : { ...options, ...(result.targetConfig ?? {}) };
+  const jsOpts = fromPython ? { ...(result.targetConfig ?? {}), legacy: false } : { ...(result.config ?? {}) };
+  const [py, js] = await Promise.all([
+    nativeOne('python', pyPattern, pyOpts, strings),
+    nativeOne('javascript', jsPattern, jsOpts, strings),
+  ]);
+  if (py.status !== 'ok' || js.status !== 'ok') {
+    return { kind: 'translated', status: 'unchecked', detail: py.reason ?? js.reason };
+  }
+  if (!py.loads || !js.loads) {
+    return { kind: 'translated', status: 'contradicted', detail: `loads: python ${py.loads}, js ${js.loads}` };
+  }
+  for (let i = 0; i < strings.length; i++) {
+    if (py.results[i] !== js.results[i]) {
+      return { kind: 'translated', status: 'contradicted', detail: strings[i] };
+    }
+  }
+  return { kind: 'translated', status: 'agreed', checked: strings.length };
+}
+
+async function judgeDifferentClaim(result, pattern, options, hooks) {
+  const nativeCheck = hooks.nativeCheck ?? runNativeCheck;
+  const r = await nativeCheck(pattern, pattern, { ...options, strings: [result.witness] });
+  if (r.status === 'incomplete' || r.status === 'invalid') {
+    return { kind: 'different', status: 'unchecked', detail: r.reason ?? r.error };
+  }
+  if (r.bothReject || r.pythonLoads === false || r.javascriptLoads === false) {
+    return { kind: 'different', status: 'contradicted', detail: 'DIFFERENT claimed when an engine rejects syntax' };
+  }
+  if (r.status === 'agreed' || r.witness === undefined) {
+    return { kind: 'different', status: 'contradicted', detail: result.witness };
+  }
+  if (result.matchedBy === 'python' && !(r.pythonAnswer === true && r.javascriptAnswer === false)) {
+    return { kind: 'different', status: 'contradicted', detail: `matchedBy python wrong on ${result.witness}` };
+  }
+  if (result.matchedBy === 'javascript' && !(r.javascriptAnswer === true && r.pythonAnswer === false)) {
+    return { kind: 'different', status: 'contradicted', detail: `matchedBy javascript wrong on ${result.witness}` };
+  }
+  if (hooks.skipMinimality) return { kind: 'different', status: 'agreed', detail: result.witness };
+  const min = await checkMinimality(pattern, result.witness, options, nativeCheck);
+  if (min.status === 'contradicted') {
+    return { kind: 'different', status: 'contradicted', minimality: 'contradicted',
+      detail: `non-minimal witness; shorter split: ${min.detail}` };
+  }
+  return { kind: 'different', status: 'agreed', minimality: min.status, minimalityScope: min.scope,
+    detail: result.witness };
+}
+
+/** Judge one claim with the independent native check. Returns 'agreed', 'contradicted', 'unchecked' or 'skipped'. */
+export async function judgeClaim(result, pattern, options, hooks = {}) {
+  const nativeCheck = hooks.nativeCheck ?? runNativeCheck;
   if (result.verdict === 'same') {
     const alphabet = challengeAlphabet(pattern).join('');
     const k = Array.from(alphabet).length <= 7 ? 4 : 3;
-    const r = await runNativeCheck(pattern, pattern, { ...options, alphabet, k, maxCount: 6000 });
-    const status = { agreed: 'agreed', disagree: 'contradicted' }[r.status] ?? 'unchecked';
-    return { kind: 'same', status, detail: r.status === 'disagree' ? r.witness ?? r.reason : r.reason };
+    const r = await nativeCheck(pattern, pattern, { ...options, alphabet, k, maxCount: 6000 });
+    if (r.status === 'incomplete' || r.status === 'invalid') {
+      return { kind: 'same', status: 'unchecked', detail: r.reason ?? r.error };
+    }
+    if (r.bothReject || r.pythonLoads === false || r.javascriptLoads === false) {
+      return { kind: 'same', status: 'contradicted', detail: 'SAME claimed when at least one engine rejects syntax' };
+    }
+    if (r.status === 'disagree') {
+      return { kind: 'same', status: 'contradicted', detail: r.witness ?? r.reason };
+    }
+    return { kind: 'same', status: 'agreed', checked: r.checked };
   }
   if (result.verdict === 'different' && typeof result.witness === 'string') {
-    const r = await runNativeCheck(pattern, pattern, { ...options, strings: [result.witness] });
-    const status = { disagree: 'agreed', agreed: 'contradicted' }[r.status] ?? 'unchecked';
-    return { kind: 'different', status, detail: result.witness };
+    return judgeDifferentClaim(result, pattern, options, hooks);
   }
-  // A side the tool declines to read (null) is not claimed; at least one side must be.
+  if (result.verdict === 'fixed') return judgeFixClaim(result, pattern, options, hooks);
+  if (result.verdict === 'translated') return judgeTranslateClaim(result, options, hooks);
   const claimed = [result.pythonLoads, result.javascriptLoads].filter((v) => typeof v === 'boolean');
   if (result.verdict === 'wont-load' && claimed.length > 0) {
-    const r = await runNativeCheck(pattern, pattern, { ...options, strings: [] });
-    if (typeof r.pythonLoads !== 'boolean' && r.status !== 'agreed') return { kind: 'wont-load', status: 'unchecked' };
-    const py = r.pythonLoads ?? !r.bothReject;
-    const js = r.javascriptLoads ?? !r.bothReject;
+    const r = await nativeCheck(pattern, pattern, { ...options, strings: [] });
+    if (r.status === 'incomplete' || r.status === 'invalid' || typeof r.pythonLoads !== 'boolean') {
+      return { kind: 'wont-load', status: 'unchecked', detail: r.reason ?? r.error };
+    }
+    const py = r.pythonLoads;
+    const js = r.javascriptLoads;
     const same = (typeof result.pythonLoads !== 'boolean' || py === result.pythonLoads)
       && (typeof result.javascriptLoads !== 'boolean' || js === result.javascriptLoads);
     return { kind: 'wont-load', status: same ? 'agreed' : 'contradicted', detail: `python ${py}, javascript ${js}` };
@@ -131,17 +264,44 @@ export async function judgeClaim(result, pattern, options) {
   return { kind: result.verdict, status: 'skipped' };
 }
 
-/** Run count attacks per Python version and judge every claim. */
-export async function runAttack({ count = 1000, seed = DEFAULT_SEED, pythons = ['3.14'], onDone } = {}) {
+/** Run count attacks per Python version and judge every claim (plus fixes and translations). */
+export async function runAttack({ count = 1000, seed = DEFAULT_SEED, pythons = ['3.14'], onDone, hooks = {} } = {}) {
   const summary = { seed, count, pythons: {}, contradictions: [] };
   for (const [index, python] of pythons.entries()) {
-    const row = { same: 0, different: 0, 'wont-load': 0, other: 0, agreed: 0, contradicted: 0, unchecked: 0 };
+    const row = {
+      same: 0, different: 0, 'wont-load': 0, other: 0,
+      agreed: 0, contradicted: 0, unchecked: 0,
+      minimalityChecked: 0, minimalityUnchecked: 0,
+      fixesAgreed: 0, fixesContradicted: 0,
+      translationsAgreed: 0, translationsContradicted: 0,
+    };
     for (const { pattern, options } of attackPatterns(count, seed + index, python)) {
       const result = analyze(pattern, options);
-      const verdict = await judgeClaim(result, pattern, options);
+      const verdict = await judgeClaim(result, pattern, options, hooks);
       row[verdict.kind in row ? verdict.kind : 'other']++;
       if (verdict.status !== 'skipped') row[verdict.status]++;
+      if (verdict.minimality === 'checked') row.minimalityChecked++;
+      if (verdict.minimality === 'unchecked') row.minimalityUnchecked++;
       if (verdict.status === 'contradicted') summary.contradictions.push({ pattern, options, ...verdict });
+      if (result.verdict === 'different' && result.fix) {
+        const fv = await judgeClaim({ verdict: 'fixed', fix: result.fix }, pattern, options, hooks);
+        if (fv.status === 'agreed') row.fixesAgreed++;
+        else if (fv.status === 'contradicted') {
+          row.fixesContradicted++;
+          summary.contradictions.push({ pattern, options, ...fv });
+        }
+      }
+      if (index === 0 || (index < 2 && count <= 100)) {
+        const tr = translate(pattern, { from: 'python', ...options });
+        if (tr.ok && tr.verdict === 'translated') {
+          const tv = await judgeClaim(tr, pattern, options, hooks);
+          if (tv.status === 'agreed') row.translationsAgreed++;
+          else if (tv.status === 'contradicted') {
+            row.translationsContradicted++;
+            summary.contradictions.push({ pattern, options, ...tv });
+          }
+        }
+      }
     }
     summary.pythons[python] = row;
     onDone?.(python, row);
@@ -162,7 +322,8 @@ function installedPythons() {
 
 async function main(argv) {
   const { values } = parseArgs({ args: argv, options: {
-    count: { type: 'string' }, seed: { type: 'string' }, python: { type: 'string' }, record: { type: 'boolean' },
+    count: { type: 'string' }, seed: { type: 'string' }, python: { type: 'string' },
+    record: { type: 'boolean' }, strict: { type: 'boolean' },
   } });
   const count = Number(values.count ?? 1000);
   const seed = Number(values.seed ?? DEFAULT_SEED);
@@ -170,18 +331,22 @@ async function main(argv) {
   const started = Date.now();
   const summary = await runAttack({ count, seed, pythons, onDone: (python, row) => {
     console.log(`Python ${python}  same ${row.same}  different ${row.different}  won't load ${row['wont-load']}`
-      + `  other ${row.other}  |  agreed ${row.agreed}  contradicted ${row.contradicted}  unchecked ${row.unchecked}`);
+      + `  other ${row.other}  |  agreed ${row.agreed}  contradicted ${row.contradicted}  unchecked ${row.unchecked}`
+      + `  |  fix ${row.fixesAgreed}/${row.fixesContradicted}`
+      + `  tr ${row.translationsAgreed}/${row.translationsContradicted}`);
   } });
   for (const c of summary.contradictions) console.log('CONTRADICTED', JSON.stringify(c));
   const checked = Object.values(summary.pythons).reduce((n, row) => n + row.agreed + row.contradicted, 0);
+  const unchecked = Object.values(summary.pythons).reduce((n, row) => n + row.unchecked, 0);
   console.log(`${checked} claims judged by the native engines, ${summary.contradictions.length} contradicted,`
-    + ` ${((Date.now() - started) / 1000).toFixed(1)} s.`);
+    + ` ${unchecked} unchecked, ${((Date.now() - started) / 1000).toFixed(1)} s.`);
   if (values.record) {
     const commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
     writeFileSync(RECORD, `${JSON.stringify({ commit, node: process.version, ...summary }, null, 2)}\n`);
     console.log('wrote docs/attack.json');
   }
   if (summary.contradictions.length > 0) return 1;
+  if (values.strict && unchecked > 0) return 2;
   return checked > 0 ? 0 : 2;
 }
 

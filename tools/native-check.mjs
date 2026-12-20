@@ -417,17 +417,36 @@ export async function runNativeCheck(pyPattern, jsPattern, options = {}) {
     };
   }
   if (!py.loads) {
-    return { status: 'agreed', exitCode: 0, ...meta, bothReject: true };
+    return { status: 'agreed', exitCode: 0, ...meta, pythonLoads: false, javascriptLoads: false, bothReject: true };
   }
   for (let i = 0; i < strings.length; i++) {
     if (py.results[i] !== js.results[i]) {
       return {
         status: 'disagree', exitCode: 1, ...meta,
+        pythonLoads: true, javascriptLoads: true,
         witness: strings[i], pythonAnswer: py.results[i], javascriptAnswer: js.results[i],
       };
     }
   }
-  return { status: 'agreed', exitCode: 0, ...meta };
+  return { status: 'agreed', exitCode: 0, ...meta, pythonLoads: true, javascriptLoads: true };
+}
+
+/** Run one pattern directly in real Python or real JavaScript on an explicit string list. */
+export async function runNativeOne(lang, pattern, options = {}, strings = []) {
+  const mode = options.mode ?? 'search';
+  if (lang === 'python') {
+    const reply = await runPython(pattern, { ...options, mode }, strings, options.python ?? null,
+      options.pyTimeoutMs ?? PY_TIMEOUT_MS);
+    if (!validReply(reply, strings.length)) {
+      return { status: 'incomplete', reason: reply?.reason ?? 'incomplete Python reply' };
+    }
+    return { status: 'ok', loads: reply.loads, results: reply.loads ? reply.results : [], version: reply.version };
+  }
+  const reply = await runJsWorker(pattern, jsFlags(options), strings, options.jsTimeoutMs ?? JS_TIMEOUT_MS);
+  if (!validReply(reply, strings.length)) {
+    return { status: 'incomplete', reason: reply?.reason ?? 'incomplete JavaScript reply' };
+  }
+  return { status: 'ok', loads: reply.loads, results: reply.loads ? reply.results : [] };
 }
 
 function escapeString(text) {

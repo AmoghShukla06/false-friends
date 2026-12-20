@@ -57,7 +57,16 @@ function attempt(base, options) {
   for (const target of targetConfigs(base, config)) {
     const printer = new Printer(base.pattern, base.to, target.dialect, config);
     // Python's match adds a start anchor; a pattern that already starts with ^ needs only one.
-    const text = printer.print(source.ast, true).replace(/^\^\^/, '^');
+    let text;
+    try {
+      text = printer.print(source.ast, true).replace(/^\^\^/, '^');
+    } catch (error) {
+      if (error instanceof Unsupported) {
+        return { ...base, ok: false, verdict: 'not-supported', feature: error.feature,
+          refusal: `It uses ${error.feature}, which cannot be translated with a proof yet.` };
+      }
+      throw error;
+    }
     if (config.mode && config.mode !== 'search' && base.from === 'python') {
       const what = config.mode === 'match' ? 'anchored at the start' : 'anchored at both ends';
       printer.changes.unshift({ before: `re.${config.mode}`, after: `${what}`, why: 'JavaScript has only test()' });
