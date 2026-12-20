@@ -8,6 +8,7 @@
 import { describeProofs } from '../src/candidate.js';
 import { showString } from '../src/format.js';
 import { el } from './dom.js';
+import { isCurrent } from '../src/freshness.js';
 
 const LIMIT_MS = 15000;
 let current = null;
@@ -81,12 +82,12 @@ function build(result) {
     const own = new Worker(new URL('./workers/candidate.js', import.meta.url), { type: 'module' });
     worker = own;
     timer = setTimeout(() => {
-      if (mine !== runId) return;
+      if (!isCurrent(mine, runId)) return;
       stop();
       out.replaceChildren(el('p', 'note', 'The proofs took longer than 15 seconds, so they were stopped.'));
     }, LIMIT_MS);
     own.onmessage = ({ data }) => {
-      if (mine !== runId) return;
+      if (!isCurrent(mine, runId)) return;
       stop();
       out.replaceChildren(...(data.error ? [el('p', 'note', data.error)] : verdict(data.report, use)));
     };

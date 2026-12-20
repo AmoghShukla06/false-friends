@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Mutation matrix: plants 11 deliberate defects and records which check catches
+// Mutation matrix: plants 16 deliberate defects and records which check catches
 // each one, whether any survived, and whether any is excluded (with reason).
 //
 // File-based mutations run strictly inside a disposable temp copy of src/, tools/
@@ -76,6 +76,29 @@ async function runTamperedEvidenceMutant() {
   }
 }
 
+async function runTranslationMutant() {
+  const trBad = await judgeClaim(
+    {
+      verdict: 'translated',
+      from: 'python',
+      pattern: '^\\d+$',
+      translation: '^[0-9]+$',
+      config: { mode: 'search' },
+      targetConfig: {},
+    },
+    '^\\d+$',
+    { python: VERSION, mode: 'search' },
+  );
+  return {
+    id: 'translation-changes-python',
+    label: 'Translation drops strings Python accepts (Arabic-Indic zero)',
+    expectedDetector: 'judge controls',
+    status: trBad.status === 'contradicted' ? 'detected' : 'survived',
+    detector: 'tools/attack.mjs judgeClaim',
+    detail: trBad.detail !== undefined ? `contradicted on ${JSON.stringify(trBad.detail)}` : trBad.status,
+  };
+}
+
 async function runInProcessMutants() {
   const results = [];
 
@@ -148,6 +171,7 @@ async function runInProcessMutants() {
     detail: d8Check?.witness !== undefined ? `disagree on ${JSON.stringify(d8Check.witness)}` : String(d8Check?.status),
   });
 
+  results.push(await runTranslationMutant());
   results.push(await runTamperedEvidenceMutant());
   return results;
 }
@@ -200,6 +224,51 @@ const FILE_MUTANTS = [
     replacement: "if (seen.size >= limits.states) {\n        return { verdict: 'same', states: seen.size };",
     tests: ['test/hostile-input.test.js'],
   },
+  {
+    id: 'stale-async-page',
+    label: 'Stale async answer accepted by freshness guard after a newer request',
+    expectedDetector: 'freshness guard test',
+    file: 'src/freshness.js',
+    target: 'return requestId === currentId;',
+    replacement: 'return true;',
+    tests: ['test/mutants.test.js'],
+  },
+  {
+    id: 'diff-schema-ignores-load-failure',
+    label: '--diff-schema ignores a changed pattern load failure',
+    expectedDetector: 'schema diff exit contract test',
+    file: 'src/diff-schema.js',
+    target: "const changedLoadOne = (e) => e.loadStatus === 'new-one-side' || e.loadStatus === 'switched-side';",
+    replacement: 'const changedLoadOne = () => false;',
+    tests: ['test/diff-schema.test.js'],
+  },
+  {
+    id: 'non-string-pattern-exit-0',
+    label: 'Non-string pattern in schema exits 0 instead of 3',
+    expectedDetector: 'schema structural problem test',
+    file: 'src/cli.js',
+    target: "if (problems.length > 0 || results.some((r) => r.verdict === 'wont-load')) return 3;",
+    replacement: "if (results.some((r) => r.verdict === 'wont-load')) return 3;",
+    tests: ['test/schema.test.js'],
+  },
+  {
+    id: 'diff-old-new-swapped',
+    label: 'Old and new swapped in 4-machine diff walk',
+    expectedDetector: 'schema diff predicate test',
+    file: 'src/diff-schema.js',
+    target: 'newDisagreement: ([po, jo, pn, jn]) => pn !== jn && po === jo,',
+    replacement: 'newDisagreement: ([po, jo, pn, jn]) => po !== jo && pn === jn,',
+    tests: ['test/diff-schema.test.js'],
+  },
+  {
+    id: 'live-confirmed-without-python',
+    label: 'Diff live replay claims confirmed when Python is unavailable',
+    expectedDetector: 'diff live replay control test',
+    file: 'src/cli-live.js',
+    target: 'partial: needPy && !python,',
+    replacement: 'partial: false,',
+    tests: ['test/judge-controls.test.js'],
+  },
 ];
 
 async function runMatrix() {
@@ -221,23 +290,14 @@ async function runMatrix() {
     rmSync(copyDir, { recursive: true, force: true });
   }
 
-  const excluded = [
-    {
-      id: 'stale-async-page',
-      label: 'Stale async answer shown in page after switching inputs',
-      expectedDetector: 'browser test',
-      status: 'excluded',
-      detector: 'test/browser.js',
-      detail: 'requires browser runner (/test/browser.html); covered by generation counter check',
-    },
-  ];
-
   const order = [
     'python-digit-ascii', 'python-dollar-off', 'unicode-partitions-merged', 'accepting-state-flipped',
     'witness-side-reversed', 'non-minimal-witness', 'fix-js-preservation-dropped',
     'comment-tokenizer-regression', 'budget-cut-reported-same', 'stale-async-page', 'tampered-evidence-digest',
+    'diff-schema-ignores-load-failure', 'non-string-pattern-exit-0', 'diff-old-new-swapped',
+    'live-confirmed-without-python', 'translation-changes-python',
   ];
-  const byId = new Map([...inProc, ...fileMutants, ...excluded].map((m) => [m.id, m]));
+  const byId = new Map([...inProc, ...fileMutants].map((m) => [m.id, m]));
   const mutants = order.map((id) => byId.get(id));
   const counts = {
     total: mutants.length,

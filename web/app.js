@@ -12,6 +12,7 @@ import { verdictEntry, rowsOf, VERDICT_WORDS } from './verdict-panel.js';
 import { proofLab } from './proof-lab.js';
 import { setUpHunt, huntSource } from './census-hunt.js';
 import { el } from './dom.js';
+import { isCurrent } from '../src/freshness.js';
 import { setUpSchemaPanel } from './schema-panel.js';
 import { presetCandidate, clearCandidate } from './candidate-box.js';
 import { translateBox } from './translate-box.js';
@@ -309,12 +310,12 @@ async function calculate(mine) {
   const pattern = input.value;
   const version = versionSelect.value;
   const slow = setTimeout(() => {
-    if (mine === token) showWorking();
+    if (isCurrent(mine, token)) showWorking();
   }, 300);
   let result;
   try {
     result = await analyse(pattern, version, (report) => {
-      if (mine !== token || !report) return;
+      if (!isCurrent(mine, token) || !report) return;
       runtimesShown = { token: mine, report };
       runtimesLive = { answers: new Map(), names: new Map() };
       if (lastDrawn) render(...lastDrawn);
@@ -322,11 +323,11 @@ async function calculate(mine) {
     });
   } catch (error) {
     clearTimeout(slow);
-    if (error.message !== 'superseded' && mine === token) showFailure(error);
+    if (error.message !== 'superseded' && isCurrent(mine, token)) showFailure(error);
     return;
   }
   clearTimeout(slow);
-  if (mine !== token) return;
+  if (!isCurrent(mine, token)) return;
   render(result);
   answer.dataset.pattern = pattern;
 
@@ -347,11 +348,11 @@ async function confirm(result, mine) {
     const notes = [`The live check failed: ${error.message}`];
     checked = { ...result, live: { javascript: javascript.name, python: null, notes } };
   }
-  if (mine !== token) return;
+  if (!isCurrent(mine, token)) return;
   let names = null;
   if (engines.python && checked.verdict === 'different') {
     names = await namesFor(checked).catch(() => null);
-    if (mine !== token) return;
+    if (!isCurrent(mine, token)) return;
   }
   render(checked, names);
 }
@@ -461,7 +462,7 @@ async function checkRuntimesLive(report, pattern, mine) {
   try {
     store(column('javascript'), (await javascript.check(pattern, texts, jsFlags(report.options))).results);
   } catch {}
-  if (mine === token && lastDrawn) render(...lastDrawn);
+  if (isCurrent(mine, token) && lastDrawn) render(...lastDrawn);
   startPython();
   try {
     await python.ready();
@@ -470,7 +471,7 @@ async function checkRuntimesLive(report, pattern, mine) {
   } catch {
     return;
   }
-  if (mine === token && lastDrawn) render(...lastDrawn);
+  if (isCurrent(mine, token) && lastDrawn) render(...lastDrawn);
 }
 
 // ---- engines -----------------------------------------------------------------

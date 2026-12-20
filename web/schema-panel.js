@@ -6,6 +6,7 @@
 
 import { showString } from '../src/format.js';
 import { el } from './dom.js';
+import { isCurrent } from '../src/freshness.js';
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const ORDER = ['different', 'wont-load', 'error', 'not-supported', 'undecided', 'same'];
@@ -36,10 +37,10 @@ export function setUpSchemaPanel({ drop, input, output, python, open }) {
     let text;
     try {
       const bytes = await file.arrayBuffer();
-      if (mine !== generation) return;
+      if (!isCurrent(mine, generation)) return;
       text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     } catch {
-      if (mine !== generation) return;
+      if (!isCurrent(mine, generation)) return;
       const message = `${file.name} is not UTF-8 text, so it is not a JSON Schema this page can read.`;
       output.replaceChildren(el('p', 'summary', message));
       return;
@@ -48,7 +49,7 @@ export function setUpSchemaPanel({ drop, input, output, python, open }) {
     const own = new Worker(new URL('./workers/schema.js', import.meta.url), { type: 'module' });
     worker = own;
     own.onmessage = ({ data }) => {
-      if (mine !== generation) return own.terminate();
+      if (!isCurrent(mine, generation)) return own.terminate();
       if (data.progress) {
         const progress = `Comparing ${data.progress} of ${data.of} distinct patterns in ${file.name}...`;
         output.replaceChildren(el('p', 'summary', progress));

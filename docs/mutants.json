@@ -1,13 +1,13 @@
 {
-  "commit": "8989ec1",
+  "commit": "92e92b3",
   "node": "v24.15.0",
   "python": "3.14",
-  "durationSeconds": 75.3,
+  "durationSeconds": 91.6,
   "counts": {
-    "total": 11,
-    "detected": 10,
+    "total": 16,
+    "detected": 16,
     "survived": 0,
-    "excluded": 1,
+    "excluded": 0,
     "error": 0
   },
   "mutants": [
@@ -33,7 +33,7 @@
       "expectedDetector": "character oracle",
       "status": "detected",
       "detector": "test/every-character.test.js",
-      "detail": "\u2716 Python 3.14: \\d \\w \\s, the dot and the \\b word set match re on every character (6959.9396ms)"
+      "detail": "\u2716 Python 3.14: \\d \\w \\s, the dot and the \\b word set match re on every character (6896.6485ms)"
     },
     {
       "id": "accepting-state-flipped",
@@ -41,7 +41,7 @@
       "expectedDetector": "small world",
       "status": "detected",
       "detector": "test/small-world.test.js",
-      "detail": "\u2716 machines agree with both real engines on every small-world string (6.5088ms)"
+      "detail": "\u2716 machines agree with both real engines on every small-world string (5.4517ms)"
     },
     {
       "id": "witness-side-reversed",
@@ -65,7 +65,7 @@
       "expectedDetector": "rewrite test",
       "status": "detected",
       "detector": "test/fix.test.js",
-      "detail": "\u2716 both proofs are required: ^0(?![\\s\\S]) is portable, but it is no fix for ^\\d$ (26.2774ms)"
+      "detail": "\u2716 both proofs are required: ^0(?![\\s\\S]) is portable, but it is no fix for ^\\d$ (43.3699ms)"
     },
     {
       "id": "comment-tokenizer-regression",
@@ -81,15 +81,15 @@
       "expectedDetector": "resource-limit test",
       "status": "detected",
       "detector": "test/hostile-input.test.js",
-      "detail": "\u2716 resource limits: state budget cut-off returns undecided, never same (6.961ms)"
+      "detail": "\u2716 resource limits: state budget cut-off returns undecided, never same (10.1974ms)"
     },
     {
       "id": "stale-async-page",
-      "label": "Stale async answer shown in page after switching inputs",
-      "expectedDetector": "browser test",
-      "status": "excluded",
-      "detector": "test/browser.js",
-      "detail": "requires browser runner (/test/browser.html); covered by generation counter check"
+      "label": "Stale async answer accepted by freshness guard after a newer request",
+      "expectedDetector": "freshness guard test",
+      "status": "detected",
+      "detector": "test/mutants.test.js",
+      "detail": "\u2716 freshness guard rejects stale async request ids after a newer request or cancel (4.7786ms)"
     },
     {
       "id": "tampered-evidence-digest",
@@ -98,6 +98,46 @@
       "status": "detected",
       "detector": "tools/replay.mjs",
       "detail": "FAIL  JavaScript on case 1, input U+11DE0: file says match, real JavaScript gives no match"
+    },
+    {
+      "id": "diff-schema-ignores-load-failure",
+      "label": "--diff-schema ignores a changed pattern load failure",
+      "expectedDetector": "schema diff exit contract test",
+      "status": "detected",
+      "detector": "test/diff-schema.test.js",
+      "detail": "\u2716 unified exit-code contract for --diff-schema load status and structural problems (1183.8764ms)"
+    },
+    {
+      "id": "non-string-pattern-exit-0",
+      "label": "Non-string pattern in schema exits 0 instead of 3",
+      "expectedDetector": "schema structural problem test",
+      "status": "detected",
+      "detector": "test/schema.test.js",
+      "detail": "\u2716 test\\schema.test.js (364.0498ms)"
+    },
+    {
+      "id": "diff-old-new-swapped",
+      "label": "Old and new swapped in 4-machine diff walk",
+      "expectedDetector": "schema diff predicate test",
+      "status": "detected",
+      "detector": "test/diff-schema.test.js",
+      "detail": "\u2716 diff-schema predicates identify all four categories on hand-built machines (20.2763ms)"
+    },
+    {
+      "id": "live-confirmed-without-python",
+      "label": "Diff live replay claims confirmed when Python is unavailable",
+      "expectedDetector": "diff live replay control test",
+      "status": "detected",
+      "detector": "test/judge-controls.test.js",
+      "detail": "\u2716 negative control: diff live replay catches corruption in every category and marks missing Python partial (509.2161ms)"
+    },
+    {
+      "id": "translation-changes-python",
+      "label": "Translation drops strings Python accepts (Arabic-Indic zero)",
+      "expectedDetector": "judge controls",
+      "status": "detected",
+      "detector": "tools/attack.mjs judgeClaim",
+      "detail": "contradicted on \"\u0660\""
     }
   ]
 }
