@@ -334,8 +334,8 @@ export function renderSchemaDiff(oldFile, newFile, report) {
   const parts = [];
   if (s.newDisagreement) parts.push(`regressions ${s.newDisagreement}`);
   if (s.resolvedDisagreement) parts.push(`resolved ${s.resolvedDisagreement}`);
-  if (s.pythonChanged) parts.push(`python changed ${s.pythonChanged}`);
-  if (s.javascriptChanged) parts.push(`js changed ${s.javascriptChanged}`);
+  if (s.pythonChanged) parts.push(`Python changed ${s.pythonChanged}`);
+  if (s.javascriptChanged) parts.push(`JavaScript changed ${s.javascriptChanged}`);
   if (s.added) parts.push(`added ${s.added}`);
   if (s.removed) parts.push(`removed ${s.removed}`);
   if (s.undecided) parts.push(`undecided ${s.undecided}`);
@@ -352,6 +352,12 @@ export function renderSchemaDiff(oldFile, newFile, report) {
   return out.text();
 }
 
+// Plain words for the four kinds of change; the JSON keeps the camelCase keys.
+const DIFF_WORDS = {
+  newDisagreement: 'new disagreement', resolvedDisagreement: 'resolved disagreement',
+  pythonChanged: 'Python changed', javascriptChanged: 'JavaScript changed',
+};
+
 function schemaDiffEntry(entry, row) {
   const label = entry.categories?.includes('newDisagreement') ? 'REGRESSION'
     : entry.status === 'added' ? `ADDED (${VERDICT_WORDS[entry.verdict] ?? entry.verdict})`
@@ -366,7 +372,7 @@ function schemaDiffEntry(entry, row) {
   if (entry.findings) {
     for (const [cat, f] of Object.entries(entry.findings)) {
       const state = (s) => `py=${s.python ? 'yes' : 'no'}, js=${s.javascript ? 'yes' : 'no'}`;
-      row('', `${cat}: ${describe(f.witness)}  (before: ${state(f.old)}; after: ${state(f.new)})`);
+      row('', `${DIFF_WORDS[cat] ?? cat}: ${describe(f.witness)}  (before: ${state(f.old)}; after: ${state(f.new)})`);
     }
   }
   if (entry.status === 'added' && entry.witness !== undefined) {

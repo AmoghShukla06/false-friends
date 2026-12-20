@@ -1,4 +1,4 @@
-// P1-2: cross-language schema regression detection (--diff-schema old new).
+// Cross-language schema regression detection (--diff-schema old new).
 // Verifies the 4-machine product walk predicates, every diff category on a whole
 // schema fixture, live native replay of regression witnesses, cut-off walks
 // returning undecided (never "no regression"), hostile inputs, and CLI output.

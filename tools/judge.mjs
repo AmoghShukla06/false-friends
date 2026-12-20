@@ -131,12 +131,12 @@ async function runChecks() {
 
   const d1 = analyzePair('^(?#\\)(b|)1234', '^b?1234', { python: ver });
   if (!hasLive) {
-    add(10, 'D1 regression stays DIFFERENT', 'fresh',
+    add(10, 'Fixed comment-parsing false SAME stays DIFFERENT', 'fresh',
       d1.verdict === 'different' && d1.witness === 'b1234',
       `${d1.verdict} on ${JSON.stringify(d1.witness)} (${d1.matchedBy} only; live skipped)`);
   } else {
     const live = await runNativeCheck('^(?#\\)(b|)1234', '^b?1234', { python: ver, strings: [d1.witness] });
-    add(10, 'D1 regression stays DIFFERENT', 'fresh',
+    add(10, 'Fixed comment-parsing false SAME stays DIFFERENT', 'fresh',
       d1.verdict === 'different' && d1.witness === 'b1234' && live.status === 'disagree',
       `${d1.verdict} on ${JSON.stringify(d1.witness)} (${d1.matchedBy} only, live confirmed)`);
   }

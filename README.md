@@ -26,7 +26,7 @@ Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the short
 
 **Judging in five minutes**
 
-1. `npm run judge` runs 10 fresh checks in 4.8 s (runtimes, real census diff, minimality, proved/refused fixes, sabotage+reduction, judge controls, tampered evidence, unsupported refusal, D1 regression). `npm run verify` runs the full scorecard and ends `RESULT: ok` (or `npm test` for `fail 0`). No install, no build.
+1. `npm run judge` runs 10 fresh checks in about 5 s: a real census difference with its shortest witness checked natively, a proved fix and a refused one, a sabotaged model caught and its failing pattern shrunk, planted false claims rejected, tampered evidence rejected, an unsupported pattern refused by name, and the fixed comment-parsing false SAME. `npm run verify` runs the full scorecard and ends `RESULT: ok` (or `npm test` for `fail 0`). No install, no build.
 2. `npm start`, open [localhost:8080](http://localhost:8080/) and follow the six-step tour (**A false friend**, **The proved fix**, **A wrong fix, refused**, **Two projects, one rule**, **Break the model**, **Hunt in the wild**); after step 6, click **1. A false friend** and press **Python's meaning, in JavaScript** under **Translate**.
    Don't trust the proof? Under every SAME, **Run the challenge** runs thousands of strings through this browser's JavaScript and real CPython 3.14 (Pyodide). **Break it** removes one of Python's rules from the model and shows the real engines catching the wrong SAME. See [Challenge it in the page](#challenge-it-in-the-page).
 3. [Claims and proof](#claims-and-proof) names a test for every correctness claim.

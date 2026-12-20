@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { judgeClaim } from '../tools/attack.mjs';
+import { judgeClaim, runAttack } from '../tools/attack.mjs';
 import { LIVE, VERSION } from './support/python.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -100,4 +100,15 @@ test('negative control: --strict exits non-zero when any claim is unchecked', ()
   );
   assert.notEqual(run.status, 0, run.stdout + run.stderr);
   assert.match(run.stdout, /unchecked [1-9]/);
+});
+
+test('negative control: fixes and translations whose engines time out are counted unchecked', async () => {
+  const incomplete = async () => ({ status: 'incomplete', reason: 'timed out' });
+  const summary = await runAttack({ count: 40, pythons: ['3.14'],
+    hooks: { nativeCheck: incomplete, nativeOne: incomplete } });
+  const row = summary.pythons['3.14'];
+  assert.equal(row.agreed + row.fixesAgreed + row.translationsAgreed, 0, 'nothing may be agreed without an engine');
+  assert.ok(row.fixesUnchecked > 0, `fixes unchecked ${row.fixesUnchecked}`);
+  assert.ok(row.translationsUnchecked > 0, `translations unchecked ${row.translationsUnchecked}`);
+  assert.equal(summary.contradictions.length, 0);
 });

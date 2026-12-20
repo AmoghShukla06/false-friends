@@ -15,7 +15,7 @@ import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { analyze } from '../src/analyze.js';
 import { translate } from '../src/translate.js';
-import { runNativeCheck, runNativeOne, enumerateStrings, stringCount } from './native-check.mjs';
+import { runNativeCheck, runNativeOne, enumerateStrings, stringCount, structuredStrings } from './native-check.mjs';
 import { reduceCounterexample } from '../src/reduce.js';
 
 export const DEFAULT_SEED = 20261220;
@@ -134,14 +134,29 @@ async function checkMinimality(pattern, witness, options, nativeCheck) {
   return { status: 'checked', checked: shorter.length, scope: `all ${shorter.length} strings < len ${maxLen + 1}` };
 }
 
+// Short strings over the challenge alphabet, plus strings built from both patterns' structure, so a split
+// that needs a long literal (such as "b1234") is reached too.
+function judgeStrings(patterns) {
+  const alphabet = challengeAlphabet(patterns.join('')).join('');
+  const k = Array.from(alphabet).length <= 7 ? 4 : 3;
+  const strings = enumerateStrings(Array.from(alphabet), k, 6000);
+  const seen = new Set(strings);
+  for (const s of structuredStrings(patterns)) {
+    if (!seen.has(s)) {
+      seen.add(s);
+      strings.push(s);
+    }
+  }
+  if (!seen.has('')) strings.unshift('');
+  return strings;
+}
+
 async function judgeFixClaim(result, pattern, options, hooks) {
   const nativeCheck = hooks.nativeCheck ?? runNativeCheck;
   const nativeOne = hooks.nativeOne ?? runNativeOne;
   const candidate = result.fix?.pattern ?? result.candidate;
-  const alphabet = challengeAlphabet(pattern + candidate).join('');
-  const k = Array.from(alphabet).length <= 7 ? 4 : 3;
-  const strings = enumerateStrings(Array.from(alphabet), k, 6000);
-  const r = await nativeCheck(candidate, candidate, { ...options, strings, maxCount: 6000 });
+  const strings = judgeStrings([pattern, candidate]);
+  const r = await nativeCheck(candidate, candidate, { ...options, strings, maxCount: strings.length });
   if (r.status === 'incomplete' || r.status === 'invalid') {
     return { kind: 'fixed', status: 'unchecked', detail: r.reason ?? r.error };
   }
@@ -175,10 +190,7 @@ async function judgeTranslateClaim(result, options, hooks) {
   const [pyPattern, jsPattern] = fromPython
     ? [result.pattern, result.translation]
     : [result.translation, result.pattern];
-  const alphabet = challengeAlphabet(pyPattern + jsPattern).join('');
-  const k = Array.from(alphabet).length <= 7 ? 4 : 3;
-  const strings = enumerateStrings(Array.from(alphabet), k, 6000);
-  if (!strings.includes('')) strings.unshift('');
+  const strings = judgeStrings([pyPattern, jsPattern]);
   const pyOpts = fromPython ? { ...options, ...(result.config ?? {}) } : { ...options, ...(result.targetConfig ?? {}) };
   const jsOpts = fromPython ? { ...(result.targetConfig ?? {}), legacy: false } : { ...(result.config ?? {}) };
   const [py, js] = await Promise.all([
@@ -273,8 +285,8 @@ export async function runAttack({ count = 1000, seed = DEFAULT_SEED, pythons = [
       same: 0, different: 0, 'wont-load': 0, other: 0,
       agreed: 0, contradicted: 0, unchecked: 0,
       minimalityChecked: 0, minimalityUnchecked: 0,
-      fixesAgreed: 0, fixesContradicted: 0,
-      translationsAgreed: 0, translationsContradicted: 0,
+      fixesAgreed: 0, fixesContradicted: 0, fixesUnchecked: 0,
+      translationsAgreed: 0, translationsContradicted: 0, translationsUnchecked: 0,
     };
     for (const { pattern, options } of attackPatterns(count, seed + index, python)) {
       const result = analyze(pattern, options);
@@ -295,16 +307,18 @@ export async function runAttack({ count = 1000, seed = DEFAULT_SEED, pythons = [
       if (result.verdict === 'different' && result.fix) {
         const fv = await judgeClaim({ verdict: 'fixed', fix: result.fix }, pattern, options, hooks);
         if (fv.status === 'agreed') row.fixesAgreed++;
+        else if (fv.status === 'unchecked') row.fixesUnchecked++;
         else if (fv.status === 'contradicted') {
           row.fixesContradicted++;
           summary.contradictions.push({ pattern, options, ...fv });
         }
       }
-      if (index === 0 || (index < 2 && count <= 100)) {
+      {
         const tr = translate(pattern, { from: 'python', ...options });
         if (tr.ok && tr.verdict === 'translated') {
           const tv = await judgeClaim(tr, pattern, options, hooks);
           if (tv.status === 'agreed') row.translationsAgreed++;
+          else if (tv.status === 'unchecked') row.translationsUnchecked++;
           else if (tv.status === 'contradicted') {
             row.translationsContradicted++;
             summary.contradictions.push({ pattern, options, ...tv });
@@ -341,12 +355,15 @@ async function main(argv) {
   const summary = await runAttack({ count, seed, pythons, onDone: (python, row) => {
     console.log(`Python ${python}  same ${row.same}  different ${row.different}  won't load ${row['wont-load']}`
       + `  other ${row.other}  |  agreed ${row.agreed}  contradicted ${row.contradicted}  unchecked ${row.unchecked}`
-      + `  |  fix ${row.fixesAgreed}/${row.fixesContradicted}`
-      + `  tr ${row.translationsAgreed}/${row.translationsContradicted}`);
+      + `  |  fixes ${row.fixesAgreed} agreed ${row.fixesContradicted} contradicted ${row.fixesUnchecked} unchecked`
+      + `  |  translations ${row.translationsAgreed} agreed ${row.translationsContradicted} contradicted`
+      + ` ${row.translationsUnchecked} unchecked`);
   } });
   for (const c of summary.contradictions) console.log('CONTRADICTED', JSON.stringify(c));
   const checked = Object.values(summary.pythons).reduce((n, row) => n + row.agreed + row.contradicted, 0);
-  const unchecked = Object.values(summary.pythons).reduce((n, row) => n + row.unchecked, 0);
+  // Strict mode fails on any claim left unchecked: verdicts, fixes and translations alike.
+  const unchecked = Object.values(summary.pythons)
+    .reduce((n, row) => n + row.unchecked + row.fixesUnchecked + row.translationsUnchecked, 0);
   console.log(`${checked} claims judged by the native engines, ${summary.contradictions.length} contradicted,`
     + ` ${unchecked} unchecked, ${((Date.now() - started) / 1000).toFixed(1)} s.`);
   if (values.record) {

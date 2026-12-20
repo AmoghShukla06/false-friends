@@ -151,7 +151,7 @@ test('the page challenge and native-check.mjs share one scan and enumeration, ch
   );
 });
 
-test('P0-3: structure-aware challenge catches comment-tokenizer sabotage on unseen suffixes', async (t) => {
+test('structure-aware challenge catches comment-tokenizer sabotage on unseen suffixes', async (t) => {
   const letters = 'abcdefghjkmnpqrstuvwxyz0123456789';
   let state = 0x20261220;
   const next = () => {

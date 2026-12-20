@@ -1,4 +1,4 @@
-// P0-4: automatic counterexample reduction. Verifies the greedy reducer unwraps
+// Automatic counterexample reduction. Verifies the greedy reducer unwraps
 // groups, deletes tokens and deletes characters while keeping a contradiction alive
 // in the real engines, and shrinks long sabotaged comment-tokenizer examples.
 

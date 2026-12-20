@@ -1,4 +1,4 @@
-// P1-1: repair benchmark consistency test. Verifies docs/repair-benchmark.json sums,
+// Repair benchmark consistency test. Verifies docs/repair-benchmark.json sums,
 // live-confirmation invariants, the worked example from SchemaStore, and that README.md
 // quotes the exact measured numbers from the stored JSON.
 

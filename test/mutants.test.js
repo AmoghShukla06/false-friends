@@ -1,4 +1,4 @@
-// P1-3: mutation matrix consistency test. Checks that docs/mutants.json covers
+// Mutation matrix consistency test. Checks that docs/mutants.json covers
 // every required mutation, records zero survivors and zero errors, and matches
 // the counts quoted in README.md.
 

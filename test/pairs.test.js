@@ -164,7 +164,7 @@ test(`contradictory dollar lookaheads at astral interior (${interiorLabel})`, ()
   }
 });
 
-test('D1: Python comment with escaped ) differs from JS across all supported Pythons', () => {
+test('Python comment with escaped ) differs from JS across all supported Pythons', () => {
   for (const version of ['3.12', '3.13', '3.14', '3.15']) {
     const pair = analyzePair(raw`^(?#\)(b|)1234`, raw`^b?1234`, { python: version });
     assert.equal(pair.verdict, 'different', `Python ${version}`);
