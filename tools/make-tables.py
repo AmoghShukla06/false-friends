@@ -31,6 +31,11 @@ CLASSES = {
     "space": r"\s",
 }
 
+IDENT_CLASSES = {
+    "identStart": lambda c: c.isidentifier(),
+    "identContinue": lambda c: ("a" + c).isidentifier(),
+}
+
 
 # Only checked by the tests, never stored: the tool derives these from the rules.
 # A one-character string has a \b at its start exactly when that character is a
@@ -65,6 +70,7 @@ def make_table():
         "python": "%d.%d.%d" % sys.version_info[:3],
         "unicode": unicodedata.unidata_version,
         **{name: bounds_for(pattern) for name, pattern in CLASSES.items()},
+        **{name: bounds_where(test) for name, test in IDENT_CLASSES.items()},
     }
 
 
@@ -77,7 +83,7 @@ def as_module(table):
         "  python: '%s'," % table["python"],
         "  unicode: '%s'," % table["unicode"],
     ]
-    for name in CLASSES:
+    for name in list(CLASSES) + list(IDENT_CLASSES):
         numbers = table[name]
         lines.append("  %s: [" % name)
         for i in range(0, len(numbers), 12):
