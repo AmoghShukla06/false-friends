@@ -60,7 +60,7 @@ The proof covers every Unicode scalar string in the stated profile. Both search 
 
 | From the repository root | What you should see | Time on a laptop |
 |---|---|---|
-| `npm run verify` | Scorecard table ending `RESULT: ok`, plus what it does not cover. | About 120 s live |
+| `npm run verify` | Scorecard table ending `RESULT: ok`, plus what it does not cover. | About 130 s live |
 | `npm test` | A summary with `fail 0`. Without Python, live-dependent checks (and full-only) are skipped. | About 45 s live, 50 s recorded |
 | `npm start` | `False Friends is running at http://localhost:8080/  (Ctrl+C to stop)` | Under a second |
 
@@ -213,7 +213,7 @@ False Friends never guesses. See [exact versions and limits](docs/LIMITS.md) and
 
 ## Tests
 
-`npm test` runs the default suite (browser tests and full fuzz run separately; 496 tests across 28 files; [recorded scorecard](docs/scorecard.json) took 118.5 s live on commit `c471989`, `npm run verify`). Timing figures and timed tests assume an otherwise idle machine. Use `FALSE_FRIENDS_RECORDED=1 npm test` for recorded Python answers or `FALSE_FRIENDS_PYTHON=3.12 npm test` for one installed version. Full inventory (20 numbered tests and nine supporting suites): [docs/GUIDE.md](docs/GUIDE.md#test-inventory). Browser key after `npm start`: [localhost:8080/test/browser.html](http://localhost:8080/test/browser.html).
+`npm test` runs the default suite (browser tests and full fuzz run separately; 497 tests across 28 files; [recorded scorecard](docs/scorecard.json) took 125.2 s live on commit `819f126`, `npm run verify`). Timing figures and timed tests assume an otherwise idle machine. Use `FALSE_FRIENDS_RECORDED=1 npm test` for recorded Python answers or `FALSE_FRIENDS_PYTHON=3.12 npm test` for one installed version. Full inventory (20 numbered tests and nine supporting suites): [docs/GUIDE.md](docs/GUIDE.md#test-inventory). Browser key after `npm start`: [localhost:8080/test/browser.html](http://localhost:8080/test/browser.html).
 
 ## Main decisions
 
