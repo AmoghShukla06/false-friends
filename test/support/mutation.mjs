@@ -1,11 +1,13 @@
 // Mechanical mutation testing of the proof core: every operator and literal the rules below can
 // change is a candidate mutant; a seeded, evenly spaced sample is run, each in its own copy of the
 // repository, against a fast set of test files with recorded Python answers, and a mutant those miss
-// against the whole suite. A mutant is killed when a run fails or exceeds the time limit.
+// against the whole suite. Only an identified test assertion failure counts as a detection.
+// Timeouts, unexpected exits and setup failures have their own outcomes.
 // Nothing in src/ of this checkout is touched.
 //
 //   node test/support/mutation.mjs --list                 count the sites per file
-//   node test/support/mutation.mjs --sample 400 --jobs 4  run a sample, write docs/mutation.json
+//   node test/support/mutation.mjs --baseline-only       test an unmodified scratch copy
+//   node test/support/mutation.mjs --sample 400 --jobs 4  run a sample, write docs/mutation-retest.json
 
 import { cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,7 +20,7 @@ export const FILES = ['parse.js', 'charset.js', 'machine.js', 'backward.js', 'pa
   'interior.js', 'case.js', 'fix.js', 'candidate.js', 'dialects.js'];
 export const TESTS = ['answer-key', 'pairs', 'reading', 'small-world', 'fix', 'translate']
   .map((n) => `test/${n}.test.js`);
-const LIMIT_MS = 120000;
+const LIMIT_MS = 240000;
 
 // Operator swaps. Longest first, so '===' is never read as '=='.
 const SWAPS = [
@@ -80,22 +82,64 @@ export function sample(all, n) {
   return Array.from({ length: n }, (_, k) => all[Math.floor((k * all.length) / n)]);
 }
 
-function runTests(dir, files) {
+export function classifyRun({ code, signal, timedOut, output, error }) {
+  if (timedOut) return 'timeout';
+  if (error || signal || code === null) return 'runner-error';
+  const pass = /# pass (\d+)/m.exec(output);
+  const fail = /# fail (\d+)/m.exec(output);
+  if (code === 0 && Number(pass?.[1]) > 0 && Number(fail?.[1]) === 0) return 'survived';
+  if (/failureType: ['"]?testTimeoutFailure|error:.*(?:timed out|took longer than|ETIMEDOUT)/i.test(output)) {
+    return 'timeout';
+  }
+  if (code === 1 && Number(fail?.[1]) > 0 && /code: ['"]ERR_ASSERTION['"]/.test(output)
+      && /failureType: ['"]testCodeFailure['"]/.test(output)) return 'killed';
+  return 'unclassified';
+}
+
+export function secondStage(first, full) {
+  if (first !== 'survived') return first;
+  return full === 'killed' ? 'killed-full' : full;
+}
+
+export function runTests(dir, files, limit = LIMIT_MS) {
   return new Promise((done) => {
-    const child = spawn(process.execPath, ['--test', ...files], {
-      cwd: dir, env: { ...process.env, FALSE_FRIENDS_RECORDED: '1' }, stdio: 'ignore',
+    const env = { ...process.env, FALSE_FRIENDS_RECORDED: '1' };
+    delete env.NODE_TEST_CONTEXT;
+    const child = spawn(process.execPath, ['--test', '--test-reporter=tap', '--test-concurrency=1', ...files], {
+      cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'],
     });
-    const timer = setTimeout(() => child.kill(), LIMIT_MS);
-    child.on('exit', (code, signal) => {
+    let output = '';
+    let error;
+    let timedOut = false;
+    for (const stream of [child.stdout, child.stderr]) {
+      stream.setEncoding('utf8').on('data', text => { output += text; });
+    }
+    child.on('error', err => { error = err.message; });
+    const timer = setTimeout(() => { timedOut = true; child.kill(); }, limit);
+    child.on('close', (code, signal) => {
       clearTimeout(timer);
-      done(signal ? 'timeout' : code === 0 ? 'survived' : 'killed');
+      done(classifyRun({ code, signal, timedOut, output, error }));
     });
   });
 }
 
-async function worker(queue, results) {
+function scratch() {
   const dir = mkdtempSync(join(tmpdir(), 'ff-mutant-'));
-  cpSync(root, dir, { recursive: true, filter: (p) => !/[\\/](\.git|node_modules|docs[\\/]video)([\\/]|$)/.test(p) });
+  cpSync(root, dir, { recursive: true, filter: (p) => !/[\\/](\.git|node_modules)([\\/]|$)/.test(p) });
+  return dir;
+}
+
+async function baseline() {
+  const dir = scratch();
+  try {
+    return { fast: await runTests(dir, TESTS), full: await runTests(dir, ['test/*.test.js']) };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function worker(queue, results) {
+  const dir = scratch();
   for (let next = queue.shift(); next; next = queue.shift()) {
     const path = join(dir, 'src', next.file);
     const original = readFileSync(path, 'utf8');
@@ -103,7 +147,7 @@ async function worker(queue, results) {
     // A mutant the fast files miss is run against the whole suite before it counts as a survivor.
     let outcome = await runTests(dir, TESTS);
     if (outcome === 'survived') {
-      outcome = (await runTests(dir, ['test/*.test.js'])) === 'survived' ? 'survived' : 'killed-full';
+      outcome = secondStage(outcome, await runTests(dir, ['test/*.test.js']));
     }
     writeFileSync(path, original);
     results.push({ ...next, outcome });
@@ -125,18 +169,28 @@ async function main() {
   const queue = sample(all, n).slice(skip); // --skip resumes a stopped run
   const results = [];
   const started = Date.now();
+  const baselineResult = await baseline();
+  if (baselineResult.fast !== 'survived' || baselineResult.full !== 'survived') {
+    console.error('Baseline did not pass: ' + JSON.stringify(baselineResult));
+    process.exitCode = 2;
+    return;
+  }
+  if (args.includes('--baseline-only')) return console.log(JSON.stringify(baselineResult));
   await Promise.all(Array.from({ length: jobs }, () => worker(queue, results)));
   results.sort((a, b) => a.file.localeCompare(b.file) || a.at - b.at);
   const count = (o) => results.filter((r) => r.outcome === o).length;
   const report = {
     sites: all.length, sampled: results.length, killed: count('killed'), killedByFullSuite: count('killed-full'),
-    timeout: count('timeout'),
+    timeout: count('timeout'), runnerError: count('runner-error'), unclassified: count('unclassified'),
+    baseline: baselineResult, results,
     survived: count('survived'), tests: TESTS, seconds: Math.round((Date.now() - started) / 1000),
     survivors: results.filter((r) => r.outcome === 'survived')
       .map(({ file, line, from, to }) => ({ file, line, from, to })),
   };
-  writeFileSync(join(root, 'docs', 'mutation.json'), JSON.stringify(report, null, 2) + '\n');
-  console.log(`killed ${report.sampled - report.survived} of ${report.sampled}; ${report.survived} survived`);
+  writeFileSync(join(root, 'docs', 'mutation-retest.json'), JSON.stringify(report, null, 2) + '\n');
+  console.log(`detected ${report.killed + report.killedByFullSuite} of ${report.sampled} attempts, `
+    + `${report.survived} survived, ${report.timeout} timed out, `
+    + `${report.runnerError + report.unclassified} unresolved`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main();

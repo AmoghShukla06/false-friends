@@ -5,10 +5,12 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCurrent, createRequestGate } from '../src/freshness.js';
+import { classifyRun, secondStage, runTests } from './support/mutation.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const REQUIRED = [
@@ -18,6 +20,38 @@ const REQUIRED = [
   'diff-schema-ignores-load-failure', 'non-string-pattern-exit-0', 'diff-old-new-swapped',
   'live-confirmed-without-python', 'translation-changes-python',
 ];
+
+test('mechanical mutation outcomes keep timeouts, abnormal exits and setup failures separate', () => {
+  const assertion = "not ok 1 - named check\n  failureType: 'testCodeFailure'\n  code: 'ERR_ASSERTION'\n# fail 1";
+  const base = { code: 1, signal: null, timedOut: false, output: assertion };
+  assert.equal(classifyRun(base), 'killed');
+  assert.equal(classifyRun({ ...base, timedOut: true }), 'timeout');
+  assert.equal(classifyRun({ ...base, signal: 'SIGTERM' }), 'runner-error');
+  assert.equal(classifyRun({ ...base, output: 'not ok 1 - missing fixture\n# fail 1' }), 'unclassified');
+  const timeout = "not ok 1 - live engine\n  error: 'Python took longer than 1.5 seconds'\n# fail 1";
+  assert.equal(classifyRun({ ...base, output: timeout }), 'timeout');
+  assert.equal(classifyRun({ ...base, code: 0, output: '# pass 3\n# fail 0' }), 'survived');
+  assert.equal(classifyRun({ ...base, code: 0, output: '# pass 0\n# fail 0' }), 'unclassified');
+  assert.equal(secondStage('survived', 'timeout'), 'timeout');
+  assert.equal(secondStage('survived', 'runner-error'), 'runner-error');
+  assert.equal(secondStage('survived', 'killed'), 'killed-full');
+});
+
+test('mechanical mutation runner distinguishes real Node assertions from setup failures', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ff-mutation-classification-'));
+  const path = join(dir, 'case.test.mjs');
+  try {
+    const prefix = "import {test} from 'node:test'; import assert from 'node:assert/strict';\n";
+    writeFileSync(path, prefix + "test('named check',()=>assert.equal(1,1));\n");
+    assert.equal(await runTests(dir, ['case.test.mjs'], 5000), 'survived');
+    writeFileSync(path, prefix + "test('named check',()=>assert.equal(1,2));\n");
+    assert.equal(await runTests(dir, ['case.test.mjs'], 5000), 'killed');
+    writeFileSync(path, "import './missing-file.mjs';\n");
+    assert.equal(await runTests(dir, ['case.test.mjs'], 5000), 'unclassified');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('freshness guard rejects stale async request ids after a newer request or cancel', () => {
   assert.equal(isCurrent(2, 2), true);
