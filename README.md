@@ -89,7 +89,7 @@ The proof covers every Unicode scalar string in the stated profile. Both search 
 
 <p>
   <img width="49%" src="docs/media/page-light.png" alt="The page in light mode at 1366 by 768: ^\d+$ is Different, with U+0660 and 0 plus a newline, confirmed live.">
-  <img width="49%" src="docs/media/page-dark.png" alt="The page in dark mode: AVA timeout, proved portable version, and a hand-written fix refused because 0 drops out.">
+  <img width="49%" src="docs/media/page-dark.png" alt="The page in dark mode on \S: the shortest string that splits them is U+001C (FS); Python 3.14 does not match it and JavaScript does, both confirmed live.">
 </p>
 
 **Try [`^\d+$`](https://amoghshukla06.github.io/false-friends/#p=%5E%5Cd%2B%24&python=3.14)** (calculated with `--no-live`; drop `--no-live` to run both real engines too; exit 1 means a difference):
