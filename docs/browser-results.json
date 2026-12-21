@@ -1,0 +1,509 @@
+{
+  "commit": "7c55ef6dd135da497b5509f855b5e6890e71d7bd",
+  "serverCommand": "npm start",
+  "page": "/test/browser.html",
+  "status": "124 passed, 0 failed, with Python 3.14.2 (Pyodide) and JavaScript (this browser).",
+  "summary": {
+    "passed": 124,
+    "failed": 0
+  },
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+  "rows": [
+    {
+      "passed": true,
+      "name": "DIFFERENT \"(?:a|b)*a(?:a|b){20}$\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"^(?=.*[A-Z])(?=.*\\\\d).{8,}$\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"^(?!.*\\\\d)\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"^\\\\d+$\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"^[0-9]+$\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT SemVer (numbered version)"
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"^[\\\\S](.*[\\\\S])?$\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"^CWE-[1-9]\\\\d{0,5}$\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"^[\\\\w.+-]+@[\\\\w-]+\\\\.[\\\\w.-]+$\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"^\\\\w+$\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"^.$\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"^\\\\s$\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"\\\\bcaf\\u00e9\\\\b\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"\\\\B\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"^$\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"^$\\\\n\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"a$\\\\b\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"a+?$\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"(a+)+$\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"^[$]+$\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"(?<=\\\\d)x\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"(?<!\\\\w)a\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"(?<=.)a\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"(?<=a)b$\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"(?<=USD)\\\\d+\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"(?<!\\\\w\\\\w)a\""
+    },
+    {
+      "passed": true,
+      "name": "DIFFERENT \"(?<=ab|cd)x$\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"^[0-9]+(?![\\\\s\\\\S])\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"(?:a$|a)b\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"^a|b\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"$\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"a$\\\\nb\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"[0-9]+\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"a{1,3}?\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"a{0}\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"()\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"|\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"(?:a*)*\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"(?:|a)+\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"(?=a)a\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"a(?![.\\\\n])\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"(?<=a)b\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"(?<![0-9])[0-9]\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"(?<![\\\\s\\\\S])a\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"(?<=[a-z])(?=[0-9])\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"(?<=ab)c\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"(?<!foo)bar\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"(?<=[a-z]{2})[0-9]\""
+    },
+    {
+      "passed": true,
+      "name": "SAME \"(?<=ab|cd)x\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"a{,2}\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"[]a]\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"\\\\A\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"\\\\Z\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"a++\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"\\\\-\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"}\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"(?P<y>a)\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"(?<=a)*b\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"(?<=a|bc)c\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"(?<=a+)b\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"(?<y>a)\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"[^]\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"\\\\p{L}\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"\\\\cA\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"\\\\u{61}\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"[\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"[\\\\d-a]\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"^*\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"a**\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"a\\\\z\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"(?#\\\\))a\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"(?#\\\\\\\\)a\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"(?#\\\\\\\\\\\\\\\\)a\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"^(?#\\\\)(b|)1234\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"a(?#x)*\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"(?#\\\\\\\\\\\\)a\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"(?#a\\\\\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"(?P<e\\u0301>a)\""
+    },
+    {
+      "passed": true,
+      "name": "WON'T LOAD \"(?P<a\\u200c>a)\""
+    },
+    {
+      "passed": true,
+      "name": "NOT SUPPORTED \"(?<=\\\\bab)c\""
+    },
+    {
+      "passed": true,
+      "name": "NOT SUPPORTED \"(a)\\\\1\""
+    },
+    {
+      "passed": true,
+      "name": "Options \"^[a-z]+$\" {\"ignoreCase\":true}"
+    },
+    {
+      "passed": true,
+      "name": "Options \"^a$\" {\"multiline\":true}"
+    },
+    {
+      "passed": true,
+      "name": "Options \"^.(?![\\\\s\\\\S])\" {\"dotAll\":true}"
+    },
+    {
+      "passed": true,
+      "name": "Options \"^\\\\d+$\" {\"mode\":\"fullmatch\"}"
+    },
+    {
+      "passed": true,
+      "name": "Options \"^.$\" {\"mode\":\"fullmatch\",\"ascii\":true}"
+    },
+    {
+      "passed": true,
+      "name": "Options \"a\" {\"mode\":\"match\"}"
+    },
+    {
+      "passed": true,
+      "name": "Options \"a\" {\"mode\":\"fullmatch\"}"
+    },
+    {
+      "passed": true,
+      "name": "Options \"\\\\w\" {\"ascii\":true}"
+    },
+    {
+      "passed": true,
+      "name": "Options \"\\\\s\" {\"ascii\":true}"
+    },
+    {
+      "passed": true,
+      "name": "Options \"^\\\\w(?![\\\\s\\\\S])\" {\"ascii\":true,\"ignoreCase\":true}"
+    },
+    {
+      "passed": true,
+      "name": "Legacy \"\\\\Afoo\\\\Z\""
+    },
+    {
+      "passed": true,
+      "name": "Legacy \"^.$\""
+    },
+    {
+      "passed": true,
+      "name": "Legacy \"^\\\\uD83D\\\\uDE00$\""
+    },
+    {
+      "passed": true,
+      "name": "Legacy \"^..$\""
+    },
+    {
+      "passed": true,
+      "name": "Legacy \"^\\ud83d\\ude00$\""
+    },
+    {
+      "passed": true,
+      "name": "Legacy \"^[a-z](?![\\\\s\\\\S])\""
+    },
+    {
+      "passed": true,
+      "name": "the schema panel names lookbehind in an unsupported row"
+    },
+    {
+      "passed": true,
+      "name": "a frozen JavaScript regex is stopped after 1.5 seconds, and the next check works"
+    },
+    {
+      "passed": true,
+      "name": "(the spare answered 18914 ms after the freeze was stopped)"
+    },
+    {
+      "passed": true,
+      "name": "a frozen Python regex is stopped after 1.5 seconds, and the spare Python takes over"
+    },
+    {
+      "passed": true,
+      "name": "F03: delayed Pyodide runs the translation check once automatically when ready"
+    },
+    {
+      "passed": true,
+      "name": "F03: non-bundled Python version says calculated only, not a pending check"
+    },
+    {
+      "passed": true,
+      "name": "D02: empty-string contradiction suppresses Copy button and translation text"
+    },
+    {
+      "passed": true,
+      "name": "translate box keeps only the latest response after switching direction"
+    },
+    {
+      "passed": true,
+      "name": "translate box recovers cleanly after a proof timeout"
+    },
+    {
+      "passed": true,
+      "name": "F06: explicit empty #js= hash shows the pair-mode-off note"
+    },
+    {
+      "passed": true,
+      "name": "tour step 4 then step 1 closes the pair panel and marks one current step"
+    },
+    {
+      "passed": true,
+      "name": "tour step 5 breaks the model and the real engines catch it, with no other click"
+    },
+    {
+      "passed": true,
+      "name": "a cached fix box takes a new shared fix, then clears when the link drops it"
+    },
+    {
+      "passed": true,
+      "name": "challenge this proof: the default strings run in both real engines and the proof holds"
+    },
+    {
+      "passed": true,
+      "name": "challenge this proof: a case-insensitive SAME is challenged with KELVIN SIGN too, and holds"
+    },
+    {
+      "passed": true,
+      "name": "challenge this proof: an engine that disagrees makes the page call the proof wrong"
+    },
+    {
+      "passed": true,
+      "name": "break the model: without Python's \\d the model says SAME, and the real engines catch it"
+    },
+    {
+      "passed": true,
+      "name": "hunt in the wild: a real SchemaStore regex arrives with its source, filtered by cause"
+    },
+    {
+      "passed": true,
+      "name": "editing an accepted fix withdraws the old verdict at once"
+    },
+    {
+      "passed": true,
+      "name": "tour step 3 puts its hand-written fix in the shareable link"
+    },
+    {
+      "passed": true,
+      "name": "verdicts are announced in words, with a jump link and 4.5:1 contrast for SAME"
+    },
+    {
+      "passed": true,
+      "name": "a translation worker that fails to start says so at once instead of timing out"
+    },
+    {
+      "passed": true,
+      "name": "Regression Lab detects regression, replays live, proves repair, and applies it"
+    },
+    {
+      "passed": true,
+      "name": "Regression Lab drops stale worker replies after a newer run"
+    },
+    {
+      "passed": true,
+      "name": "hidden regression adds a necessary test and replays all five cases in real Python"
+    },
+    {
+      "passed": true,
+      "name": "hidden regression labels unavailable Python and withdraws disputed five-case exports"
+    }
+  ]
+}

@@ -214,3 +214,20 @@ test('every number on the page\'s evidence strip is read from its own record', (
     assert.ok(strip.includes(text), `the evidence strip should say "${text}"`);
   }
 });
+
+test('browser evidence records all checks and includes the current hidden regression scenarios', () => {
+  const report = JSON.parse(readFileSync(join(ROOT, 'docs/browser-results.json'), 'utf8'));
+  assert.equal(report.rows.length, report.summary.passed + report.summary.failed);
+  assert.equal(report.rows.filter(row => row.passed).length, report.summary.passed);
+  assert.equal(report.summary.failed, 0);
+  assert.equal(report.summary.passed, 124);
+  assert.match(report.status, /Python 3\.14\.2 \(Pyodide\)/);
+  const source = readFileSync(join(ROOT, 'test/browser.js'), 'utf8');
+  for (const name of [
+    'hidden regression adds a necessary test and replays all five cases in real Python',
+    'hidden regression labels unavailable Python and withdraws disputed five-case exports',
+  ]) {
+    assert.ok(source.includes(name));
+    assert.ok(report.rows.some(row => row.name === name && row.passed));
+  }
+});

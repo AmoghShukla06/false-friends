@@ -147,3 +147,6 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `0638e1a` | 2026-12-21 18:50 | Main-page challenge presets, real CPython browser replay, narrow-screen comparison, stale-view reset, native boundary checks and `npm run challenge`. |
 | `3c4e4a2` | 2026-12-21 19:06 | Historical case runner, standalone native replay in both languages, balanced controls, and corrupt-export checks. |
 | `a83af31` | 2026-12-21 19:06 | Style check correction. The complete historical replay was generated on this revision. |
+| `0a92cd8` | 2026-12-21 19:08 | The balanced historical replay report and source-linked verification test. |
+| `e32cbd4` | 2026-12-21 19:08 | Compact terminal witness, control and native outcomes, plus optimized Python replay. |
+| `7c55ef6` | 2026-12-21 19:14 | Native replay of the complete historical corpus and two challenge browser scenarios. |
