@@ -171,3 +171,4 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `b151de5` | 2026-12-21 21:16 | Pinned tests for the 56 mutants that survived the first public CI mutation run; the rerun on the current code shows 39 of them caught. |
 | `8976fd1` | 2026-12-21 21:21 | Scorecard recorded with the survivor tests: 1,156 checks passed, 0 failed, on commit beec395. |
 | `49e6593` | 2026-12-21 21:47 | The README opens with its headline evidence in one line, every figure from a committed record. |
+| `4e3b5ca` | 2026-12-21 21:51 | Mutation figures come from the public rerun: 272 of 300 caught, 17 survivors listed with their status. |
