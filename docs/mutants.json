@@ -1,8 +1,8 @@
 {
-  "commit": "ae78a13",
+  "commit": "73d0564",
   "node": "v24.15.0",
   "python": "3.14",
-  "durationSeconds": 225.6,
+  "durationSeconds": 86.1,
   "counts": {
     "total": 32,
     "detected": 32,
@@ -33,7 +33,7 @@
       "expectedDetector": "character oracle",
       "status": "detected",
       "detector": "test/every-character.test.js",
-      "detail": "\u2716 Python 3.14: \\d \\w \\s, the dot and the \\b word set match re on every character (6561.8882ms)"
+      "detail": "\u2716 Python 3.14: \\d \\w \\s, the dot and the \\b word set match re on every character (2058.948ms)"
     },
     {
       "id": "accepting-state-flipped",
@@ -41,7 +41,7 @@
       "expectedDetector": "small world",
       "status": "detected",
       "detector": "test/small-world.test.js",
-      "detail": "\u2716 machines agree with both real engines on every small-world string (6.1415ms)"
+      "detail": "\u2716 machines agree with both real engines on every small-world string (1.6491ms)"
     },
     {
       "id": "witness-side-reversed",
@@ -65,7 +65,7 @@
       "expectedDetector": "rewrite test",
       "status": "detected",
       "detector": "test/fix.test.js",
-      "detail": "\u2716 test\\fix.test.js (237.8519ms)"
+      "detail": "\u2716 test\\fix.test.js (137.3009ms)"
     },
     {
       "id": "comment-tokenizer-regression",
@@ -81,7 +81,7 @@
       "expectedDetector": "resource-limit test",
       "status": "detected",
       "detector": "test/hostile-input.test.js",
-      "detail": "\u2716 resource limits: state budget cut-off returns undecided, never same (11.0127ms)"
+      "detail": "\u2716 resource limits: state budget cut-off returns undecided, never same (3.506ms)"
     },
     {
       "id": "stale-async-page",
@@ -89,7 +89,7 @@
       "expectedDetector": "freshness guard test",
       "status": "detected",
       "detector": "test/mutants.test.js",
-      "detail": "\u2716 freshness guard rejects stale async request ids after a newer request or cancel (3.471ms)"
+      "detail": "\u2716 freshness guard rejects stale async request ids after a newer request or cancel (1.2004ms)"
     },
     {
       "id": "tampered-evidence-digest",
@@ -105,7 +105,7 @@
       "expectedDetector": "schema diff exit contract test",
       "status": "detected",
       "detector": "test/diff-schema.test.js",
-      "detail": "\u2716 unified exit-code contract for --diff-schema load status and structural problems (936.2578ms)"
+      "detail": "\u2716 unified exit-code contract for --diff-schema load status and structural problems (360.6111ms)"
     },
     {
       "id": "non-string-pattern-exit-0",
@@ -113,7 +113,7 @@
       "expectedDetector": "schema structural problem test",
       "status": "detected",
       "detector": "test/schema.test.js",
-      "detail": "\u2716 test\\schema.test.js (319.2ms)"
+      "detail": "\u2716 test\\schema.test.js (187.4286ms)"
     },
     {
       "id": "diff-old-new-swapped",
@@ -121,7 +121,7 @@
       "expectedDetector": "schema diff predicate test",
       "status": "detected",
       "detector": "test/diff-schema.test.js",
-      "detail": "\u2716 diff-schema predicates identify all four categories on hand-built machines (12.414ms)"
+      "detail": "\u2716 diff-schema predicates identify all four categories on hand-built machines (5.5908ms)"
     },
     {
       "id": "live-confirmed-without-python",
@@ -129,7 +129,7 @@
       "expectedDetector": "diff live replay control test",
       "status": "detected",
       "detector": "test/judge-controls.test.js",
-      "detail": "\u2716 negative control: diff live replay catches corruption in every category and marks missing Python partial (455.4689ms)"
+      "detail": "\u2716 negative control: diff live replay catches corruption in every category and marks missing Python partial (203.5956ms)"
     },
     {
       "id": "translation-changes-python",
@@ -145,7 +145,7 @@
       "expectedDetector": "answer key",
       "status": "detected",
       "detector": "test/answer-key.test.js",
-      "detail": "\u2716 live replay checks each displayed witness and rejects a conflicting answer (467.0798ms)"
+      "detail": "\u2716 live replay checks each displayed witness and rejects a conflicting answer (146.1788ms)"
     },
     {
       "id": "javascript-dot-line-terminators",
@@ -153,7 +153,7 @@
       "expectedDetector": "every-character oracle",
       "status": "detected",
       "detector": "test/every-character.test.js",
-      "detail": "\u2716 JavaScript: \\d \\w \\s, the dot and the \\b word set match V8 on every character (211.1177ms)"
+      "detail": "\u2716 JavaScript: \\d \\w \\s, the dot and the \\b word set match V8 on every character (74.172ms)"
     },
     {
       "id": "python-ascii-flag-ignored-for-digits",
@@ -161,7 +161,7 @@
       "expectedDetector": "flag tests",
       "status": "detected",
       "detector": "test/options.test.js",
-      "detail": "\u2716 Python 3.15 flag semantics and all Unicode scalars for ignore-case classes (599.611ms)"
+      "detail": "\u2716 Python 3.15 flag semantics and all Unicode scalars for ignore-case classes (187.0732ms)"
     },
     {
       "id": "javascript-ignore-case-dropped",
@@ -169,7 +169,7 @@
       "expectedDetector": "flag tests",
       "status": "detected",
       "detector": "test/options.test.js",
-      "detail": "\u2716 JavaScript flag semantics and all Unicode scalars for ignore-case classes (6.3746ms)"
+      "detail": "\u2716 JavaScript flag semantics and all Unicode scalars for ignore-case classes (1.4036ms)"
     },
     {
       "id": "lower-z-in-every-python",
@@ -177,7 +177,7 @@
       "expectedDetector": "version tests",
       "status": "detected",
       "detector": "test/versions.test.js",
-      "detail": "\u2716 \\z is an error before Python 3.14 and loads in Python from 3.14 on (JavaScript never loads it) (30.4887ms)"
+      "detail": "\u2716 \\z is an error before Python 3.14 and loads in Python from 3.14 on (JavaScript never loads it) (9.3135ms)"
     },
     {
       "id": "search-skips-first-group",
@@ -185,7 +185,7 @@
       "expectedDetector": "small world",
       "status": "detected",
       "detector": "test/small-world.test.js",
-      "detail": "\u2716 the tool never says SAME when the real engines split on a small-world string (88.0547ms)"
+      "detail": "\u2716 the tool never says SAME when the real engines split on a small-world string (31.0292ms)"
     },
     {
       "id": "walk-stops-when-one-side-matched",
@@ -193,7 +193,7 @@
       "expectedDetector": "small world",
       "status": "detected",
       "detector": "test/small-world.test.js",
-      "detail": "\u2716 the tool never says SAME when the real engines split on a small-world string (1232.4259ms)"
+      "detail": "\u2716 the tool never says SAME when the real engines split on a small-world string (481.5159ms)"
     },
     {
       "id": "work-budget-cut-reported-same",
@@ -201,7 +201,7 @@
       "expectedDetector": "determinism test",
       "status": "detected",
       "detector": "test/deterministic.test.js",
-      "detail": "\u2716 a search that runs out of work stops at the same place every time, and says why (5.5774ms)"
+      "detail": "\u2716 a search that runs out of work stops at the same place every time, and says why (1.6157ms)"
     },
     {
       "id": "fix-agreement-proof-dropped",
@@ -209,7 +209,7 @@
       "expectedDetector": "rewrite test",
       "status": "detected",
       "detector": "test/fix.test.js",
-      "detail": "\u2716 test\\fix.test.js (221.5237ms)"
+      "detail": "\u2716 test\\fix.test.js (73.884ms)"
     },
     {
       "id": "translation-without-proof",
@@ -217,7 +217,7 @@
       "expectedDetector": "translation tests",
       "status": "detected",
       "detector": "test/translate.test.js",
-      "detail": "\u2716 test\\translate.test.js (484.6231ms)"
+      "detail": "\u2716 test\\translate.test.js (239.0509ms)"
     },
     {
       "id": "diff-repair-predicate-wrong",
@@ -225,7 +225,7 @@
       "expectedDetector": "schema diff predicate test",
       "status": "detected",
       "detector": "test/diff-schema.test.js",
-      "detail": "\u2716 a rewrite that keeps the meaning in both languages reports no repair and no regression (7.8977ms)"
+      "detail": "\u2716 a rewrite that keeps the meaning in both languages reports no repair and no regression (3.2013ms)"
     },
     {
       "id": "schema-skips-pattern-properties",
@@ -233,7 +233,7 @@
       "expectedDetector": "schema tests",
       "status": "detected",
       "detector": "test/schema.test.js",
-      "detail": "\u2716 test\\schema.test.js (226.4531ms)"
+      "detail": "\u2716 test\\schema.test.js (85.1897ms)"
     },
     {
       "id": "different-exits-0",
@@ -241,7 +241,7 @@
       "expectedDetector": "break-it rows",
       "status": "detected",
       "detector": "test/break-it.test.js",
-      "detail": "\u2716 M1: lookbehind literal alternation keeps both alternatives in the character set (446.27ms)"
+      "detail": "\u2716 M1: lookbehind literal alternation keeps both alternatives in the character set (189.0141ms)"
     },
     {
       "id": "python-not-isolated",
@@ -249,7 +249,7 @@
       "expectedDetector": "threat test",
       "status": "detected",
       "detector": "test/threats.test.js",
-      "detail": "\u2716 the page never writes HTML, evaluates code, or opens a network connection of its own (2.3205ms)"
+      "detail": "\u2716 the page never writes HTML, evaluates code, or opens a network connection of its own (0.7666ms)"
     },
     {
       "id": "reverse-lookbehind-inverted",
@@ -257,7 +257,7 @@
       "expectedDetector": "two-method cross-check",
       "status": "detected",
       "detector": "test/two-methods.test.js",
-      "detail": "\u2716 both directions agree on every eligible answer-key pattern (99.0998ms)"
+      "detail": "\u2716 both directions agree on every eligible answer-key pattern (28.029ms)"
     },
     {
       "id": "history-misses-new-regexes",
@@ -265,7 +265,7 @@
       "expectedDetector": "history test",
       "status": "detected",
       "detector": "test/history.test.js",
-      "detail": "\u2716 eventsOf finds edited regexes and regexes new to a file, and skips unreadable versions (3.2806ms)"
+      "detail": "\u2716 eventsOf finds edited regexes and regexes new to a file, and skips unreadable versions (1.121ms)"
     }
   ]
 }

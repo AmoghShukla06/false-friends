@@ -1,5 +1,5 @@
 {
-  "commit": "e35dd53",
+  "commit": "73d0564",
   "node": "v24.15.0",
   "seed": 20261220,
   "count": 1000,
@@ -10,17 +10,17 @@
       "different": 478,
       "wont-load": 76,
       "other": 163,
-      "agreed": 837,
+      "agreed": 836,
       "contradicted": 0,
-      "unchecked": 0,
+      "unchecked": 1,
       "minimalityChecked": 471,
       "minimalityUnchecked": 7,
       "fixesAgreed": 76,
       "fixesContradicted": 0,
       "fixesUnchecked": 0,
-      "translationsAgreed": 672,
+      "translationsAgreed": 671,
       "translationsContradicted": 0,
-      "translationsUnchecked": 0
+      "translationsUnchecked": 1
     },
     "3.13": {
       "same": 270,
@@ -69,11 +69,70 @@
       "fixesAgreed": 70,
       "fixesContradicted": 0,
       "fixesUnchecked": 0,
-      "translationsAgreed": 785,
+      "translationsAgreed": 784,
       "translationsContradicted": 0,
-      "translationsUnchecked": 0
+      "translationsUnchecked": 1
     }
   },
   "contradictions": [],
-  "uncheckedDetails": []
+  "uncheckedDetails": [
+    {
+      "python": "3.12",
+      "pattern": "(?:(?:S*|[s-t]k ?)*|i* *){2}^",
+      "options": {
+        "python": "3.12",
+        "ignoreCase": true,
+        "multiline": false,
+        "dotAll": true,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "same",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "python": "3.12",
+      "pattern": "(?:(?:S*|[s-t]k ?)*|i* *){2}^",
+      "options": {
+        "python": "3.12",
+        "ignoreCase": true,
+        "multiline": false,
+        "dotAll": true,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "translated",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "python": "3.15",
+      "pattern": "[s-t]*(?:(?:[\ud83d\ude00a]k)?[^a-z]*_*|\\d*\\B(?!\ud803\udd40))+0",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "fullmatch"
+      },
+      "kind": "translated",
+      "reason": "Python timed out (3000 ms)"
+    }
+  ],
+  "settled": {
+    "timeoutMs": 60000,
+    "result": "agreed",
+    "python": "3.15",
+    "index": 431,
+    "pattern": "[s-t]*(?:(?:[\ud83d\ude00a]k)?[^a-z]*_*|\\d*\\B(?!\ud803\udd40))+0",
+    "options": {
+      "python": "3.15",
+      "ignoreCase": false,
+      "multiline": false,
+      "dotAll": false,
+      "legacy": false,
+      "mode": "fullmatch"
+    },
+    "checked": 2862
+  }
 }

@@ -1,5 +1,5 @@
 {
-  "commit": "e35dd53",
+  "commit": "7f3ba6f",
   "protocol": "docs/heldout-protocol.md",
   "firstRun": {
     "commit": "e06b8cd",
@@ -36,22 +36,22 @@
     98765431
   ],
   "countPerSeedPerPython": 1000,
-  "durationSeconds": 5312,
+  "durationSeconds": 7997.5,
   "totals": {
     "cases": 20000,
     "agreed": 16849,
     "contradicted": 0,
     "unchecked": 1,
-    "fixesAgreed": 1171,
+    "fixesAgreed": 1163,
     "fixesContradicted": 0,
-    "fixesUnchecked": 287,
-    "translationsAgreed": 14174,
+    "fixesUnchecked": 295,
+    "translationsAgreed": 14166,
     "translationsContradicted": 0,
-    "translationsUnchecked": 289
+    "translationsUnchecked": 297
   },
   "perSeed": {
     "16180339": {
-      "seconds": 1065.1,
+      "seconds": 1864.7,
       "pythons": {
         "3.12": {
           "same": 244,
@@ -97,12 +97,12 @@
           "unchecked": 0,
           "minimalityChecked": 388,
           "minimalityUnchecked": 0,
-          "fixesAgreed": 64,
+          "fixesAgreed": 63,
           "fixesContradicted": 0,
-          "fixesUnchecked": 15,
-          "translationsAgreed": 760,
+          "fixesUnchecked": 16,
+          "translationsAgreed": 759,
           "translationsContradicted": 0,
-          "translationsUnchecked": 15
+          "translationsUnchecked": 16
         },
         "3.15": {
           "same": 233,
@@ -114,17 +114,17 @@
           "unchecked": 0,
           "minimalityChecked": 358,
           "minimalityUnchecked": 3,
-          "fixesAgreed": 64,
+          "fixesAgreed": 63,
           "fixesContradicted": 0,
-          "fixesUnchecked": 15,
-          "translationsAgreed": 786,
+          "fixesUnchecked": 16,
+          "translationsAgreed": 785,
           "translationsContradicted": 0,
-          "translationsUnchecked": 15
+          "translationsUnchecked": 16
         }
       }
     },
     "27182819": {
-      "seconds": 1071.3,
+      "seconds": 1606.5,
       "pythons": {
         "3.12": {
           "same": 216,
@@ -170,12 +170,12 @@
           "unchecked": 0,
           "minimalityChecked": 369,
           "minimalityUnchecked": 2,
-          "fixesAgreed": 55,
+          "fixesAgreed": 54,
           "fixesContradicted": 0,
-          "fixesUnchecked": 15,
-          "translationsAgreed": 720,
+          "fixesUnchecked": 16,
+          "translationsAgreed": 719,
           "translationsContradicted": 0,
-          "translationsUnchecked": 16
+          "translationsUnchecked": 17
         },
         "3.15": {
           "same": 217,
@@ -187,17 +187,17 @@
           "unchecked": 0,
           "minimalityChecked": 378,
           "minimalityUnchecked": 1,
-          "fixesAgreed": 61,
+          "fixesAgreed": 59,
           "fixesContradicted": 0,
-          "fixesUnchecked": 15,
-          "translationsAgreed": 789,
+          "fixesUnchecked": 17,
+          "translationsAgreed": 787,
           "translationsContradicted": 0,
-          "translationsUnchecked": 15
+          "translationsUnchecked": 17
         }
       }
     },
     "31415927": {
-      "seconds": 1048.4,
+      "seconds": 1779.9,
       "pythons": {
         "3.12": {
           "same": 208,
@@ -226,12 +226,12 @@
           "unchecked": 0,
           "minimalityChecked": 359,
           "minimalityUnchecked": 3,
-          "fixesAgreed": 56,
+          "fixesAgreed": 55,
           "fixesContradicted": 0,
-          "fixesUnchecked": 15,
-          "translationsAgreed": 663,
+          "fixesUnchecked": 16,
+          "translationsAgreed": 662,
           "translationsContradicted": 0,
-          "translationsUnchecked": 15
+          "translationsUnchecked": 16
         },
         "3.14": {
           "same": 212,
@@ -260,17 +260,17 @@
           "unchecked": 0,
           "minimalityChecked": 377,
           "minimalityUnchecked": 3,
-          "fixesAgreed": 72,
+          "fixesAgreed": 71,
           "fixesContradicted": 0,
-          "fixesUnchecked": 13,
-          "translationsAgreed": 794,
+          "fixesUnchecked": 14,
+          "translationsAgreed": 793,
           "translationsContradicted": 0,
-          "translationsUnchecked": 13
+          "translationsUnchecked": 14
         }
       }
     },
     "42424243": {
-      "seconds": 1013,
+      "seconds": 1515.4,
       "pythons": {
         "3.12": {
           "same": 204,
@@ -316,12 +316,12 @@
           "unchecked": 0,
           "minimalityChecked": 351,
           "minimalityUnchecked": 1,
-          "fixesAgreed": 45,
+          "fixesAgreed": 44,
           "fixesContradicted": 0,
-          "fixesUnchecked": 14,
-          "translationsAgreed": 749,
+          "fixesUnchecked": 15,
+          "translationsAgreed": 748,
           "translationsContradicted": 0,
-          "translationsUnchecked": 14
+          "translationsUnchecked": 15
         },
         "3.15": {
           "same": 213,
@@ -343,7 +343,7 @@
       }
     },
     "98765431": {
-      "seconds": 1114,
+      "seconds": 1231,
       "pythons": {
         "3.12": {
           "same": 226,
@@ -370,8 +370,8 @@
           "agreed": 849,
           "contradicted": 0,
           "unchecked": 0,
-          "minimalityChecked": 366,
-          "minimalityUnchecked": 2,
+          "minimalityChecked": 365,
+          "minimalityUnchecked": 3,
           "fixesAgreed": 61,
           "fixesContradicted": 0,
           "fixesUnchecked": 14,
@@ -1171,6 +1171,36 @@
     {
       "seed": 31415927,
       "python": "3.13",
+      "pattern": "^(?:(|\\d)+)*$",
+      "options": {
+        "python": "3.13",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "fixed",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 31415927,
+      "python": "3.13",
+      "pattern": "^(?:(|\\d)+)*$",
+      "options": {
+        "python": "3.13",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "translated",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 31415927,
+      "python": "3.13",
       "pattern": "^(?:(a|)+)*$",
       "options": {
         "python": "3.13",
@@ -1981,7 +2011,7 @@
     {
       "seed": 31415927,
       "python": "3.15",
-      "pattern": "^(?:(a|)+)*$",
+      "pattern": "^(?:(|\\d)+)*$",
       "options": {
         "python": "3.15",
         "ignoreCase": false,
@@ -1996,37 +2026,7 @@
     {
       "seed": 31415927,
       "python": "3.15",
-      "pattern": "^(?:(a|)+)*$",
-      "options": {
-        "python": "3.15",
-        "ignoreCase": false,
-        "multiline": false,
-        "dotAll": false,
-        "legacy": false,
-        "mode": "search"
-      },
-      "kind": "translated",
-      "reason": "Python timed out (3000 ms)"
-    },
-    {
-      "seed": 31415927,
-      "python": "3.15",
-      "pattern": "^(?:(|a)+)*$",
-      "options": {
-        "python": "3.15",
-        "ignoreCase": false,
-        "multiline": false,
-        "dotAll": false,
-        "legacy": false,
-        "mode": "search"
-      },
-      "kind": "fixed",
-      "reason": "Python timed out (3000 ms)"
-    },
-    {
-      "seed": 31415927,
-      "python": "3.15",
-      "pattern": "^(?:(|a)+)*$",
+      "pattern": "^(?:(|\\d)+)*$",
       "options": {
         "python": "3.15",
         "ignoreCase": false,
@@ -2071,6 +2071,66 @@
     {
       "seed": 31415927,
       "python": "3.15",
+      "pattern": "^(?:(|a)+)*$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "fixed",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 31415927,
+      "python": "3.15",
+      "pattern": "^(?:(|a)+)*$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "translated",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 31415927,
+      "python": "3.15",
+      "pattern": "^(?:(a|)+)*$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "fixed",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 31415927,
+      "python": "3.15",
+      "pattern": "^(?:(a|)+)*$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "translated",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 31415927,
+      "python": "3.15",
       "pattern": "^(?:(|\\d)+)+$",
       "options": {
         "python": "3.15",
@@ -3347,6 +3407,36 @@
       "seed": 27182819,
       "python": "3.14",
       "pattern": "^(?:(a|)+)+$",
+      "options": {
+        "python": "3.14",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "translated",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 27182819,
+      "python": "3.14",
+      "pattern": "^(?:(|\\d)+)*$",
+      "options": {
+        "python": "3.14",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "fixed",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 27182819,
+      "python": "3.14",
+      "pattern": "^(?:(|\\d)+)*$",
       "options": {
         "python": "3.14",
         "ignoreCase": false,
@@ -3676,7 +3766,7 @@
     {
       "seed": 27182819,
       "python": "3.15",
-      "pattern": "^(?:(|a)+)*$",
+      "pattern": "^(?:(|\\d)+)*$",
       "options": {
         "python": "3.15",
         "ignoreCase": false,
@@ -3691,187 +3781,7 @@
     {
       "seed": 27182819,
       "python": "3.15",
-      "pattern": "^(?:(|a)+)*$",
-      "options": {
-        "python": "3.15",
-        "ignoreCase": false,
-        "multiline": false,
-        "dotAll": false,
-        "legacy": false,
-        "mode": "search"
-      },
-      "kind": "translated",
-      "reason": "Python timed out (3000 ms)"
-    },
-    {
-      "seed": 27182819,
-      "python": "3.15",
-      "pattern": "^(?:(a|)+)*$",
-      "options": {
-        "python": "3.15",
-        "ignoreCase": false,
-        "multiline": false,
-        "dotAll": false,
-        "legacy": false,
-        "mode": "search"
-      },
-      "kind": "fixed",
-      "reason": "Python timed out (3000 ms)"
-    },
-    {
-      "seed": 27182819,
-      "python": "3.15",
-      "pattern": "^(?:(a|)+)*$",
-      "options": {
-        "python": "3.15",
-        "ignoreCase": false,
-        "multiline": false,
-        "dotAll": false,
-        "legacy": false,
-        "mode": "search"
-      },
-      "kind": "translated",
-      "reason": "Python timed out (3000 ms)"
-    },
-    {
-      "seed": 27182819,
-      "python": "3.15",
-      "pattern": "^(?:(a|)+)+$",
-      "options": {
-        "python": "3.15",
-        "ignoreCase": false,
-        "multiline": false,
-        "dotAll": false,
-        "legacy": false,
-        "mode": "search"
-      },
-      "kind": "fixed",
-      "reason": "Python timed out (3000 ms)"
-    },
-    {
-      "seed": 27182819,
-      "python": "3.15",
-      "pattern": "^(?:(a|)+)+$",
-      "options": {
-        "python": "3.15",
-        "ignoreCase": false,
-        "multiline": false,
-        "dotAll": false,
-        "legacy": false,
-        "mode": "search"
-      },
-      "kind": "translated",
-      "reason": "Python timed out (3000 ms)"
-    },
-    {
-      "seed": 27182819,
-      "python": "3.15",
-      "pattern": "^(?:(|\\d)+)+$",
-      "options": {
-        "python": "3.15",
-        "ignoreCase": false,
-        "multiline": false,
-        "dotAll": false,
-        "legacy": false,
-        "mode": "search"
-      },
-      "kind": "fixed",
-      "reason": "Python timed out (3000 ms)"
-    },
-    {
-      "seed": 27182819,
-      "python": "3.15",
-      "pattern": "^(?:(|\\d)+)+$",
-      "options": {
-        "python": "3.15",
-        "ignoreCase": false,
-        "multiline": false,
-        "dotAll": false,
-        "legacy": false,
-        "mode": "search"
-      },
-      "kind": "translated",
-      "reason": "Python timed out (3000 ms)"
-    },
-    {
-      "seed": 27182819,
-      "python": "3.15",
-      "pattern": "^(?:(a||b)+)*$",
-      "options": {
-        "python": "3.15",
-        "ignoreCase": false,
-        "multiline": false,
-        "dotAll": false,
-        "legacy": false,
-        "mode": "search"
-      },
-      "kind": "fixed",
-      "reason": "Python timed out (3000 ms)"
-    },
-    {
-      "seed": 27182819,
-      "python": "3.15",
-      "pattern": "^(?:(a||b)+)*$",
-      "options": {
-        "python": "3.15",
-        "ignoreCase": false,
-        "multiline": false,
-        "dotAll": false,
-        "legacy": false,
-        "mode": "search"
-      },
-      "kind": "translated",
-      "reason": "Python timed out (3000 ms)"
-    },
-    {
-      "seed": 27182819,
-      "python": "3.15",
-      "pattern": "^(?:(|\\d)+)+$",
-      "options": {
-        "python": "3.15",
-        "ignoreCase": false,
-        "multiline": false,
-        "dotAll": false,
-        "legacy": false,
-        "mode": "search"
-      },
-      "kind": "fixed",
-      "reason": "Python timed out (3000 ms)"
-    },
-    {
-      "seed": 27182819,
-      "python": "3.15",
-      "pattern": "^(?:(|\\d)+)+$",
-      "options": {
-        "python": "3.15",
-        "ignoreCase": false,
-        "multiline": false,
-        "dotAll": false,
-        "legacy": false,
-        "mode": "search"
-      },
-      "kind": "translated",
-      "reason": "Python timed out (3000 ms)"
-    },
-    {
-      "seed": 27182819,
-      "python": "3.15",
-      "pattern": "^(?:(|a)+)+$",
-      "options": {
-        "python": "3.15",
-        "ignoreCase": false,
-        "multiline": false,
-        "dotAll": false,
-        "legacy": false,
-        "mode": "search"
-      },
-      "kind": "fixed",
-      "reason": "Python timed out (3000 ms)"
-    },
-    {
-      "seed": 27182819,
-      "python": "3.15",
-      "pattern": "^(?:(|a)+)+$",
+      "pattern": "^(?:(|\\d)+)*$",
       "options": {
         "python": "3.15",
         "ignoreCase": false,
@@ -3914,6 +3824,246 @@
       "reason": "Python timed out (3000 ms)"
     },
     {
+      "seed": 27182819,
+      "python": "3.15",
+      "pattern": "^(?:(|\\d)+)*$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "fixed",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 27182819,
+      "python": "3.15",
+      "pattern": "^(?:(|\\d)+)*$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "translated",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 27182819,
+      "python": "3.15",
+      "pattern": "^(?:(a|)+)*$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "fixed",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 27182819,
+      "python": "3.15",
+      "pattern": "^(?:(a|)+)*$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "translated",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 27182819,
+      "python": "3.15",
+      "pattern": "^(?:(a|)+)+$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "fixed",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 27182819,
+      "python": "3.15",
+      "pattern": "^(?:(a|)+)+$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "translated",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 27182819,
+      "python": "3.15",
+      "pattern": "^(?:(|\\d)+)+$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "fixed",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 27182819,
+      "python": "3.15",
+      "pattern": "^(?:(|\\d)+)+$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "translated",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 27182819,
+      "python": "3.15",
+      "pattern": "^(?:(a||b)+)*$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "fixed",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 27182819,
+      "python": "3.15",
+      "pattern": "^(?:(a||b)+)*$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "translated",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 27182819,
+      "python": "3.15",
+      "pattern": "^(?:(|\\d)+)+$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "fixed",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 27182819,
+      "python": "3.15",
+      "pattern": "^(?:(|\\d)+)+$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "translated",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 27182819,
+      "python": "3.15",
+      "pattern": "^(?:(|a)+)+$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "fixed",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 27182819,
+      "python": "3.15",
+      "pattern": "^(?:(|a)+)+$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "translated",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 27182819,
+      "python": "3.15",
+      "pattern": "^(?:(|a)+)*$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "fixed",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 27182819,
+      "python": "3.15",
+      "pattern": "^(?:(|a)+)*$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "translated",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
       "seed": 16180339,
       "python": "3.12",
       "pattern": "^(?:(a|)+)+$",
@@ -4906,6 +5056,36 @@
     {
       "seed": 16180339,
       "python": "3.14",
+      "pattern": "^(?:(|\\d)+)*$",
+      "options": {
+        "python": "3.14",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "fixed",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 16180339,
+      "python": "3.14",
+      "pattern": "^(?:(|\\d)+)*$",
+      "options": {
+        "python": "3.14",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "translated",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 16180339,
+      "python": "3.14",
       "pattern": "^(?:(a|)+)+$",
       "options": {
         "python": "3.14",
@@ -5626,6 +5806,36 @@
     {
       "seed": 16180339,
       "python": "3.15",
+      "pattern": "^(?:(|\\d)+)*$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "fixed",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 16180339,
+      "python": "3.15",
+      "pattern": "^(?:(|\\d)+)*$",
+      "options": {
+        "python": "3.15",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "translated",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 16180339,
+      "python": "3.15",
       "pattern": "^(?:(a|)+)*$",
       "options": {
         "python": "3.15",
@@ -6572,6 +6782,36 @@
       "seed": 42424243,
       "python": "3.14",
       "pattern": "^(?:(|a)+)*$",
+      "options": {
+        "python": "3.14",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "translated",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 42424243,
+      "python": "3.14",
+      "pattern": "^(?:(|\\d)+)*$",
+      "options": {
+        "python": "3.14",
+        "ignoreCase": false,
+        "multiline": false,
+        "dotAll": false,
+        "legacy": false,
+        "mode": "search"
+      },
+      "kind": "fixed",
+      "reason": "Python timed out (3000 ms)"
+    },
+    {
+      "seed": 42424243,
+      "python": "3.14",
+      "pattern": "^(?:(|\\d)+)*$",
       "options": {
         "python": "3.14",
         "ignoreCase": false,
