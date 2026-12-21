@@ -2,7 +2,9 @@
   "node": "v24.15.0",
   "commits": [
     "1815d51",
-    "e35dd53"
+    "73d0564",
+    "7f3ba6f",
+    "73d05644e7339a60071972c7ed07c1d389fa5319"
   ],
   "files": {
     "docs/scorecard.json": {
@@ -15,8 +17,8 @@
       }
     },
     "docs/attack.json": {
-      "commit": "e35dd53",
-      "sha256": "6d0ef9beb1a8cd16f12030d99b7e96e2a5574ee424d71c142ec328d0151b00c4",
+      "commit": "73d0564",
+      "sha256": "28711daf2ef9d41d1d3ff655570df9d91f6ef00e2a21f25afe085c09da8d73a7",
       "headline": {
         "seed": 20261220,
         "count": 1000,
@@ -24,35 +26,54 @@
       }
     },
     "docs/heldout.json": {
-      "commit": "e35dd53",
-      "sha256": "1644f39b4b4ad64920c776b05b53555455682cbe01df802f8762c215ff019821",
+      "commit": "7f3ba6f",
+      "sha256": "3476b06763eca1a787cb685e0cf0e419361cb63ec0020a35c201cbdea799a8da",
       "headline": {
         "cases": 20000,
         "contradicted": 0
       }
     },
     "docs/exhaustive.json": {
-      "commit": "e35dd53",
-      "sha256": "e2bc4dc1697fe424af659242bd2194443022011cacb4121932f4bdff2ac3d276",
+      "commit": "73d0564",
+      "sha256": "eaaf8625e31a6dad8b730e889fad872783b5fbfa169519c5f020246a036f30d4",
       "headline": {
         "comparisons": 8929245,
         "failures": 0
       }
     },
     "docs/mutants.json": {
-      "commit": "e35dd53",
-      "sha256": "4dfc234e260d46769520409a1fca067ad6917870667eec63f4f66906f318d157",
+      "commit": "73d0564",
+      "sha256": "efecdd9dd532451b4011e32d71e34b307cb82a18589065626ed1a21a9edec82f",
       "headline": {
-        "total": 16,
-        "detected": 16,
+        "total": 32,
+        "detected": 32,
         "survived": 0,
         "excluded": 0,
         "error": 0
       }
     },
+    "docs/history.json": {
+      "commit": "73d05644e7339a60071972c7ed07c1d389fa5319",
+      "sha256": "dcad3b207c5ae709e02d6bdbd37473730e5bfc10f715edf573ce284c307840ef",
+      "headline": {
+        "commits": 4271,
+        "regressions": 273,
+        "repairs": 167,
+        "contradicted": 0
+      }
+    },
+    "docs/coverage.json": {
+      "commit": "73d0564",
+      "sha256": "f19a83bff22c51d063d5ca2ab85d9b968168fc3253326a24e89031156160b984",
+      "headline": {
+        "lines": 97.42,
+        "branches": 91.63,
+        "functions": 98.25
+      }
+    },
     "docs/repair-benchmark.json": {
-      "commit": "e35dd53",
-      "sha256": "63db74652680c5848c116d5f24e9831a3b7e47fd0619b79a025bddf3880c9cd9",
+      "commit": "73d0564",
+      "sha256": "a53eb63c844c928cf39857e96669621e0da5bedbd3b2f56699a239dda6d35066",
       "headline": {
         "b1Failed": 281,
         "b2Failed": 194
