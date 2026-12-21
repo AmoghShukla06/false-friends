@@ -158,3 +158,4 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `b64c57a` | 2026-12-21 19:25 | Record fresh native source coverage and clarify inconclusive historical mutation outcomes. |
 | `69dc274` | 2026-12-21 19:29 | Integrated live scorecard recorded and the release manifest pinned to the refreshed evidence. |
 | `e068203` | 2026-12-21 19:50 | README opens with what is proved and a table of the evidence; the explainer re-cut to 2:30 with aligned highlights and the three tests worth keeping. |
+| `b3ed81c` | 2026-12-21 19:52 | README opening reordered: badges, what is proved, the evidence table and where to start come first; the worked examples move to Real examples. |
