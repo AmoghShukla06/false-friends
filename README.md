@@ -4,9 +4,17 @@
 
 # False Friends
 
+[![Test workflow](https://github.com/AmoghShukla06/false-friends/actions/workflows/test.yml/badge.svg)](https://github.com/AmoghShukla06/false-friends/actions/workflows/test.yml)
+[![Live demo on GitHub Pages](https://github.com/AmoghShukla06/false-friends/actions/workflows/pages.yml/badge.svg)](https://amoghshukla06.github.io/false-friends/)
+![Node 22 or newer](docs/readme/node.svg)
+![Zero npm dependencies](docs/readme/packages.svg)
+![Python 3.12 to 3.15](docs/readme/pythons.svg)
+![Plain ASCII source](docs/readme/ascii.svg)
+
+**Discipline: Precision** | Code Olympics Winter Championship 2026 | Node 22+, no install, Python 3.12 to 3.15 optional. Run `npm start` to explore or `npm run verify` to check.
+
 Would your Python backend accept a value your JavaScript form rejects?
 Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the shortest counterexample, test a rewrite, and prove it preserves the JavaScript rule.
-
 
 **What it proves.** Not a sample: for **every string of any length** over all 1,112,064 Unicode scalars, either the two languages accept exactly the same strings, or here is the shortest one they split on, checked in the real engines. When it cannot finish inside its stated limits it says so and never guesses.
 
@@ -22,6 +30,17 @@ Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the short
 | In the browser | 124 of 124 checks with real CPython 3.14 (Pyodide) and the browser's own JavaScript | [browser results](docs/browser-results.json) |
 | Dependencies | None. Node 22+; Python is optional and only adds live cross-checks | [package.json](package.json) |
 
+Every correctness claim names the test that proves it, under [Claims and proof](#claims-and-proof); the suite fails if a named test is missing. What it does not handle is under [Not handled](#not-handled), and the hostile inputs are under [Try to break it](#try-to-break-it).
+
+| Start here | |
+|---|---|
+| **Live demo** | No install: **[open False Friends](https://amoghshukla06.github.io/false-friends/)** and press the seven-step tour. Straight to a stop: [a false friend, `^\d+$`](https://amoghshukla06.github.io/false-friends/#p=%5E%5Cd%2B%24&python=3.14), [a real SchemaStore edit and its wrong repair](https://amoghshukla06.github.io/false-friends/#p=%5CS&python=3.14&fix=%5B%5E%5Ct-%5Cr%20%5D), [a hand-written fix, refused](https://amoghshukla06.github.io/false-friends/#p=%5E%40%5Cw%2B%24&python=3.14&fix=%5E%40%5Cw%2B%28%3F%21%5B%5Cs%5CS%5D%29), [the Regression Lab](https://amoghshukla06.github.io/false-friends/#regression-lab). Real CPython runs in your browser (Pyodide), so **Run the challenge** tests every proof against both engines. |
+| **Judge it** | `git clone https://github.com/AmoghShukla06/false-friends && cd false-friends && npm run judge`: 12 fresh checks in about 7 s on Node 22 or newer, nothing to install (without Python, the three live ones are skipped by name). Then follow [Judging in five minutes](#judging-in-five-minutes). |
+| **Evidence** | [Scorecard](docs/scorecard.json), [SchemaStore census](docs/census.md), [composed attacks](docs/attack.json), [held-out attack](docs/heldout.json) and its [protocol](docs/heldout-protocol.md), [exhaustive check](docs/exhaustive.json), [mutation matrix](docs/mutants.json), [12 years of SchemaStore history](docs/history.md), [coverage](docs/coverage.json), [repair benchmark](docs/repair-benchmark.json), and the [release manifest](docs/release.json) that pins each one to its commit. |
+| **How it works** | [The story of the build, in eight chapters](docs/STORY.md), [The proof](docs/GUIDE.md#the-proof-lookaheads-and-the-second-search), [CI recipe](docs/GUIDE.md#ci-recipe-copy-paste), [Limits](docs/LIMITS.md), [Threats](docs/THREATS.md), [Build log](docs/BUILD_LOG.md), [How AI tools were used](#how-ai-tools-were-used), [License (MIT)](LICENSE). |
+
+## Real examples
+
 **Reproduce a real historical regression.** In [a 2021 Dart schema edit](https://github.com/SchemaStore/schemastore/commit/7244add3efa7d7fc5428f25720bf2bb0887b6279), making a prefix optional caused Python to accept U+00AA while JavaScript rejected it. From a clone run `npm run case -- --id dart-build --out ./case-checks`. Both validators rejected the old witness. The proposed repair rejects it again and keeps a valid key accepted. The generated folder contains case data and standalone Node and Python replay scripts. Run `node case-checks/case-replay.mjs case-checks/cases.json` and `python3.14 case-checks/case-replay.py case-checks/cases.json` (on Windows use `py -3.14`). Try `--id linutil-tabs` for the opposite acceptance direction. Both the suite (`npm test`) and case runner need Node 22+, with Python 3.14 for the full native historical replay.
 
 **151 distinct historical edits, 302 balanced regression inputs.** The 273 recorded regression locations collapse to 162 exact before/after pairs. Eleven began with invalid syntax in at least one runtime. For each of the other 151, replay the recorded witness and an opposite JavaScript answer. The generated repairs passed all 151 pairs in both engines. The terminal-dollar plus digit rewrite passed 132 and failed 19 on these same examples. Constant acceptance and rejection both failed every pair. Run `npm run case -- --all`, or `node examples/run-case.mjs --all --json` for a machine-readable report. [Recorded replay with source locations](docs/historical-replay.json). This is a retrospective test on selected inputs. Universal repair claims are made by the two automata proofs for supported patterns.
@@ -35,22 +54,6 @@ Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the short
 **Can a million checks miss one input?** [Try to fool the proof](https://amoghshukla06.github.io/false-friends/#p=%5CS&python=3.14&fix=%5B%5E%5Ct-%5Cr%20%5Cu00a0%5Cu1680%5Cu2000-%5Cu200a%5Cu2028%5Cu2029%5Cu202f%5Cu205f%5Cu3000%5Cufeff%5D%7C%5E%5Cx20%7B32%7D%28%3F!%5B%5Cs%5CS%5D%29). A deliberately planted portable repair passes all 1,112,064 individual scalar checks in both real engines and all four existing regression checks, yet accepts a string of exactly 32 spaces. Choose your own length from 2 to 99. False Friends finds the counterexample through its existing solver. Add the missing check, see why four distinguishing inputs are now necessary, replay all five in real Python, and export a standalone test that rejects the flawed repair. The [native scalar checks](test/every-character.test.js) and [export tests](test/fix.test.js) reproduce the experiment. The exception is synthetic and the underlying SchemaStore edit is real.
 
 **Try a second rule.** [An AVA timeout rewrite loses zero](https://amoghshukla06.github.io/false-friends/#p=%5E%28%5Cd%2B%28%3F%3A%5C.%5Cd%2B%29%3F%29%28ms%7Cs%7Cm%29%3F%24&python=3.14&fix=%5E%5B0-9%5D%2Bs%28%3F%21%5B%5Cs%5CS%5D%29). This time the exported regression test protects an input that should be accepted. Both examples use the same witness export. From a clone, run `npm run challenge` to reproduce the scalar checks, minimum suite and exported regression tests. Python checks that require a local interpreter are named and skipped if unavailable.
-
-| Start here | |
-|---|---|
-| **Live demo** | No install: **[open False Friends](https://amoghshukla06.github.io/false-friends/)** and press the seven-step tour. Straight to a stop: [a false friend, `^\d+$`](https://amoghshukla06.github.io/false-friends/#p=%5E%5Cd%2B%24&python=3.14), [a real SchemaStore edit and its wrong repair](https://amoghshukla06.github.io/false-friends/#p=%5CS&python=3.14&fix=%5B%5E%5Ct-%5Cr%20%5D), [a hand-written fix, refused](https://amoghshukla06.github.io/false-friends/#p=%5E%40%5Cw%2B%24&python=3.14&fix=%5E%40%5Cw%2B%28%3F%21%5B%5Cs%5CS%5D%29), [the Regression Lab](https://amoghshukla06.github.io/false-friends/#regression-lab). Real CPython runs in your browser (Pyodide), so **Run the challenge** tests every proof against both engines. |
-| **Judge it** | `git clone https://github.com/AmoghShukla06/false-friends && cd false-friends && npm run judge`: 12 fresh checks in about 7 s on Node 22 or newer, nothing to install (without Python, the three live ones are skipped by name). Then follow [Judging in five minutes](#judging-in-five-minutes). |
-| **Evidence** | [Scorecard](docs/scorecard.json), [SchemaStore census](docs/census.md), [composed attacks](docs/attack.json), [held-out attack](docs/heldout.json) and its [protocol](docs/heldout-protocol.md), [exhaustive check](docs/exhaustive.json), [mutation matrix](docs/mutants.json), [12 years of SchemaStore history](docs/history.md), [coverage](docs/coverage.json), [repair benchmark](docs/repair-benchmark.json), and the [release manifest](docs/release.json) that pins each one to its commit. |
-| **How it works** | [The story of the build, in eight chapters](docs/STORY.md), [The proof](docs/GUIDE.md#the-proof-lookaheads-and-the-second-search), [CI recipe](docs/GUIDE.md#ci-recipe-copy-paste), [Limits](docs/LIMITS.md), [Threats](docs/THREATS.md), [Build log](docs/BUILD_LOG.md), [How AI tools were used](#how-ai-tools-were-used), [License (MIT)](LICENSE). |
-
-**Discipline: Precision** | Code Olympics Winter Championship 2026 | Node 22+, no install, Python 3.12 to 3.15 optional. Run `npm start` to explore or `npm run verify` to check.
-
-[![Test workflow](https://github.com/AmoghShukla06/false-friends/actions/workflows/test.yml/badge.svg)](https://github.com/AmoghShukla06/false-friends/actions/workflows/test.yml)
-[![Live demo on GitHub Pages](https://github.com/AmoghShukla06/false-friends/actions/workflows/pages.yml/badge.svg)](https://amoghshukla06.github.io/false-friends/)
-![Node 22 or newer](docs/readme/node.svg)
-![Zero npm dependencies](docs/readme/packages.svg)
-![Python 3.12 to 3.15](docs/readme/pythons.svg)
-![Plain ASCII source](docs/readme/ascii.svg)
 
 <a href="https://amoghshukla06.github.io/false-friends/#p=%5E%5Cd%2B%24&python=3.14"><img width="100%" src="docs/screenshots/demo.gif" alt="A recording of the live page. Typing ^\d+$ makes the two arms split on U+0660 ARABIC-INDIC DIGIT ZERO: Python 3.14 matches, JavaScript does not, both confirmed live. Then the real SchemaStore edit: the obvious repair is refused because JavaScript would now accept U+00A0."></a>
 
