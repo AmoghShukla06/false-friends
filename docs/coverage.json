@@ -1,10 +1,10 @@
 {
-  "commit": "9ca5544",
+  "commit": "85b6c1a",
   "node": "v24.15.0",
   "testsPassed": true,
-  "lines": 97.47,
-  "branches": 91.63,
-  "functions": 98.25,
+  "lines": 97.5,
+  "branches": 91.69,
+  "functions": 98.38,
   "files": {
     "analyze.js": {
       "lines": 97.24,
@@ -18,7 +18,7 @@
     },
     "candidate.js": {
       "lines": 94.5,
-      "branches": 71.05,
+      "branches": 72.5,
       "functions": 100
     },
     "case.js": {
@@ -57,8 +57,8 @@
       "functions": 100
     },
     "diff-schema.js": {
-      "lines": 95.58,
-      "branches": 90.91,
+      "lines": 94.32,
+      "branches": 88.5,
       "functions": 100
     },
     "engine-timeout.js": {
@@ -67,9 +67,9 @@
       "functions": 100
     },
     "engines.js": {
-      "lines": 96.26,
-      "branches": 79.55,
-      "functions": 88.46
+      "lines": 99.07,
+      "branches": 78.26,
+      "functions": 92.31
     },
     "evidence.js": {
       "lines": 100,
@@ -83,7 +83,7 @@
     },
     "fix.js": {
       "lines": 97.14,
-      "branches": 99.21,
+      "branches": 99.23,
       "functions": 100
     },
     "format.js": {
@@ -112,8 +112,8 @@
       "functions": 100
     },
     "live.js": {
-      "lines": 88.35,
-      "branches": 87.5,
+      "lines": 86.41,
+      "branches": 86.67,
       "functions": 100
     },
     "machine.js": {
@@ -147,13 +147,13 @@
       "functions": 100
     },
     "render-text.js": {
-      "lines": 95.97,
-      "branches": 61.49,
+      "lines": 96.64,
+      "branches": 64.08,
       "functions": 95.74
     },
     "runtimes.js": {
-      "lines": 94.43,
-      "branches": 94.96,
+      "lines": 95.08,
+      "branches": 95.65,
       "functions": 97.92
     },
     "sabotage.js": {
