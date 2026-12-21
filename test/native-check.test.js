@@ -300,7 +300,11 @@ test('composed attacks: the recorded sweep adds up, covers every Python and foun
   const total = (key) => rows.reduce((n, row) => n + row[key], 0);
   const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
   assert.ok(readme.includes(`**${(record.count * rows.length).toLocaleString('en')} composed attacks`), 'README total');
-  assert.ok(readme.includes(`all ${total('agreed').toLocaleString('en')} SAME, DIFFERENT and won't-load claims`));
+  const claims = (total('agreed') + total('unchecked')).toLocaleString('en');
+  const agreed = total('agreed').toLocaleString('en');
+  assert.ok(readme.includes(`${agreed} of the ${claims} SAME, DIFFERENT and won't-load claims`));
+  assert.ok(readme.includes(`${total('translationsAgreed').toLocaleString('en')} translations agreed`), 'translations');
+  assert.ok(readme.includes(`${total('translationsUnchecked')} unchecked`), 'unchecked translations');
   const attacks = (record.count * rows.length).toLocaleString('en');
   assert.ok(readme.includes(`${total('other').toLocaleString('en')} of ${attacks}`));
 });

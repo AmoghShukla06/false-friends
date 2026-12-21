@@ -1,14 +1,14 @@
 {
-  "commit": "ae78a13",
+  "commit": "0887aa9",
   "node": "v24.15.0",
   "testsPassed": false,
-  "lines": 97.46,
-  "branches": 91.58,
+  "lines": 97.47,
+  "branches": 91.68,
   "functions": 98.25,
   "files": {
     "analyze.js": {
-      "lines": 97.13,
-      "branches": 93.87,
+      "lines": 97.24,
+      "branches": 93.9,
       "functions": 100
     },
     "backward.js": {
@@ -17,8 +17,8 @@
       "functions": 100
     },
     "candidate.js": {
-      "lines": 94.34,
-      "branches": 68.42,
+      "lines": 94.5,
+      "branches": 71.05,
       "functions": 100
     },
     "case.js": {
@@ -27,7 +27,7 @@
       "functions": 100
     },
     "challenge.js": {
-      "lines": 97.3,
+      "lines": 97.32,
       "branches": 91.11,
       "functions": 100
     },
@@ -37,27 +37,27 @@
       "functions": 94.29
     },
     "cli-live.js": {
-      "lines": 96.46,
+      "lines": 96.5,
       "branches": 80.77,
       "functions": 96.67
     },
     "cli.js": {
-      "lines": 91.24,
+      "lines": 91.3,
       "branches": 61.11,
       "functions": 93.18
     },
     "compare.js": {
-      "lines": 98.04,
-      "branches": 96.09,
+      "lines": 98.06,
+      "branches": 96.92,
       "functions": 100
     },
     "dialects.js": {
-      "lines": 98.27,
+      "lines": 98.28,
       "branches": 94.83,
       "functions": 100
     },
     "diff-schema.js": {
-      "lines": 95.57,
+      "lines": 95.58,
       "branches": 90.91,
       "functions": 100
     },
@@ -67,8 +67,8 @@
       "functions": 100
     },
     "engines.js": {
-      "lines": 96.04,
-      "branches": 81.4,
+      "lines": 96.26,
+      "branches": 79.55,
       "functions": 88.46
     },
     "evidence.js": {
@@ -82,12 +82,12 @@
       "functions": 100
     },
     "fix.js": {
-      "lines": 97.08,
-      "branches": 98.4,
+      "lines": 97.14,
+      "branches": 99.21,
       "functions": 100
     },
     "format.js": {
-      "lines": 94.29,
+      "lines": 97.14,
       "branches": 90.2,
       "functions": 100
     },
@@ -112,8 +112,8 @@
       "functions": 100
     },
     "live.js": {
-      "lines": 88.24,
-      "branches": 87.38,
+      "lines": 88.35,
+      "branches": 87.5,
       "functions": 100
     },
     "machine.js": {
@@ -133,7 +133,7 @@
     },
     "parse.js": {
       "lines": 99.83,
-      "branches": 97.75,
+      "branches": 98.38,
       "functions": 100
     },
     "probes.js": {
@@ -147,13 +147,13 @@
       "functions": 100
     },
     "render-text.js": {
-      "lines": 96.64,
-      "branches": 64.08,
+      "lines": 95.97,
+      "branches": 62.33,
       "functions": 95.74
     },
     "runtimes.js": {
-      "lines": 94.97,
-      "branches": 95.65,
+      "lines": 94.43,
+      "branches": 94.96,
       "functions": 97.92
     },
     "sabotage.js": {
@@ -212,7 +212,7 @@
       "functions": 100
     },
     "translate.js": {
-      "lines": 96.34,
+      "lines": 96.43,
       "branches": 90.51,
       "functions": 100
     },

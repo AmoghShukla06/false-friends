@@ -121,7 +121,11 @@ test('every rule the page lets a visitor break gives a wrong SAME that the real 
     assert.equal(sound.verdict, 'different', `${rule}: the sound model differs`);
     assert.equal(broken.verdict, 'same', `${rule}: the broken model says SAME on ${pattern}`);
     if (!LIVE) continue;
-    const report = await runNativeCheck(pattern, jsPattern, { python: VERSION });
+    // A real engine that runs out of time has checked nothing: on a loaded machine, try again (a miss fails at once).
+    let report = await runNativeCheck(pattern, jsPattern, { python: VERSION });
+    for (let retry = 0; retry < 2 && report.status === 'incomplete'; retry++) {
+      report = await runNativeCheck(pattern, jsPattern, { python: VERSION });
+    }
     assert.equal(report.status, 'disagree', `${rule}: the real engines catch it (${report.reason ?? ''})`);
   }
 });
