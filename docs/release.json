@@ -4,7 +4,8 @@
     "1815d51",
     "73d0564",
     "7f3ba6f",
-    "73d05644e7339a60071972c7ed07c1d389fa5319"
+    "73d05644e7339a60071972c7ed07c1d389fa5319",
+    "9ca5544"
   ],
   "files": {
     "docs/scorecard.json": {
@@ -63,10 +64,10 @@
       }
     },
     "docs/coverage.json": {
-      "commit": "73d0564",
-      "sha256": "f19a83bff22c51d063d5ca2ab85d9b968168fc3253326a24e89031156160b984",
+      "commit": "9ca5544",
+      "sha256": "349290fc214e0786552fa4bbaca38bc1795f6a416f426e26d55715a279290dc5",
       "headline": {
-        "lines": 97.42,
+        "lines": 97.47,
         "branches": 91.63,
         "functions": 98.25
       }

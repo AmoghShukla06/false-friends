@@ -117,7 +117,7 @@ proof          both languages read the pattern identically
 
 - **The same verdict on any machine.** Every solver limit counts work, never time: for the same pattern, options and Python version, a slow or busy laptop takes longer but reaches the same verdict, string and fix. Only the replay in the real engines has a clock (1.5 s per request), and a replay that runs out says so. [A test](test/deterministic.test.js) makes the clock jump an hour on every call and checks that no answer changes.
 - **32 of 32 planted bugs caught by the tests** ([mutation matrix](docs/mutants.json)): spread across the parser, the language rules, the solver, the rewrite proofs, translation, the judge, live replay, the schema scan and diff, exit codes, Python isolation and the history study. A test run that is killed or times out counts as an error, never as a catch.
-- **The tests run 97.47% of the lines, 91.68% of the branches and 98.25% of the functions in `src/`** ([record](docs/coverage.json), `npm run coverage`: Node's own coverage, no packages).
+- **The tests run 97.47% of the lines, 91.63% of the branches and 98.25% of the functions in `src/`** ([record](docs/coverage.json), `npm run coverage`: Node's own coverage, no packages).
 - **Type-checked:** the TypeScript compiler reads `src/` from its JSDoc with every strict option on except `noImplicitAny` and reports 0 errors ([tsconfig.json](tsconfig.json), [test](test/typecheck.test.js), a CI job). It is never installed for you: `npm install --no-save typescript@7.1.2 @types/node@24.19.5`, then `npm run typecheck`.
 - **Real engines referee every claim below:** each number comes from running the strings in Node and CPython, not from the tool's own model.
 

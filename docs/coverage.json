@@ -1,9 +1,9 @@
 {
-  "commit": "0887aa9",
+  "commit": "9ca5544",
   "node": "v24.15.0",
-  "testsPassed": false,
+  "testsPassed": true,
   "lines": 97.47,
-  "branches": 91.68,
+  "branches": 91.63,
   "functions": 98.25,
   "files": {
     "analyze.js": {
@@ -148,7 +148,7 @@
     },
     "render-text.js": {
       "lines": 95.97,
-      "branches": 62.33,
+      "branches": 61.49,
       "functions": 95.74
     },
     "runtimes.js": {
