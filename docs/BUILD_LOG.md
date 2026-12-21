@@ -172,3 +172,4 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `8976fd1` | 2026-12-21 21:21 | Scorecard recorded with the survivor tests: 1,156 checks passed, 0 failed, on commit beec395. |
 | `49e6593` | 2026-12-21 21:47 | The README opens with its headline evidence in one line, every figure from a committed record. |
 | `4e3b5ca` | 2026-12-21 21:51 | Mutation figures come from the public rerun: 272 of 300 caught, 17 survivors listed with their status. |
+| `b18de85` | 2026-12-21 21:55 | Final scan: THREATS matches the attack record, DESIGN gives the real parser size, the README names both kinds of mutation evidence. |
