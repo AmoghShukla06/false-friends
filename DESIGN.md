@@ -111,6 +111,6 @@ Measured by test 16 at the time of the cleanup (`node --test test/style.test.js`
 | `src/cli.js` | 621 lines | 323 lines |
 | `web/app.js` | 584 lines | 323 lines |
 
-At that snapshot `src/parse.js` was 968 lines (it is 1,110 lines today, with every method under 70 lines). It is one class with one method per piece of syntax; splitting it by language would duplicate the shared syntax, which is most of it.
+At that snapshot `src/parse.js` was 968 lines (it is 1,205 lines today; the style test keeps every function under 80 lines). It is one class with one method per piece of syntax; splitting it by language would duplicate the shared syntax, which is most of it.
 
 Every behaviour stayed the same. The full suite passes in all three modes, `census.md` regenerates byte for byte from `census.json`, the command line prints identical output on the commands compared before and after, and the test corpora generate identical data.
