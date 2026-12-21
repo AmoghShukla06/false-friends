@@ -134,3 +134,5 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `1a3dc91` | 2026-12-21 15:25 | All evidence re-recorded on the work-meter solver: held-out 20,000 cases, 0 contradicted; attack, exhaustive, history, 32 mutants and repair benchmark on the same code. |
 | `9ca5544` | 2026-12-21 15:32 | The attack paragraph shows its one unchecked claim; a native check that times out under load is retried, never counted as a miss. |
 | `ddea014` | 2026-12-21 15:33 | Coverage recorded with every test passing. |
+| `35a0c24` | 2026-12-21 15:53 | The page opens on one question, the regex box and a live picture of the answer (two arms for two engines), with inputs to try to fool it and an evidence strip read from the records; the palette is cut to two language inks and one red. |
+| `093e351` | 2026-12-21 15:55 | The README opens with a screenshot of the new page, light and dark. |
