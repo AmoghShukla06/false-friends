@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How False Friends was built: 72 hours in eight chapters</title>
+<meta name="description" content="The story of a tool that proves whether a regex means the same in Python and JavaScript, told one commit at a time, with a way to check every chapter live.">
+<link rel="icon" href="docs/media/favicon.svg">
+<style>
+  :root {
+    --paper: #f5f6f7; --panel: #ffffff; --ink: #18191c; --muted: #5c6068; --rule: #dddfe3;
+    --python: #3b5bdb; --javascript: #95621a; --different: #b42318;
+    --serif: Charter, 'Bitstream Charter', 'Sitka Text', Cambria, 'Noto Serif', Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
+    --mono: 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 var(--sans); }
+  a { color: var(--python); }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--python); outline-offset: 2px; }
+  code { overflow-wrap: anywhere; font-family: var(--mono); font-size: 0.92em; background: #eceef1; padding: 1px 5px; border-radius: 4px; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+  .top { display: flex; justify-content: space-between; gap: 16px; padding: 18px 0; border-bottom: 1px solid var(--rule); font-size: 15px; }
+  .top a { color: var(--ink); text-decoration: none; }
+  .top b { font-family: var(--serif); font-size: 18px; }
+  .top nav a { margin-left: 18px; }
+  header.hero { padding: 56px 0 28px; }
+  h1 { font-family: var(--serif); font-size: clamp(40px, 6vw, 64px); line-height: 1.05; margin: 0; letter-spacing: -1px; }
+  .lede { font-family: var(--serif); font-size: 21px; color: var(--muted); max-width: 680px; margin: 18px 0 0; }
+  .facts { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 26px 0 0; padding: 0; list-style: none; font-size: 15px; color: var(--muted); }
+  .facts b { color: var(--ink); font-size: 20px; display: block; }
+  figure.video { margin: 34px 0 0; background: var(--panel); border: 1px solid var(--rule); border-radius: 18px; padding: 12px; }
+  figure.video video { width: 100%; display: block; border-radius: 10px; background: #e9ebee; }
+  figure.video figcaption { font-size: 14px; color: var(--muted); padding: 10px 6px 2px; }
+  .example { margin: 40px 0 8px; display: grid; grid-template-columns: auto 1fr; gap: 6px 24px; align-items: center;
+    background: var(--panel); border: 1px solid var(--rule); border-radius: 18px; padding: 22px 26px; }
+  .example .re { font-family: var(--mono); font-size: 34px; font-weight: 700; }
+  .example p { margin: 0; color: var(--muted); }
+  .example svg { grid-column: 1 / -1; width: 100%; height: auto; max-height: 120px; }
+  ol.timeline { list-style: none; margin: 40px 0 0; padding: 0; position: relative; }
+  ol.timeline::before { content: ''; position: absolute; left: 132px; top: 8px; bottom: 8px; width: 2px; background: var(--rule); }
+  .ch { display: grid; grid-template-columns: 112px 40px 1fr; padding: 0 0 46px; }
+  .when { text-align: right; font-size: 14px; color: var(--muted); line-height: 1.35; padding-top: 4px; }
+  .when b { display: block; color: var(--ink); font-size: 15px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--panel); border: 3px solid var(--python);
+    margin: 8px 0 0 14px; position: relative; z-index: 1; }
+  .ch.wrong .dot { border-color: var(--different); background: var(--different); }
+  .ch h2 { font-family: var(--serif); font-size: 28px; line-height: 1.2; margin: 0 0 10px; }
+  .ch .num { display: block; font: 600 14px var(--sans); color: var(--muted); margin-bottom: 2px; }
+  .ch.wrong .num { color: var(--different); }
+  .ch p { margin: 0 0 12px; max-width: 680px; }
+  .ch ul { margin: 0 0 12px; padding-left: 20px; max-width: 680px; }
+  .ch li { margin: 4px 0; }
+  .commit { font-family: var(--mono); font-size: 13px; text-decoration: none; color: var(--ink); background: var(--panel);
+    border: 1px solid var(--rule); border-radius: 6px; padding: 1px 6px; }
+  .commit:hover { border-color: var(--python); }
+  .big { font-family: var(--serif); font-size: 22px; line-height: 1.4; border-left: 3px solid var(--different); padding-left: 16px; }
+  .check { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 16px; padding: 12px 14px;
+    background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; max-width: 680px; font-size: 15px; }
+  .check span { color: var(--muted); }
+  .check a.go { background: var(--ink); color: #fff; text-decoration: none; padding: 7px 14px; border-radius: 8px; font-weight: 600; }
+  .check a.go:hover { background: var(--python); }
+  .check code { background: #f0f1f3; }
+  .end { border-top: 1px solid var(--rule); padding: 34px 0 60px; color: var(--muted); font-size: 15px; }
+  .end h2 { font-family: var(--serif); color: var(--ink); font-size: 26px; margin: 0 0 10px; }
+  @media (max-width: 680px) {
+    ol.timeline::before { left: 7px; }
+    .ch { grid-template-columns: 26px 1fr; }
+    .when { grid-column: 2; text-align: left; order: -1; padding: 0 0 6px; }
+    .when b { display: inline; margin-right: 6px; }
+    .dot { grid-row: 1 / span 2; margin: 4px 0 0 0; }
+    .top nav a:first-child { display: none; }
+    .example { grid-template-columns: 1fr; padding: 18px; }
+    .example .re { font-size: 28px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .arm { opacity: 0; animation: show 0.9s ease-out 0.4s forwards; }
+    .arm.js { animation-delay: 0.8s; }
+    @keyframes show { to { opacity: 1; } }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a href="./"><b>False Friends</b></a>
+    <nav><a href="./">The live page</a><a href="https://github.com/AmoghShukla06/false-friends">Source</a></nav>
+  </div>
+
+  <header class="hero">
+    <h1>How False Friends was built</h1>
+    <p class="lede">A tool that proves whether a regex means the same in Python and JavaScript, built in 72 hours.
+      Eight chapters, one example all the way through, and a way to check every chapter yourself.</p>
+    <ul class="facts">
+      <li><b>62 min</b>from the start to the first commit</li>
+      <li><b>1,048</b>real schemas read</li>
+      <li><b>2</b>false answers, found and fixed in public</li>
+      <li><b>20,000</b>held-out attacks, 0 contradicted</li>
+    </ul>
+    <figure class="video">
+      <video controls preload="metadata" poster="docs/video/poster.jpg" src="docs/video/false-friends-explainer.mp4"
+        aria-label="The False Friends explainer, 2 minutes 25 seconds, narrated, with subtitles in the video"></video>
+      <figcaption>The explainer, 2:25, narrated, subtitles in the video. It follows the same example as this story.</figcaption>
+    </figure>
+  </header>
+
+  <section class="example" aria-label="The running example">
+    <span class="re">^\d+$</span>
+    <p>A form in JavaScript and a server in Python both check &quot;digits only&quot;. Python&#39;s <code>\d</code> accepts
+      U+0660 ARABIC-INDIC DIGIT ZERO; JavaScript&#39;s accepts only 0 to 9. Same text, two meanings.</p>
+    <svg viewBox="0 0 900 120" role="img" aria-label="One input splits into two arms: Python matches, JavaScript does not">
+      <text x="0" y="66" font-family="Cascadia Mono, Consolas, monospace" font-size="18" fill="#5c6068">U+0660</text>
+      <path d="M90 60 H360" stroke="#5c6068" stroke-width="4" fill="none"/>
+      <path class="arm" d="M360 60 C 470 60, 500 18, 640 18" stroke="#3b5bdb" stroke-width="4" fill="none"/>
+      <path class="arm js" d="M360 60 C 470 60, 500 102, 640 102" stroke="#95621a" stroke-width="4" fill="none" stroke-dasharray="10 8"/>
+      <circle cx="640" cy="18" r="7" fill="#3b5bdb"/><circle cx="640" cy="102" r="7" fill="#95621a"/>
+      <text x="662" y="24" font-family="Segoe UI, Arial, sans-serif" font-size="19" fill="#3b5bdb">Python 3.14: matches</text>
+      <text x="662" y="108" font-family="Segoe UI, Arial, sans-serif" font-size="19" fill="#95621a">JavaScript: no match</text>
+    </svg>
+  </section>
+
+  <ol class="timeline">
+    <li class="ch">
+      <div class="when"><b>Before</b>the first commit</div><div class="dot"></div>
+      <div>
+        <h2><span class="num">Chapter 1</span>Two words that look alike</h2>
+        <p>Linguists call a word that looks the same in two languages but means something different a <i>false friend</i>.
+          Regexes have them too, and the damage is quiet: a value slips past the form, or a real user is turned away.</p>
+        <p>The goal was fixed before any code. For any regex, answer <b>Same</b>, proved for every possible string;
+          <b>Different</b>, with the shortest string that splits them; or refuse, and say why. Never guess.</p>
+        <div class="check"><span>Check it yourself</span><a class="go" href="./#p=%5E%5Cd%2B%24&amp;python=3.14">Open ^\d+$ live</a>
+          <span>Both engines run in the page, and both arms say &quot;confirmed live&quot;.</span></div>
+      </div>
+    </li>
+    <li class="ch">
+      <div class="when"><b>19 Dec</b>00:32 to 01:44</div><div class="dot"></div>
+      <div>
+        <h2><span class="num">Chapter 2</span>The first night</h2>
+        <p>The first commit, <a class="commit" href="https://github.com/AmoghShukla06/false-friends/commit/9a44d0c">9a44d0c</a>,
+          landed 62 minutes after the start. It only fixed line endings: the tests compare strings that contain
+          <code>\n</code> and <code>\r</code>, and Git must never rewrite them. The core followed in 20 minutes:</p>
+        <ul>
+          <li><a class="commit" href="https://github.com/AmoghShukla06/false-friends/commit/81a02b9">81a02b9</a> sets of code points, and Python&#39;s table of digits, letters and spaces</li>
+          <li><a class="commit" href="https://github.com/AmoghShukla06/false-friends/commit/2cbb5bf">2cbb5bf</a> one parser that reads a regex twice, by Python&#39;s rules and by JavaScript&#39;s</li>
+          <li><a class="commit" href="https://github.com/AmoghShukla06/false-friends/commit/66fd66f">66fd66f</a> a matching machine for each reading, walked side by side</li>
+          <li><a class="commit" href="https://github.com/AmoghShukla06/false-friends/commit/1c3d3db">1c3d3db</a> the command line, and every answer replayed in the real engines</li>
+        </ul>
+        <p>By 01:21 (<a class="commit" href="https://github.com/AmoghShukla06/false-friends/commit/a2c9857">a2c9857</a>) this page ran real
+          CPython next to the browser&#39;s own JavaScript; by 01:44 that Python was vendored, so nothing needs a network or an install.</p>
+        <div class="check"><span>Check it yourself</span><code>git log --first-parent main --reverse --format="%h %aI %s"</code></div>
+      </div>
+    </li>
+    <li class="ch">
+      <div class="when"><b>19 Dec</b>02:04 to 08:14</div><div class="dot"></div>
+      <div>
+        <h2><span class="num">Chapter 3</span>Proof, not samples</h2>
+        <p>Trying many strings finds differences, but it can never show there are none. So the side-by-side walk became a proof:
+          it visits every state the two machines can reach together, which covers every string, however long.</p>
+        <ul>
+          <li><a class="commit" href="https://github.com/AmoghShukla06/false-friends/commit/2803c01">2803c01</a> a portable rewrite for every Different, proved two ways before it is shown</li>
+          <li><a class="commit" href="https://github.com/AmoghShukla06/false-friends/commit/078742d">078742d</a> a second machine that reads backwards, for lookaheads, and cross-checks</li>
+          <li><a class="commit" href="https://github.com/AmoghShukla06/false-friends/commit/a24c368">a24c368</a> Python 3.12 to 3.15, each from tables generated from real CPython</li>
+        </ul>
+        <div class="check"><span>Check it yourself</span><a class="go" href="./#p=%5E%5B0-9%5D%2B%28%3F%21%5B%5Cs%5CS%5D%29&amp;python=3.14">Open the rewrite of ^\d+$</a>
+          <span>It is proved Same, for every string.</span></div>
+      </div>
+    </li>
+    <li class="ch">
+      <div class="when"><b>19 Dec</b>08:33</div><div class="dot"></div>
+      <div>
+        <h2><span class="num">Chapter 4</span>Out into the world</h2>
+        <p>A tool like this is only worth building if the problem is real. It learned to read JSON Schema
+          (<a class="commit" href="https://github.com/AmoghShukla06/false-friends/commit/101c57e">101c57e</a>) and read all 1,048 schemas
+          in SchemaStore, the catalogue editors use to check config files.</p>
+        <p class="big">1,085 of the 1,277 distinct regexes there mean something different in Python and JavaScript: 85%.</p>
+        <p>Hand-written test lists, the usual defence, caught at most 289 of them. False Friends found all 1,085, each with its shortest witness.</p>
+        <div class="check"><span>Check it yourself</span><a class="go" href="https://github.com/AmoghShukla06/false-friends/blob/main/docs/census.md">Read the census</a>
+          <span>or press <i>Pick a real SchemaStore regex</i> in the live page.</span></div>
+      </div>
+    </li>
+    <li class="ch wrong">
+      <div class="when"><b>20 Dec</b>07:30 and 14:39</div><div class="dot"></div>
+      <div>
+        <h2><span class="num">Chapter 5</span>The day it was wrong</h2>
+        <p>A sweep that compared the model with V8 pair by pair found 16 mismatches in 2,762,535 comparisons. Inside a character
+          beyond the Basic Multilingual Plane, a plain <code>$</code> in a lookahead was read wrongly, and a pattern that differs
+          was called Same. The fix (<a class="commit" href="https://github.com/AmoghShukla06/false-friends/commit/fc4a2e5">fc4a2e5</a>)
+          was one line; the guard was a permanent sweep, and a native check that turns the old answer into an error.</p>
+        <p>The second came from an outside review. Python reads <code>\)</code> inside a <code>(?#...)</code> comment as one escaped
+          character, so the comment ends later than it seems. Both proof directions shared the parser, and the native challenge only
+          tried strings up to length 4, while the witness <code>b1234</code> has 5. The parser now follows CPython&#39;s tokenizer
+          (<a class="commit" href="https://github.com/AmoghShukla06/false-friends/commit/d623034">d623034</a>), and the challenge builds
+          strings from the pattern&#39;s own structure.</p>
+        <p>A tool that claims proofs has to show what happened when a proof was wrong.</p>
+        <div class="check"><span>Check it yourself</span><a class="go" href="https://github.com/AmoghShukla06/false-friends/blob/main/docs/THREATS.md#post-mortem-fixed-false-same">Read both post-mortems</a>
+          <span>with the exact patterns and the tests that pin them.</span></div>
+      </div>
+    </li>
+    <li class="ch">
+      <div class="when"><b>20 Dec</b>09:27 to<br>21 Dec 00:05</div><div class="dot"></div>
+      <div>
+        <h2><span class="num">Chapter 6</span>Trying to break it on purpose</h2>
+        <ul>
+          <li><a class="commit" href="https://github.com/AmoghShukla06/false-friends/commit/a9170f2">a9170f2</a> composed attacks, judged only by the real engines, never by the model</li>
+          <li><a class="commit" href="https://github.com/AmoghShukla06/false-friends/commit/e06b8cd">e06b8cd</a> a held-out attack whose seeds, families and limits were <b>committed before it first ran</b>;
+            <a class="commit" href="https://github.com/AmoghShukla06/false-friends/commit/6853887">6853887</a> ran it: 20,000 cases, none contradicted</li>
+          <li><a class="commit" href="https://github.com/AmoghShukla06/false-friends/commit/c57f6b9">c57f6b9</a> planted bugs the test suite must catch: now 32 of 32</li>
+          <li><a class="commit" href="https://github.com/AmoghShukla06/false-friends/commit/0ed72d9">0ed72d9</a> an exhaustive check over a stated finite domain: 8,929,245 comparisons, 0 failures</li>
+        </ul>
+        <div class="check"><span>Check it yourself</span><a class="go" href="./">Open the live page</a>
+          <span>press tour step 5, <i>Break the model</i>: one of Python&#39;s rules is swapped for JavaScript&#39;s, and the real engines catch it.</span></div>
+      </div>
+    </li>
+    <li class="ch">
+      <div class="when"><b>21 Dec</b>12:18 to 14:46</div><div class="dot"></div>
+      <div>
+        <h2><span class="num">Chapter 7</span>Twelve years in an afternoon</h2>
+        <p>If it works, it should catch real mistakes in real history. It replayed 4,271 SchemaStore commits, 2014 to 2026
+          (<a class="commit" href="https://github.com/AmoghShukla06/false-friends/commit/5766fed">5766fed</a>), comparing every regex before and after each edit.</p>
+        <p>In August 2026 <code>linutil-tabs.json</code> changed &quot;not a space&quot;, <code>[^ ]</code>, to <code>\S</code>, and the two
+          languages began to disagree on six characters. The obvious repair, <code>[^\t-\r ]</code>, makes them agree again, but quietly
+          changes what JavaScript accepts on 19 other characters, starting with the no-break space. False Friends refuses it, and offers
+          one that passes both proofs.</p>
+        <div class="check"><span>Check it yourself</span><a class="go" href="./#p=%5CS&amp;python=3.14&amp;fix=%5B%5E%5Ct-%5Cr%20%5D">Watch the repair get refused</a></div>
+      </div>
+    </li>
+    <li class="ch">
+      <div class="when"><b>21 Dec</b>15:53</div><div class="dot"></div>
+      <div>
+        <h2><span class="num">Chapter 8</span>One question on one page</h2>
+        <p>The last day was for the people who judge it. The page
+          (<a class="commit" href="https://github.com/AmoghShukla06/false-friends/commit/35a0c24">35a0c24</a>) opens on one question,
+          one input and one picture of the answer: two arms for two engines, splitting at the string that tells them apart.</p>
+        <div class="check"><span>Check it yourself</span>
+          <code>git clone https://github.com/AmoghShukla06/false-friends &amp;&amp; cd false-friends &amp;&amp; npm run judge</code>
+          <span>12 checks in about 7 s, Node 22 or newer, nothing to install.</span></div>
+      </div>
+    </li>
+  </ol>
+
+  <footer class="end">
+    <h2>What it does not do</h2>
+    <p>It refuses backreferences, repeat counts above 1,000 and anything it cannot prove, and names the reason each time.
+      <a href="https://github.com/AmoghShukla06/false-friends/blob/main/docs/LIMITS.md">The limits</a>,
+      <a href="https://github.com/AmoghShukla06/false-friends/blob/main/docs/THREATS.md">the threat model</a> and
+      <a href="https://github.com/AmoghShukla06/false-friends/blob/main/docs/BUILD_LOG.md">the full build log</a> are in the repository.</p>
+  </footer>
+</div>
+</body>
+</html>

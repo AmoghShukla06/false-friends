@@ -3,7 +3,9 @@
 How a tool that proves whether a regex means the same in Python and JavaScript was built in
 72 hours, told in eight chapters. Each chapter names the commits where it happened, and ends
 with a way to check it yourself, in the live page or in one command. Nothing here asks to be
-taken on trust: every number links back to a record in this repository.
+taken on trust: every number links back to a record in this repository. The same story, with the explainer video and
+a button on every chapter that opens the live page at that point, is at
+[amoghshukla06.github.io/false-friends/story.html](https://amoghshukla06.github.io/false-friends/story.html).
 
 Times are those of the commits, in IST (UTC+05:30), as [the build log](BUILD_LOG.md) records
 them. The competition opened on 18 December 2026 at 23:30 IST (18:00 UTC).
