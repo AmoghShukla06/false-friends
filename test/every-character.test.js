@@ -167,3 +167,50 @@ test(`linutil-tabs: real Python ${VERSION} and JavaScript disagree on six charac
   assert.deepEqual(py.repair, js.repair, 'and so does the emitted repair');
   assert.deepEqual(py.repair, js.new, '...but only the emitted one keeps JavaScript\'s meaning');
 });
+
+// Which tests to keep (web/keep-tests.js). Every pattern here is one character class under unanchored
+// search, so a string's answers are the OR of its characters' answers, and the empty string is rejected
+// by all. The answers of every scalar, read from the real engines, therefore settle every string.
+test('linutil-tabs: three inputs are the fewest that tell the four behaviours apart, over every string', async () => {
+  const { INPUTS, CONTROL, BEHAVIOURS } = await import('../web/keep-tests.js');
+  const { smallestSuite, confusedPairs } = await import('../web/minimal-suite.js');
+  let real;
+  if (LIVE) {
+    const [install] = findPythons(VERSION);
+    const args = [...install.args, '-X', 'utf8', '-I', GENERATOR, '--json'];
+    real = JSON.parse(execFileSync(install.command, args, { encoding: 'utf8', maxBuffer: 1 << 26 }));
+  } else {
+    real = recorded('every-character');
+  }
+  const pythonSpace = CharSet.fromBounds(real.space); // Python's \S accepts exactly what is not in \s
+  const js = { old: new RegExp(LINUTIL.old, 'u'), javascript: new RegExp(LINUTIL.new, 'u'),
+    tried: new RegExp(LINUTIL.tried, 'u') };
+  const answersOf = (text) => BEHAVIOURS.map(({ id }) => (id === 'python'
+    ? [...text].some((c) => !pythonSpace.has(c.codePointAt(0))) : js[id].test(text)));
+  const key = (answers) => answers.map(Number).join('');
+  const seen = new Map();
+  for (let c = 0; c < 0x110000; c++) {
+    if (c >= 0xd800 && c <= 0xdfff) continue;
+    const answers = answersOf(String.fromCodePoint(c));
+    if (!seen.has(key(answers))) seen.set(key(answers), answers);
+  }
+  assert.deepEqual([...seen.keys()].sort(), ['0000', '1000', '1001', '1011', '1101', '1111']);
+  // OR-ing any two scalar answer patterns gives one already seen, and so does the empty string.
+  assert.deepEqual(answersOf(''), [false, false, false, false]);
+  for (const a of seen.values()) for (const b of seen.values()) assert.ok(seen.has(key(a.map((x, i) => x || b[i]))));
+  // So every string's answers are one of these six. No two tell all four behaviours apart; three do.
+  const patterns = [...seen.values()];
+  const suite = smallestSuite(patterns);
+  assert.equal(suite.rows.length, 3);
+  assert.deepEqual(suite.unresolved, []);
+  for (let a = 0; a < patterns.length; a++) {
+    for (let b = a + 1; b < patterns.length; b++) assert.notDeepEqual(confusedPairs(patterns, [a, b]), []);
+  }
+  // The three inputs shown have exactly the pinned answers, and each one is needed.
+  for (const input of [...INPUTS, CONTROL]) assert.deepEqual(answersOf(input.text), input.answers, input.name);
+  const shown = INPUTS.map((input) => input.answers);
+  assert.deepEqual(confusedPairs(shown, [0, 1, 2]), []);
+  assert.deepEqual(confusedPairs(shown, [1, 2]), [[0, 3]], 'without TAB: the old rule and the tried repair');
+  assert.deepEqual(confusedPairs(shown, [0, 2]), [[1, 2]], 'without U+FEFF: Python and JavaScript');
+  assert.deepEqual(confusedPairs(shown, [0, 1]), [[1, 3]], 'without U+00A0: Python and the tried repair');
+});

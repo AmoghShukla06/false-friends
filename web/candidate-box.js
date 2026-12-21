@@ -151,6 +151,21 @@ function showTries(box, row, table, attempts, use) {
 
 // One row per candidate checked: did the languages agree on it, did JavaScript keep its meaning, and
 // so is it safe. A fix can pass either proof alone and still be wrong; the table shows why both exist.
+const PROOF_WORDS = { same: 'yes', different: 'no', undecided: 'unproved', 'not-supported': 'not supported' };
+
+/** One proof in words: only a finished proof says yes or no; anything short of that says so. */
+export function proofWord(proof) {
+  if (!proof) return 'not checked';
+  return PROOF_WORDS[proof.verdict] ?? 'unproved';
+}
+
+/** Safe: yes when both proofs pass, no only when one proof found a difference, else unproved. */
+export function safeWord(report) {
+  if (report.ok) return 'yes';
+  const proofs = Object.values(report.proofs ?? {});
+  return proofs.some((proof) => proof?.verdict === 'different') ? 'no' : 'unproved';
+}
+
 function triesTable() {
   const node = el('table', 'tries');
   const head = el('tr');
@@ -162,11 +177,11 @@ function triesTable() {
   const rows = new Map();
   const record = (report) => {
     const proofs = report.proofs ?? {};
-    const word = (proof) => (proof?.verdict === 'same' ? 'yes' : proof ? 'no' : 'not checked');
     const tr = el('tr');
-    tr.append(el('td', 'tries-pattern', report.candidate), el('td', null, word(proofs.agree)),
-      el('td', null, word(proofs.javascriptUnchanged)),
-      el('td', report.ok ? 'safe' : 'unsafe', report.ok ? 'yes' : 'no'));
+    const safe = safeWord(report);
+    tr.append(el('td', 'tries-pattern', report.candidate), el('td', null, proofWord(proofs.agree)),
+      el('td', null, proofWord(proofs.javascriptUnchanged)),
+      el('td', { yes: 'safe', no: 'unsafe' }[safe] ?? 'unproved', safe));
     rows.get(report.candidate)?.remove();
     rows.set(report.candidate, tr);
     body.append(tr);

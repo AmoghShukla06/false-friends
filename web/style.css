@@ -809,3 +809,25 @@ a.docs { font: 0.88rem var(--sans); white-space: nowrap; }
   .ribbon { flex-direction: column; }
   .ribbon a + a::before { content: none; }
 }
+
+/* Which tests to keep (keep-tests-panel.js) */
+.keep-tests { margin-top: 1.4rem; padding: 1rem 1.1rem; border: 1px solid var(--rule); border-radius: 12px; background: var(--panel); }
+.keep-tests h4 { margin: 0 0 0.4rem; }
+.keep-intro, .keep-source { color: var(--muted); font-size: 0.92rem; }
+.keep-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin: 0.6rem 0; }
+.keep-table th, .keep-table td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+.keep-table thead th { font-weight: 600; font-size: 0.82rem; color: var(--muted); }
+.keep-table tbody th { font-weight: 600; font-family: var(--mono); font-size: 0.82rem; }
+.keep-table td.accepts { color: var(--ink); font-weight: 700; }
+.keep-table td.rejects { color: var(--muted); }
+.keep-table tr.removed th, .keep-table tr.removed td.accepts, .keep-table tr.removed td.rejects { opacity: 0.35; text-decoration: line-through; }
+.keep-table tr.control th, .keep-table tr.control td { color: var(--muted); font-weight: 400; }
+.keep-table button.check { background: var(--panel); color: var(--ink); border: 1px solid var(--rule); padding: 0.2rem 0.7rem; }
+.keep-table button.check:focus-visible, .keep-export button.check:focus-visible { outline: 2px solid var(--python); outline-offset: 2px; }
+.keep-status { font-weight: 600; margin: 0.4rem 0; }
+.keep-status.confused { color: var(--different); }
+.keep-why summary { cursor: pointer; font-weight: 600; }
+.keep-export { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.8rem; }
+.keep-code { font-family: var(--mono); font-size: 0.8rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.keep-code:empty { display: none; }
+@media (max-width: 640px) { .keep-table { display: block; overflow-x: auto; } }

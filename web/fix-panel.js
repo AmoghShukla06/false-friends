@@ -8,6 +8,8 @@ import { escapeChar, copyFormats } from '../src/format.js';
 import { cellsFor, namesLine } from './characters.js';
 import { el } from './dom.js';
 import { candidateBox } from './candidate-box.js';
+import { appliesTo } from './keep-tests.js';
+import { keepTestsPanel } from './keep-tests-panel.js';
 
 export function fixSection(result, names) {
   const section = el('section', 'fix');
@@ -64,6 +66,8 @@ export function fixSection(result, names) {
       : `Checked live in JavaScript on ${live.checked} strings; Python is still to come.`));
   }
   section.append(candidateBox(result));
+  // The real SchemaStore edit: which three inputs to keep as regression tests (keep-tests-panel.js).
+  if (appliesTo(result) && !nonDefault(result.options)) section.append(keepTestsPanel());
   return section;
 }
 

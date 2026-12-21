@@ -289,3 +289,126 @@ test('a hand-written fix whose proof cannot finish is UNDECIDED, never REFUSED, 
   assert.equal(lossy.undecided, undefined);
   assert.equal(lossy.failed, 'unchanged');
 });
+
+// Which tests to keep (web/minimal-suite.js): the smallest set of inputs that tells behaviours apart,
+// checked against a brute-force reference that compares projected columns directly, with no bit masks.
+import { smallestSuite, confusedPairs, MAX_ROWS } from '../web/minimal-suite.js';
+import { proofWord, safeWord } from '../web/candidate-box.js';
+import { PATTERNS, javascriptTests, pythonTests } from '../web/keep-tests.js';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { findPythons } from '../src/engines.js';
+
+/** Column pairs told apart by these rows: both answers known and different, by plain comparison. */
+function toldApart(answers, rows) {
+  const columns = answers[0].length;
+  const told = [];
+  for (let a = 0; a < columns; a++) {
+    for (let b = a + 1; b < columns; b++) {
+      const known = (r) => answers[r][a] !== null && answers[r][b] !== null;
+      if (rows.some((r) => known(r) && answers[r][a] !== answers[r][b])) told.push(a + ',' + b);
+    }
+  }
+  return told.join(' ');
+}
+
+/** The size of the smallest subset of rows that tells apart everything all rows do, by trying them all. */
+function bruteMinimum(answers) {
+  const all = answers.map((_, r) => r);
+  const target = toldApart(answers, all);
+  for (let size = 0; size <= answers.length; size++) {
+    const pick = (start, chosen) => {
+      if (chosen.length === size) return toldApart(answers, chosen) === target;
+      for (let r = start; r < answers.length; r++) if (pick(r + 1, [...chosen, r])) return true;
+      return false;
+    };
+    if (pick(0, [])) return size;
+  }
+  throw new Error('unreachable');
+}
+
+function checkAgainstBrute(answers) {
+  const suite = smallestSuite(answers);
+  assert.equal(suite.status, 'ok');
+  const all = answers.map((_, r) => r);
+  assert.equal(toldApart(answers, suite.rows), toldApart(answers, all), JSON.stringify(answers));
+  assert.equal(suite.rows.length, bruteMinimum(answers), JSON.stringify(answers));
+  assert.deepEqual(confusedPairs(answers, suite.rows), []);
+  const pairs = suite.unresolved.map(([a, b]) => a + ',' + b);
+  for (const pair of pairs) assert.ok(!toldApart(answers, all).split(' ').includes(pair));
+}
+
+test('minimal suite: matches a brute-force minimum on all 4,096 binary matrices of 4 inputs by 3 behaviours', () => {
+  for (let bits = 0; bits < 4096; bits++) {
+    const cell = (r, c) => Boolean((bits >> (r * 3 + c)) & 1);
+    const answers = Array.from({ length: 4 }, (_, r) => Array.from({ length: 3 }, (_, c) => cell(r, c)));
+    checkAgainstBrute(answers);
+  }
+});
+
+test('minimal suite: seeded matrices with unknown answers, duplicates and identical behaviours', () => {
+  let seed = 20261221;
+  const next = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  for (let k = 0; k < 400; k++) {
+    const rows = 1 + Math.floor(next() * 7);
+    const columns = 2 + Math.floor(next() * 4);
+    const answers = Array.from({ length: rows }, () => Array.from({ length: columns }, () => {
+      const x = next();
+      return x < 0.15 ? null : x < 0.6;
+    }));
+    if (k % 5 === 0) answers.push([...answers[0]]); // a duplicate input
+    checkAgainstBrute(answers);
+  }
+});
+
+test('minimal suite: unknown is never a rejection, ties go to the earlier input, and size limits are named', () => {
+  assert.deepEqual(smallestSuite([[true, null]]), { status: 'ok', rows: [], unresolved: [[0, 1]] });
+  assert.deepEqual(smallestSuite([[true, false], [false, true]]).rows, [0]);
+  assert.deepEqual(smallestSuite([[true, true], [true, false], [false, true]]).rows, [1]);
+  const tall = Array.from({ length: MAX_ROWS + 1 }, () => [true, false]);
+  assert.equal(smallestSuite(tall).status, 'too-large');
+  assert.equal(smallestSuite([[true, false, true, false, true, false, true]]).status, 'too-large');
+});
+
+test('tries table: only a finished proof says yes or no; an unfinished one says unproved', () => {
+  assert.equal(proofWord(undefined), 'not checked');
+  assert.equal(proofWord({ verdict: 'same' }), 'yes');
+  assert.equal(proofWord({ verdict: 'different' }), 'no');
+  assert.equal(proofWord({ verdict: 'undecided' }), 'unproved');
+  assert.equal(proofWord({ verdict: 'not-supported' }), 'not supported');
+  assert.equal(safeWord({ ok: true, proofs: {} }), 'yes');
+  const report = (agree, kept) => ({
+    ok: false, proofs: { agree: { verdict: agree }, javascriptUnchanged: { verdict: kept } },
+  });
+  assert.equal(safeWord(report('same', 'undecided')), 'unproved');
+  assert.equal(safeWord(report('undecided', 'different')), 'no');
+});
+
+const exportDir = mkdtempSync(join(tmpdir(), 'keep-tests-'));
+function runExport(file, text, command, args) {
+  writeFileSync(join(exportDir, file), text);
+  return spawnSync(command, [...args, join(exportDir, file)], { cwd: exportDir, encoding: 'utf8' });
+}
+
+test('take-away JavaScript tests pass on the proved repair and fail on each other behaviour, in a bare folder', () => {
+  const ok = runExport('repair.mjs', javascriptTests(), process.execPath, []);
+  assert.equal(ok.status, 0, ok.stderr);
+  for (const [pattern, first] of [[PATTERNS.old, 'U+0009'], [PATTERNS.tried, 'U+FEFF']]) {
+    const run = runExport('wrong.mjs', javascriptTests(pattern), process.execPath, []);
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, new RegExp(first.replace('+', '\\+') + ' should be rejected'));
+  }
+  assert.match(javascriptTests(), /^[\x09\x0a\x20-\x7e]*$/, 'ASCII only');
+});
+
+const [python314] = findPythons('3.14');
+test('take-away Python tests pass on the proved repair and fail on Python\'s own \\S at U+FEFF', {
+  skip: python314 ? false : 'needs a live Python 3.14',
+}, () => {
+  const ok = runExport('repair.py', pythonTests(), python314.command, [...python314.args, '-I']);
+  assert.equal(ok.status, 0, ok.stderr);
+  const run = runExport('wrong.py', pythonTests(PATTERNS.new), python314.command, [...python314.args, '-I']);
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /U\+FEFF should be rejected/);
+});
