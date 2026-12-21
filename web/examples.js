@@ -65,3 +65,18 @@ export const EXAMPLES = [
   { label: 'Emoji without u', pattern: '^.$', options: { legacy: true } },
   { label: 'Legacy escapes', pattern: String.raw`\Afoo\Z`, options: { legacy: true } },
 ];
+
+// The row under the question at the top: inputs a sceptical visitor tries first. Some split the
+// languages, some are proved the same, and some must be refused by name rather than guessed.
+export const FOOL = [
+  { label: 'A real SchemaStore edit, and a wrong fix', pattern: String.raw`\S`, candidate: String.raw`[^\t-\r ]` },
+  { label: 'Digits', pattern: String.raw`^\d+$` },
+  { label: 'End of the line', pattern: '^[a-z]+$' },
+  { label: 'A word boundary', pattern: String.raw`\bcat\b` },
+  { label: 'An email check', pattern: String.raw`^[\w.-]+@[\w-]+\.[a-z]{2,}$` },
+  { label: 'KELVIN SIGN, ignoring case', pattern: 'k', options: { ignoreCase: true } },
+  { label: 'Any character at all', pattern: String.raw`[\s\S]` },
+  { label: 'A backreference', pattern: String.raw`(a)\1` },
+  { label: 'Python-only syntax', pattern: String.raw`\A[a-z]` },
+  { label: 'A repeat over 1,000', pattern: 'a{1001}' },
+];

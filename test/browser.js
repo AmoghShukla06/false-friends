@@ -546,19 +546,25 @@ await check('verdicts are announced in words, with a jump link and 4.5:1 contras
     for (let i = 0; i < 40 && !/load/.test(statusEl.textContent); i++) await new Promise((r) => setTimeout(r, 100));
     assert(statusEl.textContent === "Won't load", `spoken verdict should be words, got ${statusEl.textContent}`);
     assert(Boolean(doc.querySelector('a.jump-result[href="#answer"]')), 'jump-result link required');
-    const sameHex = win.getComputedStyle(doc.documentElement).getPropertyValue('--same').trim();
+    // Agreement is drawn in plain ink and a split or refusal in one red; both must read at 4.5:1
+    // or better on the page in the theme the visitor is using.
+    const token = (name) => win.getComputedStyle(doc.documentElement).getPropertyValue(name).trim();
     const dark = win.matchMedia('(prefers-color-scheme: dark)').matches;
-    assert(dark ? sameHex === '#3bc9db' : sameHex === '#0a6c7c', `unexpected --same token: ${sameHex}`);
-    const css = await (await fetch('/web/style.css')).text();
-    const light = css.match(/^\s*--same:\s*(#[0-9a-f]{6});/m);
-    assert(light && light[1] === '#0a6c7c', `expected light --same #0a6c7c, got ${light?.[1]}`);
+    assert(token('--same') === token('--ink'), `--same should be the ink colour, got ${token('--same')}`);
+    assert(token('--different') === (dark ? '#f97066' : '#b42318'), `unexpected --different: ${token('--different')}`);
     const lum = (hex) => {
       const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
         .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
-    const [hi, lo] = [lum('#0a6c7c'), lum('#e3f5f8')].sort((a, b) => b - a);
-    assert((hi + 0.05) / (lo + 0.05) >= 4.5, 'light --same contrast must be >= 4.5:1');
+    const ratio = (a, b) => {
+      const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    for (const [paper, ink, red] of [['#f5f6f7', '#18191c', '#b42318'], ['#121316', '#ebecef', '#f97066']]) {
+      assert(ratio(ink, paper) >= 4.5, `--same on ${paper} must be >= 4.5:1`);
+      assert(ratio(red, paper) >= 4.5, `--different on ${paper} must be >= 4.5:1`);
+    }
   } finally {
     frame.remove();
   }

@@ -195,3 +195,22 @@ test('both workflows have workflow_dispatch, public guards and the eight expecte
   const jobCount = pyVersions.length + 4; // 4 ubuntu live + Node 22 + recorded + windows + macos
   assert.equal(jobCount, 8);
 });
+
+test('every number on the page\'s evidence strip is read from its own record', () => {
+  const page = readFileSync(join(ROOT, 'index.html'), 'utf8');
+  const record = (name) => JSON.parse(readFileSync(join(ROOT, 'docs', name), 'utf8'));
+  const n = (value) => value.toLocaleString('en');
+  const heldout = record('heldout.json').totals;
+  const exhaustive = record('exhaustive.json');
+  const mutants = record('mutants.json').counts;
+  const history = record('history.json');
+  const strip = page.split('id="ribbon"')[1].split('</p>')[0];
+  for (const text of [
+    `${n(heldout.cases)} held-out attacks, ${heldout.contradicted} contradicted`,
+    `${n(exhaustive.totalComparisons)} exhaustive comparisons, ${exhaustive.failureCount} failures`,
+    `${mutants.detected} of ${mutants.total} planted bugs caught`,
+    `${n(history.commits)} SchemaStore commits replayed`,
+  ]) {
+    assert.ok(strip.includes(text), `the evidence strip should say "${text}"`);
+  }
+});

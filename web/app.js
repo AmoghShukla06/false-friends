@@ -6,7 +6,8 @@ import { jsFlags, pythonCall, javascriptCall } from '../src/options.js';
 import { availablePythonVersions } from '../src/dialects.js';
 import { checkLive } from '../src/live.js';
 import { BrowserJavaScriptEngine, PyodideEngine } from './engines.js';
-import { EXAMPLES, TOUR, FIRST, SEMVER } from './examples.js';
+import { EXAMPLES, TOUR, FIRST, SEMVER, FOOL } from './examples.js';
+import { drawReadings } from './readings.js';
 import { runtimesPanel } from './runtimes-panel.js';
 import { verdictEntry, rowsOf, VERDICT_WORDS } from './verdict-panel.js';
 import { proofLab } from './proof-lab.js';
@@ -146,7 +147,9 @@ TOUR.forEach((step) => {
 });
 
 const examples = $('#examples');
-for (const example of EXAMPLES) {
+const foolList = $('#fool');
+const readings = $('#readings');
+for (const example of [...EXAMPLES, ...FOOL]) {
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = example.label;
@@ -155,11 +158,27 @@ for (const example of EXAMPLES) {
     sharedFix = example.candidate ?? null;
     if (example.candidate) presetCandidate(example.pattern, example.candidate);
     setPattern(example.pattern, example.options);
+    if (FOOL.includes(example) && example.candidate) revealCandidate(example.pattern);
   });
   const item = document.createElement('li');
   item.append(button);
-  examples.append(item);
+  (FOOL.includes(example) ? foolList : examples).append(item);
 }
+/** Brings the verdict on a preset fix into view once it has been worked out for this pattern. */
+function revealCandidate(pattern) {
+  const started = Date.now();
+  const look = () => {
+    const verdict = answer.querySelector('.candidate-verdict');
+    if (verdict && answer.dataset.pattern === pattern) {
+      const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      verdict.closest('section, .fix, div')?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' });
+    } else if (input.value === pattern && Date.now() - started < 30000) {
+      setTimeout(look, 250);
+    }
+  };
+  look();
+}
+
 $('#see-semver').addEventListener('click', (event) => {
   event.preventDefault();
   sharedFix = null;
@@ -296,6 +315,7 @@ function changed({ now = false, keepAddress = false } = {}) {
   // The old answer goes at once: it no longer describes what is in the box.
   answer.replaceChildren();
   answer.dataset.pattern = '';
+  drawReadings(readings, null);
   clearTimeout(debounce);
   debounce = setTimeout(() => calculate(mine), now ? 0 : 150);
 }
@@ -447,6 +467,7 @@ function render(result, names = null) {
   }
   if (runtimesShown.token === token) entry.append(runtimesPanel(runtimesShown.report, runtimesLive));
   answer.replaceChildren(entry);
+  drawReadings(readings, result, names);
   if (keepFocus && answer.contains(keepFocus)) {
     keepFocus.focus({ preventScroll: true });
     if (caret && typeof keepFocus.setSelectionRange === 'function') keepFocus.setSelectionRange(...caret);

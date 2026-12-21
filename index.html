@@ -14,23 +14,40 @@
 <script type="module" src="web/app.js"></script>
 </head>
 <body>
-<main>
-<div class="side">
-<header class="masthead">
-  <h1>False Friends</h1>
-  <p class="definition"><b>false friend</b>, <i>n.</i> a word that looks the same in two languages but means something different.</p>
-  <p class="tagline">A regex can look the same in Python and JavaScript and still mean something else. Type one: you get a proof that they agree, or the shortest string that splits them.</p>
-  <p class="inks" aria-hidden="true"><span class="python">Python</span><span class="javascript">JavaScript</span><span class="different">false friend</span><span class="same">same meaning</span></p>
+<header class="stage">
+  <div class="topbar">
+    <p class="brand"><b>False Friends</b> <span class="definition"><i>false friend, n.</i> a word that looks the same in two languages but means something different.</span></p>
+    <p class="toplinks"><a href="https://github.com/AmoghShukla06/false-friends#judging-in-five-minutes">Run the tests yourself</a> <a href="https://github.com/AmoghShukla06/false-friends">Source</a></p>
+  </div>
+  <p class="ribbon" id="ribbon">
+    <a href="https://github.com/AmoghShukla06/false-friends/blob/main/docs/heldout.json">20,000 held-out attacks, 0 contradicted</a>
+    <a href="https://github.com/AmoghShukla06/false-friends/blob/main/docs/exhaustive.json">8,929,245 exhaustive comparisons, 0 failures</a>
+    <a href="https://github.com/AmoghShukla06/false-friends/blob/main/docs/mutants.json">32 of 32 planted bugs caught</a>
+    <a href="https://github.com/AmoghShukla06/false-friends/blob/main/docs/history.md">4,271 SchemaStore commits replayed</a>
+  </p>
+  <div class="stage-grid">
+    <form class="stage-ask" onsubmit="return false">
+      <h1>Does this regex mean the same in Python and JavaScript?</h1>
+      <p class="lede">False Friends proves the two accept exactly the same strings, or finds the shortest string that splits them. Type anything: the real engines in this page check every answer.</p>
+      <label for="pattern">Regular expression</label>
+      <textarea id="pattern" rows="1" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="compares"></textarea>
+      <p id="compares" class="compares">
+        Compared as
+        <select id="python" aria-label="Python version"></select>
+        <code id="python-call">re.search(pattern, text)</code> against JavaScript&rsquo;s <code id="js-call">new RegExp(pattern, "u").test(text)</code>, for every possible string.
+      </p>
+    </form>
+    <figure class="readings working" id="readings" aria-hidden="true"></figure>
+  </div>
+  <nav class="fool" aria-label="Try to fool it">
+    <h2 class="small-heading">Try to fool it</h2>
+    <ul id="fool" class="fool-list"></ul>
+  </nav>
 </header>
 
+<main>
+<div class="side">
   <form class="ask" onsubmit="return false">
-    <label for="pattern">Regular expression</label>
-    <textarea id="pattern" rows="1" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="compares"></textarea>
-    <p id="compares" class="compares">
-      Compared as
-      <select id="python" aria-label="Python version"></select>
-      <code id="python-call">re.search(pattern, text)</code> against JavaScript&rsquo;s <code id="js-call">new RegExp(pattern, "u").test(text)</code>, for every possible string.
-    </p>
     <details class="pair-box" id="pair-box">
     <summary>A different text for JavaScript <span id="pair-summary">off</span></summary>
     <p class="pair-intro">When a backend in Python and a frontend in JavaScript each write the same rule, put the JavaScript text here. The box above is then read only as Python.</p>
@@ -53,10 +70,10 @@
       <h2 class="small-heading">Start here: a 60-second tour</h2>
       <ol id="tour" class="tour-steps"></ol>
     </nav>
-    <nav class="quick" aria-label="Examples">
-      <h2 class="small-heading">Try</h2>
+    <details class="more-examples">
+      <summary>More examples</summary>
       <ul id="examples" class="examples"></ul>
-    </nav>
+    </details>
     <div class="hunt" role="group" aria-labelledby="hunt-heading">
       <h2 class="small-heading" id="hunt-heading">Hunt in the wild</h2>
       <div class="hunt-row">
