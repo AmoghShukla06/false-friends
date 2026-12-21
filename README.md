@@ -1,3 +1,7 @@
+<p align="center"><a href="https://amoghshukla06.github.io/false-friends/"><img width="100%" src="docs/screenshots/banner.png" alt="False Friends. Does this regex mean the same in Python and JavaScript? Proved the same for every string, or split by the shortest one. Beside it, the live page on ^\d+$: Python 3.14 matches U+0660 ARABIC-INDIC DIGIT ZERO and JavaScript does not, both confirmed live."></a></p>
+
+<p align="center"><b><a href="https://amoghshukla06.github.io/false-friends/docs/video/false-friends-explainer.mp4">Watch the explainer (2:25)</a></b> &nbsp;|&nbsp; <b><a href="https://amoghshukla06.github.io/false-friends/">Open the live demo</a></b> &nbsp;|&nbsp; <code>npm run judge</code></p>
+
 # False Friends
 
 Would your Python backend accept a value your JavaScript form rejects?
@@ -21,10 +25,11 @@ Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the short
 ![Python 3.12 to 3.15](docs/media/pythons.svg)
 ![Plain ASCII source](docs/media/ascii.svg)
 
-<a href="https://amoghshukla06.github.io/false-friends/#p=%5CS&python=3.14"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/page-dark.png">
-  <img width="100%" src="docs/screenshots/page-light.png" alt="The live page. It asks: does this regex mean the same in Python and JavaScript? For \S, the shortest string that splits them is U+001C (FS): Python 3.14 does not match it and JavaScript does, both confirmed live. Below, a row of inputs to try to fool it, the real SchemaStore edit first.">
-</picture></a>
+<a href="https://amoghshukla06.github.io/false-friends/#p=%5E%5Cd%2B%24&python=3.14"><img width="100%" src="docs/screenshots/demo.gif" alt="A recording of the live page. Typing ^\d+$ makes the two arms split on U+0660 ARABIC-INDIC DIGIT ZERO: Python 3.14 matches, JavaScript does not, both confirmed live. Then the real SchemaStore edit: the obvious repair is refused because JavaScript would now accept U+00A0."></a>
+
+Recorded on the live page: type `^\d+$` and the real engines split on U+0660; then the real SchemaStore edit, where the obvious repair is refused.
+
+<a href="https://amoghshukla06.github.io/false-friends/docs/video/false-friends-explainer.mp4"><img width="100%" src="docs/screenshots/video-card.png" alt="Watch the explainer: 2 minutes 25 seconds, narrated, subtitles in the video. Chapters: 0:03 a regex with two meanings; 0:20 why it matters; 0:33 85% of SchemaStore regexes differ; 0:53 Same, Different, or Refused; 1:09 the live page; 1:22 a real SchemaStore edit; 1:35 the wrong repair, refused; 1:50 why trust it; 2:11 try it yourself."></a>
 
 Why trust the answers: [the evidence, each number with its record and its test](#why-the-answers-can-be-trusted).
 

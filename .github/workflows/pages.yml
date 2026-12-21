@@ -26,11 +26,12 @@ jobs:
       - uses: actions/checkout@v7
       - name: Stage the browser application and its local Python runtime
         run: |
-          mkdir -p _site/vendor _site/docs/media
+          mkdir -p _site/vendor _site/docs/media _site/docs/video
           cp -R index.html web src _site/
           cp -R vendor/pyodide _site/vendor/
           cp docs/media/favicon.svg docs/media/social-preview.png _site/docs/media/
           cp docs/census.json _site/docs/
+          cp docs/video/false-friends-explainer.mp4 _site/docs/video/
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
