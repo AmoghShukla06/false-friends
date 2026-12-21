@@ -170,3 +170,4 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `efd41a1` | 2026-12-21 20:50 | The mutation runner copies only git-tracked files, so a local run checks the same files as CI. |
 | `b151de5` | 2026-12-21 21:16 | The 56 mutants that survived the public CI mutation run: 45 now caught by pinned tests, 6 shown to change no answer, 5 open; all listed in docs/mutation-ci.json. |
 | `8976fd1` | 2026-12-21 21:21 | Scorecard recorded with the survivor tests: 1,156 checks passed, 0 failed, on commit beec395. |
+| `49e6593` | 2026-12-21 21:47 | The README opens with its headline evidence in one line, every figure from a committed record. |
