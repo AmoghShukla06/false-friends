@@ -49,11 +49,11 @@ Every solver budget counts work, never time: the same pattern, options and Pytho
 | Full state-pair walk | 25,000 states; 16,000,000 steps of work | [src/compare.js](../src/compare.js#L14) |
 | Second check and optional searches | 4,096 states; 4,000,000 steps of work | [src/compare.js](../src/compare.js#L22) |
 | Schema scan or schema diff | 5,000 distinct patterns analysed | [src/schema.js](../src/schema.js#L25) |
-| Forward matcher graph | 60,000 nodes; alphabet work 8,000,000 | [src/machine.js](../src/machine.js#L46) |
-| Reverse matcher graph | 12,000 vertices; 30,000,000 work steps | [src/backward.js](../src/backward.js#L40) |
+| Forward matcher graph | 60,000 nodes; alphabet work 8,000,000 | [src/machine.js](../src/machine.js#L52) |
+| Reverse matcher graph | 12,000 vertices; 30,000,000 work steps | [src/backward.js](../src/backward.js#L52) |
 | Whole JSON Schema | 20 MiB, depth 256, 20,000 pattern occurrences | [src/schema.js](../src/schema.js#L19) |
 | Live engine call | 1,500 ms per check | [src/engine-timeout.js](../src/engine-timeout.js#L5) |
-| Browser proof workers (candidate, translate) | 15 s outer budget | [web/candidate-box.js](../web/candidate-box.js#L12), [web/translate-box.js](../web/translate-box.js#L13) |
+| Browser proof workers (candidate, translate) | 15 s outer budget | [web/candidate-box.js](../web/candidate-box.js#L18), [web/translate-box.js](../web/translate-box.js#L13) |
 | Evidence replay (`replay.mjs`) | 10,000 cases; 10 s JS timeout; 30 s Python timeout | [tools/replay.mjs](../tools/replay.mjs#L25) |
 
 Timing figures and timed tests (Python oracle 120 s, README subprocess 5 s, 2,000 ms proof budget) assume an otherwise idle machine; running suites concurrently can make a timed check fail without any wrong answer.
