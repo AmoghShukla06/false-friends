@@ -3,11 +3,17 @@
 Would your Python backend accept a value your JavaScript form rejects?
 Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the shortest counterexample, test a rewrite, and prove it preserves the JavaScript rule.
 
-[Try it live](https://amoghshukla06.github.io/false-friends/#p=%5E%5Cd%2B%24&python=3.14) | [How the proof works](docs/GUIDE.md#the-proof-lookaheads-and-the-second-search) | [CI recipe](docs/GUIDE.md#ci-recipe-copy-paste) | [Limits](docs/LIMITS.md) | [Threats](docs/THREATS.md)
+| Start here | |
+|---|---|
+| **Live demo, no install** | **[Open False Friends](https://amoghshukla06.github.io/false-friends/)** and press the seven-step tour. Straight to a stop: [a false friend, `^\d+$`](https://amoghshukla06.github.io/false-friends/#p=%5E%5Cd%2B%24&python=3.14), [a hand-written fix, refused](https://amoghshukla06.github.io/false-friends/#p=%5E%40%5Cw%2B%24&python=3.14&fix=%5E%40%5Cw%2B%28%3F%21%5B%5Cs%5CS%5D%29), [the Regression Lab](https://amoghshukla06.github.io/false-friends/#regression-lab). Real CPython runs in your browser (Pyodide), so **Run the challenge** tests every proof against both engines. |
+| **Judge it from a terminal** | `git clone https://github.com/AmoghShukla06/false-friends && cd false-friends && npm run judge`: 12 fresh checks in about 7 s on Node 22 or newer, nothing to install. Then follow [Judging in five minutes](#judging-in-five-minutes). |
+| **Evidence** | [Scorecard](docs/scorecard.json), [SchemaStore census](docs/census.md), [composed attacks](docs/attack.json), [held-out attack](docs/heldout.json) and its [protocol](docs/heldout-protocol.md), [exhaustive check](docs/exhaustive.json), [mutation matrix](docs/mutants.json), [repair benchmark](docs/repair-benchmark.json), and the [release manifest](docs/release.json) that pins each one to its commit. |
+| **How it works** | [The proof](docs/GUIDE.md#the-proof-lookaheads-and-the-second-search), [CI recipe](docs/GUIDE.md#ci-recipe-copy-paste), [Limits](docs/LIMITS.md), [Threats](docs/THREATS.md), [Build log](docs/BUILD_LOG.md), [How AI tools were used](#how-ai-tools-were-used). |
 
 **Discipline: Precision** | Code Olympics Winter Championship 2026 | Node 22+, no install, Python 3.12 to 3.15 optional. Run `npm start` to explore or `npm run verify` to check.
 
 [![Test workflow](https://github.com/AmoghShukla06/false-friends/actions/workflows/test.yml/badge.svg)](https://github.com/AmoghShukla06/false-friends/actions/workflows/test.yml)
+[![Live demo on GitHub Pages](https://github.com/AmoghShukla06/false-friends/actions/workflows/pages.yml/badge.svg)](https://amoghshukla06.github.io/false-friends/)
 ![Node 22 or newer](docs/media/node.svg)
 ![Zero npm dependencies](docs/media/packages.svg)
 ![Python 3.12 to 3.15](docs/media/pythons.svg)
@@ -28,7 +34,7 @@ Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the short
 
 **A held-out attack, its seeds and rules committed (`e06b8cd`) before it first ran, then re-run unchanged on the release code: 20,000 new cases over 5 never-used seeds and Python 3.12 to 3.15, 0 contradicted. 16,849 verdicts, 1,171 proved fixes and 14,174 translations agreed in the real engines; 577 claims on 9 distinct patterns (mostly empty alternatives inside nested repeats, such as `^(?:(|a)+)+$`) stayed unchecked because a real engine backtracked past its time limit (Python 3 s; JavaScript 1.5 s, once), each listed with its reason. The first run also had 0 contradicted (579 unchecked).** [Protocol](docs/heldout-protocol.md) | [Record](docs/heldout.json)
 
-**Judging in five minutes**
+### Judging in five minutes
 
 1. `npm run judge` runs 12 fresh checks in about 7 s: a real census difference with its shortest witness checked natively, a proved fix and a refused one, a sabotaged model caught and its failing pattern shrunk, planted false claims rejected, tampered evidence rejected, an unsupported pattern refused by name, the fixed comment-parsing false SAME, three hand-written fixes of a real handle rule where each proof catches one the other passes, and a regression between two versions of a date rule caught and repaired. `npm run verify` runs the full scorecard and ends `RESULT: ok` (or `npm test` for `fail 0`). No install, no build.
 2. `npm start`, open [localhost:8080](http://localhost:8080/) and follow the seven-step tour (**A false friend**, **The proved fix**, **Two proofs, three tries**, **Two projects, one rule**, **Break the model**, **Hunt in the wild**, **Regression lab**); after step 7, click **1. A false friend** and press **Python's meaning, in JavaScript** under **Translate**.
