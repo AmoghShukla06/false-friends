@@ -141,3 +141,7 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `3cde1bb` | 2026-12-21 16:57 | The story of the build, in eight chapters (`docs/STORY.md`), linked from the README and the page header. |
 | `c11b7d7` | 2026-12-21 17:03 | Every README image in the page's light palette: diagrams recoloured from the generator's own output, checked by a test. |
 | `aebb823` | 2026-12-21 17:03 | The story of the build as a page on the live site (`story.html`), with the video and a live check on every chapter. |
+| `f4a3823` | 2026-12-21 17:14 | The original four behaviours and three distinguishing tests, with an exhaustive minimality check and portable exports. |
+| `068f8ed` | 2026-12-21 18:21 | A partial mutation experiment records outcomes in three proof files, including timeouts. |
+| `fc5a6d6` | 2026-12-21 18:40 | The planted portable exception, five-case exports, and a regression test generated from an independently replayed witness. Optimized Python exports explicitly raise on mismatches. |
+| `0638e1a` | 2026-12-21 18:50 | Main-page challenge presets, real CPython browser replay, narrow-screen comparison, stale-view reset, native boundary checks and `npm run challenge`. |
