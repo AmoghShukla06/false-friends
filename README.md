@@ -20,7 +20,7 @@ Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the short
 
 | At a glance | Result | Record |
 |---|---|---|
-| Tests | 1,125 tests in 40 files, 0 failures, from one command: `npm test` | [scorecard](docs/scorecard.json) |
+| Tests | 1,130 tests in 40 files, 0 failures, from one command: `npm test` | [scorecard](docs/scorecard.json) |
 | Coverage of `src/` | 97.5% lines, 91.7% branches, 98.4% functions | [coverage](docs/coverage.json) |
 | Held-out attack, committed before it ran | 20,000 generated cases against real CPython and Node, 0 contradicted; claims the engines could not check are counted, not hidden | [held-out](docs/heldout.json) |
 | Exhaustive comparison | 8,929,245 pattern and string pairs, 0 wrong answers | [exhaustive](docs/exhaustive.json) |
@@ -109,7 +109,7 @@ The proof covers every Unicode scalar string in the stated profile. Both search 
 
 | From the repository root | What you should see | Time on a laptop |
 |---|---|---|
-| `npm run verify` | Scorecard table ending `RESULT: ok`, plus what it does not cover. | About 170 s live |
+| `npm run verify` | Scorecard table ending `RESULT: ok`, plus what it does not cover. | About 190 s live |
 | `npm test` | A summary with `fail 0`. Without Python, live-dependent checks (and full-only) are skipped. | About 110 s live, 45 s recorded, on Node 22 or 24 (`npm run judge` takes about 7 s) |
 | `npm start` | `False Friends is running at http://localhost:8080/  (Ctrl+C to stop)` | Under a second |
 
@@ -311,7 +311,7 @@ False Friends never guesses. See [exact versions and limits](docs/LIMITS.md) and
 
 ## Tests
 
-`npm test` runs the default suite (browser tests and full fuzz run separately; Node 22 or newer; 1125 tests across 40 files; [recorded scorecard](docs/scorecard.json) took 170.9 s live on commit `6924cd5`, `npm run verify`). Timing figures and timed tests assume an otherwise idle machine. Use `FALSE_FRIENDS_RECORDED=1 npm test` for recorded Python answers or `FALSE_FRIENDS_PYTHON=3.12 npm test` for one installed version. Full inventory (20 numbered tests and supporting suites): [docs/GUIDE.md](docs/GUIDE.md#test-inventory). Browser key after `npm start`: [localhost:8080/test/browser.html](http://localhost:8080/test/browser.html).
+`npm test` runs the default suite (browser tests and full fuzz run separately; Node 22 or newer; 1130 tests across 40 files; [recorded scorecard](docs/scorecard.json) took 187.3 s live on commit `beec395`, `npm run verify`). Timing figures and timed tests assume an otherwise idle machine. Use `FALSE_FRIENDS_RECORDED=1 npm test` for recorded Python answers or `FALSE_FRIENDS_PYTHON=3.12 npm test` for one installed version. Full inventory (20 numbered tests and supporting suites): [docs/GUIDE.md](docs/GUIDE.md#test-inventory). Browser key after `npm start`: [localhost:8080/test/browser.html](http://localhost:8080/test/browser.html).
 
 ## Main decisions
 
