@@ -69,7 +69,7 @@ The proof covers every Unicode scalar string in the stated profile. Both search 
 | From the repository root | What you should see | Time on a laptop |
 |---|---|---|
 | `npm run verify` | Scorecard table ending `RESULT: ok`, plus what it does not cover. | About 210 s live |
-| `npm test` | A summary with `fail 0`. Without Python, live-dependent checks (and full-only) are skipped. | About 50 s live, 40 s recorded, on Node 22 or 24 (`npm run judge` takes about 7 s) |
+| `npm test` | A summary with `fail 0`. Without Python, live-dependent checks (and full-only) are skipped. | About 110 s live, 45 s recorded, on Node 22 or 24 (`npm run judge` takes about 7 s) |
 | `npm start` | `False Friends is running at http://localhost:8080/  (Ctrl+C to stop)` | Under a second |
 
 <picture>
