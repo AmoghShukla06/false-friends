@@ -156,6 +156,14 @@ async function worker(queue, results) {
   rmSync(dir, { recursive: true, force: true });
 }
 
+/** The "i/k" of --shard, as numbers. */
+function shardOf(args) {
+  const [i, k] = args[args.indexOf('--shard') + 1].split('/').map(Number);
+  const valid = Number.isInteger(i) && Number.isInteger(k) && i >= 0 && i < k;
+  if (!valid) throw new Error('--shard takes i/k with 0 <= i < k');
+  return [i, k];
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const all = FILES.flatMap(sites);
@@ -166,7 +174,15 @@ async function main() {
   const n = Number(args[args.indexOf('--sample') + 1]) || 200;
   const jobs = Number(args[args.indexOf('--jobs') + 1]) || 4;
   const skip = args.includes('--skip') ? Number(args[args.indexOf('--skip') + 1]) : 0;
-  const queue = sample(all, n).slice(skip); // --skip resumes a stopped run
+  // --retest <file> runs only the sites it lists, one "file:line from to" per line, such as the
+  // timeouts of an earlier run; its report goes to docs/mutation-timeouts.json.
+  const listFile = args.includes('--retest') ? args[args.indexOf('--retest') + 1] : null;
+  const wanted = listFile ? new Set(readFileSync(listFile, 'utf8').split(/\r?\n/).filter(Boolean)) : null;
+  const queue = wanted ? all.filter((s) => wanted.has(`${s.file}:${s.line} ${s.from} ${s.to}`))
+    : sample(all, n).slice(skip) // --skip resumes a stopped run
+      // --shard i/k keeps every k-th site from the i-th, so k CI jobs split one sample between them.
+      .filter((_, index) => !args.includes('--shard') || index % shardOf(args)[1] === shardOf(args)[0]);
+  if (wanted) console.log(`retesting ${queue.length} of ${wanted.size} listed sites`);
   const results = [];
   const started = Date.now();
   const baselineResult = await baseline();
@@ -187,7 +203,9 @@ async function main() {
     survivors: results.filter((r) => r.outcome === 'survived')
       .map(({ file, line, from, to }) => ({ file, line, from, to })),
   };
-  writeFileSync(join(root, 'docs', 'mutation-retest.json'), JSON.stringify(report, null, 2) + '\n');
+  const shard = args.includes('--shard') ? '-shard-' + shardOf(args).join('-of-') : '';
+  const out = wanted ? 'mutation-timeouts.json' : 'mutation-retest' + shard + '.json';
+  writeFileSync(join(root, 'docs', out), JSON.stringify(report, null, 2) + '\n');
   console.log(`detected ${report.killed + report.killedByFullSuite} of ${report.sampled} attempts, `
     + `${report.survived} survived, ${report.timeout} timed out, `
     + `${report.runnerError + report.unclassified} unresolved`);

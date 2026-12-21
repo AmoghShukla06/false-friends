@@ -1,0 +1,38 @@
+# Mechanical mutation testing of the proof core, in public. Each of six jobs takes every sixth site of
+# the same evenly spaced 300-site sample (test/support/mutation.mjs), flips one operator or literal in a
+# scratch copy, and runs the tests against it. The job summary gives the counts; the per-shard reports
+# are attached to the run.
+name: mutants
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shard:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Mutants in shard ${{ matrix.shard }} of 6
+        env:
+          FALSE_FRIENDS_RECORDED: '1'
+        run: |
+          node test/support/mutation.mjs --sample 300 --shard ${{ matrix.shard }}/6 --jobs 2 | tee mutants.log
+          echo "### Shard ${{ matrix.shard }} of 6" >> "$GITHUB_STEP_SUMMARY"
+          tail -n 1 mutants.log >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutants-shard-${{ matrix.shard }}
+          path: docs/mutation-retest-shard-*.json
