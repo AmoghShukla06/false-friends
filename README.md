@@ -21,10 +21,10 @@ Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the short
 ![Python 3.12 to 3.15](docs/media/pythons.svg)
 ![Plain ASCII source](docs/media/ascii.svg)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.svg">
-  <img width="100%" src="docs/media/hero-light.svg" alt="^\d+$ is a false friend. The string 0 matches in both languages. U+0660 ARABIC-INDIC DIGIT ZERO matches in Python 3.14 and not in JavaScript: the shortest string that splits them. 0 followed by a newline also matches only in Python. The portable rewrite ^[0-9]+(?![\s\S]) is SAME, proved for every string by two search methods.">
-</picture>
+<a href="https://amoghshukla06.github.io/false-friends/#p=%5CS&python=3.14"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/page-dark.png">
+  <img width="100%" src="docs/screenshots/page-light.png" alt="The live page. It asks: does this regex mean the same in Python and JavaScript? For \S, the shortest string that splits them is U+001C (FS): Python 3.14 does not match it and JavaScript does, both confirmed live. Below, a row of inputs to try to fool it, the real SchemaStore edit first.">
+</picture></a>
 
 Why trust the answers: [the evidence, each number with its record and its test](#why-the-answers-can-be-trusted).
 
@@ -63,6 +63,11 @@ Inputs over 4,096 characters and over 64 nested groups stop as `UNDECIDED` (exit
 </details>
 
 ## Try it in 60 seconds
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.svg">
+  <img width="100%" src="docs/media/hero-light.svg" alt="^\d+$ is a false friend. The string 0 matches in both languages. U+0660 ARABIC-INDIC DIGIT ZERO matches in Python 3.14 and not in JavaScript: the shortest string that splits them. 0 followed by a newline also matches only in Python. The portable rewrite ^[0-9]+(?![\s\S]) is SAME, proved for every string by two search methods.">
+</picture>
 
 The proof covers every Unicode scalar string in the stated profile. Both search directions share a reader. A separate check ([`tools/native-check.mjs`](tools/native-check.mjs)) runs the original patterns directly in Python and JavaScript on every string up to length four over the named characters. It can disprove a result. It cannot prove agreement beyond that set.
 
@@ -250,7 +255,7 @@ Run `node src/cli.js --runtimes '^\d+$'` (or `--versions`) for the fewest inputs
 | The scorecard covers every test file and fails any section with zero checks. | [Scorecard](tools/verify.mjs) | [a section with zero checks fails the report](test/verify.test.js) | Live checks require installed Pythons. |
 | Every file reachable from `index.html` and `web/` is copied by the Pages workflow. | [Pages workflow](.github/workflows/pages.yml) | [every reference reachable from index.html and web/ exists and is copied by pages.yml](test/pages.test.js) | Does not run the browser itself. |
 | No hand-written test string splits a pattern proved SAME, and benchmark numbers rerun. | [Benchmark](tools/benchmark.mjs) | [benchmark: run again in the real engines, it gives the stored numbers](test/benchmark.test.js) | Three fixed lists; needs Python 3.14 to rerun. |
-| Every image in this README is drawn from the tool's own output. | [Image generator](tools/make-media.mjs) | [every image in docs/media is drawn from the current tool output](test/readme.test.js) | Calculated with Python 3.14 rules. |
+| Every diagram in this README is drawn from the tool's own output; the two images of the page are screenshots of it. | [Image generator](tools/make-media.mjs) | [every image in docs/media is drawn from the current tool output](test/readme.test.js) | Calculated with Python 3.14 rules. |
 | Project text uses printable ASCII, tabs and LF. | [File selection](test/plain-source.test.js) | [every source, test, table and recorded file is plain ASCII with no invisible characters](test/plain-source.test.js) | Vendored files and binary assets excluded. |
 | A translation is printed only after source and translation are proved equal and checked live. | [Translator](src/translate.js) | [the second proof: pair mode calls each source and its translation SAME](test/translate.test.js) | Pair mode shares the parser/search; asymmetric options checked live. 300 fuzz patterns both ways (3,000 with `--full`: last run 3,732 translations, 0 disagreements). |
 | No translation is guessed: a feature without a proved form is refused by name. | [Translator](src/translate.js) | [a feature with no proved translation is refused by name, never guessed](test/translate.test.js) | Exact classes over 4,096 characters are refused as too long to prove. |
