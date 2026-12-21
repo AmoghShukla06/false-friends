@@ -159,3 +159,7 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `69dc274` | 2026-12-21 19:29 | Integrated live scorecard recorded and the release manifest pinned to the refreshed evidence. |
 | `e068203` | 2026-12-21 19:50 | README opens with what is proved and a table of the evidence; the explainer re-cut to 2:30 with aligned highlights and the three tests worth keeping. |
 | `b3ed81c` | 2026-12-21 19:52 | README opening reordered: badges, what is proved, the evidence table and where to start come first; the worked examples move to Real examples. |
+| `6b32df4` | 2026-12-21 19:57 | The exported Node replay compares real paths, so it runs from a macOS temp folder; the README lists every independent engine. |
+| `a590b6a` | 2026-12-21 19:59 | Coverage recorded with every test passing. |
+| `6924cd5` | 2026-12-21 20:03 | Version 1.0.0; the README quotes the new coverage record. |
+| `ed5394e` | 2026-12-21 20:07 | Scorecard recorded on version 1.0.0: 1,151 checks passed, 0 failed. |
