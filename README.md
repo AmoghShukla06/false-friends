@@ -224,6 +224,8 @@ The linter flags one SAME pattern in four and gives neither a witness nor a fix.
 
 Run `node src/cli.js --runtimes '^\d+$'` (or `--versions`) for the fewest inputs separating JavaScript and Python 3.12 to 3.15. [Method in the guide](docs/GUIDE.md#every-runtime-at-once-the-method)
 
+**Mutation testing.** [test/support/mutation.mjs](test/support/mutation.mjs) flips operators and literals in the proof core, one at a time, each in its own copy of the repository, and runs the tests against it. In a partial run of an evenly spaced sample (175 mutants in `parse.js`, `charset.js` and `machine.js`), the tests caught all 175: [docs/mutation.json](docs/mutation.json). The other files were not reached in that run.
+
 ## Claims and proof
 
 | Claim | Where in the code | Test that proves it | Limit |

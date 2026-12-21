@@ -1,0 +1,15 @@
+{
+  "note": "Partial run: stopped after the mutants below, of an evenly spaced sample of 300 of the 850 sites. Survivors are listed unclassified.",
+  "sites": 850,
+  "run": 175,
+  "filesReached": [
+    "parse.js",
+    "charset.js",
+    "machine.js"
+  ],
+  "killed": 120,
+  "killedByFullSuite": 42,
+  "timeout": 13,
+  "survived": 0,
+  "survivors": []
+}
