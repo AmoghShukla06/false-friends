@@ -11,13 +11,13 @@ import { candidateBox } from './candidate-box.js';
 import { appliesTo } from './keep-tests.js';
 import { keepTestsPanel } from './keep-tests-panel.js';
 
-export function fixSection(result, names) {
+export function fixSection(result, names, getPython) {
   const section = el('section', 'fix');
   section.append(el('h3', null, 'Portable version'));
   const { fix } = result;
   if (!fix) {
     section.append(el('p', null, `None is offered. ${result.noFix ?? ''}`.trim()));
-    if (result.javascriptLoads) section.append(candidateBox(result));
+    if (result.javascriptLoads) section.append(candidateBox(result, getPython));
     return section;
   }
   const py = `Python ${result.python}`;
@@ -65,7 +65,7 @@ export function fixSection(result, names) {
       ? `Confirmed live on ${live.checked} strings: both engines agree, and JavaScript answers as before.`
       : `Checked live in JavaScript on ${live.checked} strings; Python is still to come.`));
   }
-  section.append(candidateBox(result));
+  section.append(candidateBox(result, getPython));
   // The real SchemaStore edit: which three inputs to keep as regression tests (keep-tests-panel.js).
   if (appliesTo(result) && !nonDefault(result.options)) section.append(keepTestsPanel());
   return section;

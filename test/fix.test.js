@@ -295,7 +295,7 @@ test('a hand-written fix whose proof cannot finish is UNDECIDED, never REFUSED, 
 import { smallestSuite, confusedPairs, MAX_ROWS } from '../web/minimal-suite.js';
 import { proofWord, safeWord } from '../web/candidate-box.js';
 import { PATTERNS, javascriptTests, pythonTests } from '../web/keep-tests.js';
-import { plantedCandidate, regressionTest, challengeRows } from '../web/hidden-regression.js';
+import { plantedCandidate, regressionTest, challengeRows, replayChallenge } from '../web/hidden-regression.js';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -455,11 +455,30 @@ test('witness export preserves accepted and rejected inputs and withdraws unveri
   for (const [original, candidate, expected] of [
     [PATTERNS.new, plantedCandidate(32), false],
     [raw`^(\d+(?:\.\d+)?)(ms|s|m)?$`, raw`^[0-9]+s(?![\s\S])`, true],
+    [raw`^a?$`, raw`^a(?![\s\S])`, true],
   ]) {
     const report = replay(judgeCandidate(original, candidate, { python: '3.14' }));
     assert.equal(report.live.original, expected);
     assert.equal(runExport('regression.mjs', regressionTest(report), process.execPath, []).status, 0);
     assert.notEqual(runExport('regression.mjs', regressionTest(report, candidate), process.execPath, []).status, 0);
     assert.equal(regressionTest({ ...report, live: { ...report.live, suggested: null } }), null);
+    assert.equal(regressionTest({ ...report, live: { ...report.live,
+      original: !expected, candidate: expected, suggested: !expected } }), null);
   }
+});
+
+test('five-case replay checks every Python answer and rejects a single wrong answer', async () => {
+  const report = replay(judgeCandidate(PATTERNS.new, plantedCandidate(32), { python: '3.14' }));
+  const challenge = challengeRows(report);
+  const expected = [0, 1, 3, 4, 2];
+  let calls = 0;
+  // Each call uses a single column across all five rows.
+  const python = { check: async (_pattern, inputs) => {
+    const column = expected[calls++];
+    return { loads: true, results: inputs.map((_, row) => [...challenge.rows, challenge.added][row].answers[column]) };
+  } };
+  assert.deepEqual(await replayChallenge(python, challenge, report), { ok: true });
+  assert.equal(calls, 5);
+  const wrong = { check: async () => ({ loads: true, results: Array(5).fill(false) }) };
+  assert.match((await replayChallenge(wrong, challenge, report)).reason, /old rule/);
 });

@@ -10,6 +10,10 @@ import { BEHAVIOURS, INPUTS, CONTROL, JS_PATTERNS, javascriptTests, pythonTests 
 
 let built = null;
 
+export function resetKeepTestsPanel() {
+  built = null;
+}
+
 /** The panel, built once and reused across redraws, so removed inputs stay removed. */
 export function keepTestsPanel() {
   built ??= build();

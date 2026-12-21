@@ -182,6 +182,22 @@ test('planted 32-space exception escapes every scalar in JavaScript but changes 
   assert.equal(regex.test('A'), true);
 });
 
+test('planted 32-space exception has matching native Python and JavaScript boundaries', {
+  skip: LIVE ? false : 'needs a live Python',
+}, () => {
+  const planted = LINUTIL.repair + '|^\\x20{32}(?![\\s\\S])';
+  const strings = [' '.repeat(31), ' '.repeat(32), ' '.repeat(33), '\n' + ' '.repeat(32),
+    ' '.repeat(32) + '\n', '\t' + ' '.repeat(31), '\u00a0' + ' '.repeat(31), 'A', ''];
+  const [install] = findPythons(VERSION);
+  const source = 'import json,re,sys\np,s=json.load(sys.stdin)\nprint(json.dumps([bool(re.search(p,x)) for x in s]))';
+  const args = [...install.args, '-X', 'utf8', '-I', '-c', source];
+  const input = JSON.stringify([planted, strings]);
+  const py = JSON.parse(execFileSync(install.command, args, { encoding: 'utf8', input }));
+  const js = strings.map(text => new RegExp(planted, 'u').test(text));
+  assert.deepEqual(js, [false, true, false, false, false, false, false, true, false]);
+  assert.deepEqual(py, js);
+});
+
 // Which tests to keep (web/keep-tests.js). Every pattern here is one character class under unanchored
 // search, so a string's answers are the OR of its characters' answers, and the empty string is rejected
 // by all. The answers of every scalar, read from the real engines, therefore settle every string.

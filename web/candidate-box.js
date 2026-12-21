@@ -10,8 +10,8 @@ import { showString } from '../src/format.js';
 import { el } from './dom.js';
 import { isCurrent } from '../src/freshness.js';
 import { nonDefault } from '../src/options.js';
-import { appliesTo, BEHAVIOURS, javascriptTests, pythonTests } from './keep-tests.js';
-import { plantedCandidate, witnessLabel, regressionTest, challengeRows } from './hidden-regression.js';
+import { appliesTo, javascriptTests, pythonTests } from './keep-tests.js';
+import { plantedCandidate, witnessLabel, regressionTest, challengeRows, replayChallenge } from './hidden-regression.js';
 import { confusedPairs, smallestSuite } from './minimal-suite.js';
 import { copy } from './fix-panel.js';
 
@@ -38,8 +38,14 @@ export function clearCandidate() {
   clearRequested = true;
 }
 
+/** A new main-pattern request invalidates the old worker and cached verdict. */
+export function resetCandidateView() {
+  current?.stop();
+  current = null;
+}
+
 /** The box for this answer; the same element for as long as the pattern, version and options stay. */
-export function candidateBox(result) {
+export function candidateBox(result, getPython) {
   const key = JSON.stringify([result.pattern, result.python, result.options]);
   if (current?.key === key) {
     if (tries?.pattern === result.pattern) current.showTries(tries.attempts);
@@ -55,12 +61,12 @@ export function candidateBox(result) {
   }
   current?.stop();
   clearRequested = false;
-  current = { key, ...build(result) };
+  current = { key, ...build(result, getPython) };
   if (tries?.pattern === result.pattern) current.showTries(tries.attempts);
   return current.node;
 }
 
-function build(result) {
+function build(result, getPython) {
   const box = el('form', 'candidate');
   box.noValidate = true;
   box.append(el('h4', null, 'Try your own fix'));
@@ -103,7 +109,8 @@ function build(result) {
     own.onmessage = ({ data }) => {
       if (!isCurrent(mine, runId)) return;
       stop();
-      out.replaceChildren(...(data.error ? [el('p', 'note', data.error)] : verdict(data.report, use, result.options)));
+      const nodes = data.error ? [el('p', 'note', data.error)] : verdict(data.report, use, result.options, getPython);
+      out.replaceChildren(...nodes);
       if (data.report) table.record(data.report);
     };
     const { pattern: original, python, options: config } = result;
@@ -129,7 +136,6 @@ function build(result) {
   });
   // Editing the text withdraws its verdict and stops its check: an old "Accepted" never sits by new text.
   field.addEventListener('input', () => {
-    if (!out.hasChildNodes() && worker === null) return;
     stop();
     out.replaceChildren(el('p', 'note', 'Edited: press Check my fix to prove this version.'));
   });
@@ -212,7 +218,7 @@ function triesTable() {
   return { node, record };
 }
 
-function verdict(report, use, options) {
+function verdict(report, use, options, getPython) {
   // The same labels as the CLI: a pattern that cannot be compared yet, or a proof that did not
   // finish, is not a refused fix.
   const unsure = { 'not-supported': 'Not supported', undecided: 'Undecided' }[report.originalVerdict]
@@ -247,7 +253,7 @@ function verdict(report, use, options) {
         nodes.push(el('p', 'note', `Discovered input: ${witnessLabel(report.live.witness)}. `
           + 'The copied Node test expects the original JavaScript answer.'), button, code);
         const challenge = challengeRows(report);
-        if (challenge) nodes.push(challengePanel(challenge, report));
+        if (challenge) nodes.push(challengePanel(challenge, report, getPython));
       }
     }
   }
@@ -262,12 +268,13 @@ function verdict(report, use, options) {
   return nodes;
 }
 
-function challengePanel({ rows, added }, report) {
+function challengePanel({ rows, added }, report, getPython) {
   const section = el('section', 'keep-tests');
   section.append(el('h4', null, 'A new behaviour defeats the minimum suite'));
-  const table = el('table', 'keep-table');
+  const table = el('table', 'keep-table challenge-table');
   const head = el('tr');
-  for (const label of ['Input', ...BEHAVIOURS.map(b => b.name), 'Planted repair']) head.append(el('th', null, label));
+  const labels = ['Old rule', 'Python edit', 'JS / proved repair', 'Hand repair', 'Planted repair'];
+  for (const label of ['Input', ...labels]) head.append(el('th', null, label));
   const thead = el('thead');
   thead.append(head);
   const body = el('tbody');
@@ -295,9 +302,11 @@ function challengePanel({ rows, added }, report) {
     for (const row of shown) {
       const tr = el('tr');
       tr.append(el('th', null, row.name));
-      for (const answer of row.answers) {
+      for (const [index, answer] of row.answers.entries()) {
         const word = answer ? 'accepts' : 'rejects';
-        tr.append(el('td', word, word));
+        const cell = el('td', word, word);
+        cell.dataset.label = labels[index];
+        tr.append(cell);
       }
       body.append(tr);
     }
@@ -317,6 +326,40 @@ function challengePanel({ rows, added }, report) {
     'Exactly this string is added by the planted anchored branch. Every separating suite needs it, '
     + 'plus at least three inputs for the original four behaviours. Python column uses the verified '
     + 'recorded profile; other columns use JavaScript.'));
+  addLiveReplay(section, { rows, added }, report, getPython, exports, toggle);
   draw();
   return section;
+}
+
+function addLiveReplay(section, challenge, report, getPython, exports, toggle) {
+  const button = el('button', 'check', 'Replay all five in real Python');
+  button.type = 'button';
+  const status = el('p', 'note');
+  status.setAttribute('aria-live', 'polite');
+  button.addEventListener('click', async () => {
+    const python = getPython?.();
+    if (!python || python.minor !== '3.14') {
+      status.textContent = 'Python 3.14 is unavailable right now. Recorded answers remain labelled. Try again.';
+      return;
+    }
+    button.disabled = true;
+    status.textContent = 'Running the old rule, edit, hand repair, planted repair and suggested repair...';
+    try {
+      const replay = await replayChallenge(python, challenge, report);
+      if (!section.isConnected) return;
+      if (!replay.ok) {
+        status.textContent = 'Live disagreement: ' + replay.reason + '. Five-case exports withdrawn.';
+        toggle.disabled = true;
+        exports.replaceChildren();
+      } else {
+        status.textContent = `${python.name}: 25/25 live answers agree with the expected results. `
+          + 'The suggested repair passes all five regression checks.';
+      }
+    } catch {
+      status.textContent = 'Python did not finish the replay. Recorded answers remain labelled. Try again.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+  section.append(button, status);
 }

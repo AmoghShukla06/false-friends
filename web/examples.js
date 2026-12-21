@@ -1,4 +1,5 @@
 // Ready-made examples for the page. Each one shows something different.
+import { plantedCandidate } from './hidden-regression.js';
 const raw = String.raw;
 
 // The official SemVer pattern, numbered-groups version, from semver.org.
@@ -69,7 +70,10 @@ export const EXAMPLES = [
 // The row under the question at the top: inputs a sceptical visitor tries first. Some split the
 // languages, some are proved the same, and some must be refused by name rather than guessed.
 export const FOOL = [
+  { label: 'Find the hidden regression', pattern: raw`\S`, candidate: plantedCandidate(32) },
   { label: 'A real SchemaStore edit, and a wrong fix', pattern: String.raw`\S`, candidate: String.raw`[^\t-\r ]` },
+  { label: 'AVA timeout: keep zero valid', pattern: raw`^(\d+(?:\.\d+)?)(ms|s|m)?$`,
+    candidate: raw`^[0-9]+s(?![\s\S])` },
   { label: 'Digits', pattern: String.raw`^\d+$` },
   { label: 'End of the line', pattern: '^[a-z]+$' },
   { label: 'A word boundary', pattern: String.raw`\bcat\b` },

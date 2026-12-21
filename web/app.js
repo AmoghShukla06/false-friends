@@ -16,7 +16,8 @@ import { el } from './dom.js';
 import { isCurrent } from '../src/freshness.js';
 import { setUpSchemaPanel } from './schema-panel.js';
 import { setUpRegressionLab, REGRESSION_DEFAULT } from './regression-lab.js';
-import { presetCandidate, presetAttempts, clearCandidate } from './candidate-box.js';
+import { presetCandidate, presetAttempts, clearCandidate, resetCandidateView } from './candidate-box.js';
+import { resetKeepTestsPanel } from './keep-tests-panel.js';
 import { translateBox } from './translate-box.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -312,6 +313,8 @@ function changed({ now = false, keepAddress = false } = {}) {
   const mine = token;
   autoGrow();
   if (!keepAddress) writeAddress();
+  resetCandidateView();
+  resetKeepTestsPanel();
   // The old answer goes at once: it no longer describes what is in the box.
   answer.replaceChildren();
   answer.dataset.pattern = '';
@@ -452,13 +455,13 @@ function render(result, names = null) {
     ? [keepFocus.selectionStart, keepFocus.selectionEnd, keepFocus.selectionDirection]
     : null;
   lastDrawn = [result, names];
-  const entry = verdictEntry(result, names);
+  const getPython = () => (pythonState.state === 'ready' ? python : null);
+  const entry = verdictEntry(result, names, getPython);
   const source = result.pair ? null : huntSource(result.pattern);
   if (source) entry.prepend(source);
   // The verdict's reveal plays once per pattern, not again when the live checks redraw it.
   if (revealed !== token) entry.classList.add('arrive');
   revealed = token;
-  const getPython = () => (pythonState.state === 'ready' ? python : null);
   const lab = proofLab(result, { javascript, pythonEngine: getPython, waitForPython });
   if (lab) entry.append(lab);
   if (lab && labAction?.pattern === result.pattern) runLabAction(lab, labAction.action);

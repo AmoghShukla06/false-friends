@@ -17,6 +17,7 @@ export function regressionTest(report, pattern = report.suggested) {
   if (proof?.verdict !== 'different' || typeof proof.witness !== 'string'
     || live?.witness !== proof.witness || typeof live.original !== 'boolean'
     || typeof live.candidate !== 'boolean' || live.original === live.candidate
+    || live.original !== (proof.acceptedBy === 'original')
     || live.suggested !== live.original || !report.suggested) return null;
   return [
     "import assert from 'node:assert/strict';",
@@ -38,12 +39,38 @@ export function challengeRows(report) {
     || report.candidate !== plantedCandidate(witness.length)
     || report.proofs?.agree?.verdict !== 'same' || !regressionTest(report)) return null;
   const candidate = new RegExp(report.candidate, 'u');
-  const repair = new RegExp(PATTERNS.repair, 'u');
+  if (report.suggested !== PATTERNS.repair) return null;
+  const repair = new RegExp(report.suggested, 'u');
+  const old = new RegExp(PATTERNS.old, 'u');
+  const original = new RegExp(PATTERNS.new, 'u');
+  const tried = new RegExp(PATTERNS.tried, 'u');
   const rows = [...INPUTS, CONTROL].map(input => ({
     ...input, answers: [...input.answers, candidate.test(input.text)],
   }));
   const added = { text: witness, name: witnessLabel(witness), answers: [false, false, false, false, true] };
-  if (!rows.every(row => row.answers[2] === row.answers[4] && repair.test(row.text) === row.answers[2])
-    || repair.test(witness) || !candidate.test(witness)) return null;
+  const all = [...rows, added];
+  if (!rows.every(row => row.answers[2] === row.answers[4])
+    || !all.every(row => old.test(row.text) === row.answers[0] && original.test(row.text) === row.answers[2]
+      && repair.test(row.text) === row.answers[2] && tried.test(row.text) === row.answers[3])
+    || !candidate.test(witness)) return null;
   return { rows, added };
+}
+
+/** Re-run all five cases for each Python behaviour and the actual suggested repair. */
+export async function replayChallenge(python, { rows, added }, report) {
+  const cases = [...rows, added];
+  const inputs = cases.map(row => row.text);
+  for (const [pattern, column, label] of [
+    [PATTERNS.old, 0, 'old rule'], [PATTERNS.new, 1, 'Python edit'],
+    [PATTERNS.tried, 3, 'hand repair'], [report.candidate, 4, 'planted repair'],
+    [report.suggested, 2, 'suggested repair'],
+  ]) {
+    const answer = await python.check(pattern, inputs);
+    if (!answer.loads || answer.results?.length !== inputs.length) {
+      return { ok: false, reason: label + ' did not load or returned incomplete answers' };
+    }
+    const wrong = cases.findIndex((row, index) => answer.results[index] !== row.answers[column]);
+    if (wrong >= 0) return { ok: false, reason: label + ' on ' + cases[wrong].name };
+  }
+  return { ok: true };
 }

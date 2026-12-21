@@ -23,7 +23,7 @@ export const VERDICT_WORDS = {
 const NEVER = new Set(['backreferences']);
 
 /** The answer for one pattern, as an article: the pattern, the verdict, and its evidence. */
-export function verdictEntry(result, names = null) {
+export function verdictEntry(result, names = null, getPython) {
   const entry = el('article', `entry verdict-${result.verdict}`);
   if (result.pair) {
     const both = el('div', 'pair-heads');
@@ -34,7 +34,7 @@ export function verdictEntry(result, names = null) {
     entry.append(headword(result.pattern));
   }
   entry.append(el('p', 'verdict', VERDICT_WORDS[result.verdict]));
-  entry.append(...VERDICTS[result.verdict](result, `Python ${result.python}`, names));
+  entry.append(...VERDICTS[result.verdict](result, `Python ${result.python}`, names, getPython));
   for (const note of [...(result.notes ?? []), ...(result.live?.notes ?? [])]) entry.append(el('p', 'note', note));
   entry.append(liveLine(result));
   return entry;
@@ -54,13 +54,13 @@ const VERDICTS = {
     if (provedText(result)) nodes.push(el('p', 'proof', provedText(result)));
     return nodes;
   },
-  different(result, py, names) {
+  different(result, py, names, getPython) {
     const [winner, loser] = result.matchedBy === 'python' ? [py, 'JavaScript'] : ['JavaScript', py];
     const summary = `${winner} matches a string that ${loser} doesn't. No shorter string splits them.`;
     const nodes = [el('p', 'summary', summary)];
     if (provedText(result)) nodes.push(el('p', 'proof', provedText(result)));
     nodes.push(stringsTable(result, names));
-    if (!result.pair) nodes.push(fixSection(result, names));
+    if (!result.pair) nodes.push(fixSection(result, names, getPython));
     return nodes;
   },
   'wont-load'(result, py) {

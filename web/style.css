@@ -830,4 +830,18 @@ a.docs { font: 0.88rem var(--sans); white-space: nowrap; }
 .keep-export { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.8rem; }
 .keep-code { font-family: var(--mono); font-size: 0.8rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .keep-code:empty { display: none; }
+.candidate-challenge { padding: 0.9rem; margin: 0.8rem 0; border: 1px solid var(--rule); border-radius: 8px; }
+.candidate-challenge h5 { font-size: 1rem; margin: 0 0 0.35rem; }
+.candidate-challenge input { width: 5rem; margin-right: 0.5rem; }
+.candidate-challenge button { margin-top: 0.35rem; }
+.candidate-result { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .keep-table { display: block; overflow-x: auto; } }
+@media (max-width: 640px) {
+  .challenge-table { overflow: visible; }
+  .challenge-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .challenge-table tbody, .challenge-table tr { display: block; }
+  .challenge-table tr { padding: 0.45rem 0; border-bottom: 1px solid var(--rule); }
+  .challenge-table th, .challenge-table td { display: block; border: 0; padding: 0.22rem 0; }
+  .challenge-table td { display: flex; flex-wrap: wrap; gap: 0.2rem 0.5rem; justify-content: space-between; }
+  .challenge-table td::before { content: attr(data-label); font-weight: 400; }
+}
