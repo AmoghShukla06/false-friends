@@ -8,7 +8,7 @@ Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the short
 | **Live demo** | No install: **[open False Friends](https://amoghshukla06.github.io/false-friends/)** and press the seven-step tour. Straight to a stop: [a false friend, `^\d+$`](https://amoghshukla06.github.io/false-friends/#p=%5E%5Cd%2B%24&python=3.14), [a hand-written fix, refused](https://amoghshukla06.github.io/false-friends/#p=%5E%40%5Cw%2B%24&python=3.14&fix=%5E%40%5Cw%2B%28%3F%21%5B%5Cs%5CS%5D%29), [the Regression Lab](https://amoghshukla06.github.io/false-friends/#regression-lab). Real CPython runs in your browser (Pyodide), so **Run the challenge** tests every proof against both engines. |
 | **Judge it** | `git clone https://github.com/AmoghShukla06/false-friends && cd false-friends && npm run judge`: 12 fresh checks in about 7 s on Node 22 or newer, nothing to install. Then follow [Judging in five minutes](#judging-in-five-minutes). |
 | **Evidence** | [Scorecard](docs/scorecard.json), [SchemaStore census](docs/census.md), [composed attacks](docs/attack.json), [held-out attack](docs/heldout.json) and its [protocol](docs/heldout-protocol.md), [exhaustive check](docs/exhaustive.json), [mutation matrix](docs/mutants.json), [repair benchmark](docs/repair-benchmark.json), and the [release manifest](docs/release.json) that pins each one to its commit. |
-| **How it works** | [The proof](docs/GUIDE.md#the-proof-lookaheads-and-the-second-search), [CI recipe](docs/GUIDE.md#ci-recipe-copy-paste), [Limits](docs/LIMITS.md), [Threats](docs/THREATS.md), [Build log](docs/BUILD_LOG.md), [How AI tools were used](#how-ai-tools-were-used). |
+| **How it works** | [The proof](docs/GUIDE.md#the-proof-lookaheads-and-the-second-search), [CI recipe](docs/GUIDE.md#ci-recipe-copy-paste), [Limits](docs/LIMITS.md), [Threats](docs/THREATS.md), [Build log](docs/BUILD_LOG.md), [How AI tools were used](#how-ai-tools-were-used), [License (MIT)](LICENSE). |
 
 **Discipline: Precision** | Code Olympics Winter Championship 2026 | Node 22+, no install, Python 3.12 to 3.15 optional. Run `npm start` to explore or `npm run verify` to check.
 
@@ -269,3 +269,7 @@ Start reading here: [`src/parse.js`](src/parse.js) -> [`src/interior.js`](src/in
 ## How AI tools were used
 
 I used Claude Code for the first implementation, the tests, the engine work on real schema cases and the visual design. OpenAI Codex contributed the reverse matcher, lookaheads, options, legacy JavaScript, native verification, tests and documentation. Before kickoff I only planned and measured how the engines differ. All the code, tests and documentation here were written during the competition window, as the commit history shows; the bundled Pyodide is an unmodified third-party release. The recorded answers come from the real engines, and the [replay tool](tools/replay.mjs) lets anyone check exported examples independently.
+
+## License
+
+[MIT](LICENSE). The vendored Pyodide runtime in [`vendor/pyodide`](vendor/pyodide) keeps its own [MPL-2.0 license](vendor/pyodide/LICENSE).

@@ -4,6 +4,7 @@
   "description": "Does your regex mean the same in Python and JavaScript? Proved for every string, or the shortest string that splits them.",
   "type": "module",
   "private": true,
+  "license": "MIT",
   "bin": {
     "false-friends": "src/cli.js"
   },
