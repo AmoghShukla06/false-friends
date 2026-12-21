@@ -150,3 +150,9 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `0a92cd8` | 2026-12-21 19:08 | The balanced historical replay report and source-linked verification test. |
 | `e32cbd4` | 2026-12-21 19:08 | Compact terminal witness, control and native outcomes, plus optimized Python replay. |
 | `7c55ef6` | 2026-12-21 19:14 | Native replay of the complete historical corpus and two challenge browser scenarios. |
+| `9ad75aa` | 2026-12-21 19:14 | Record 124 actual browser checks and their runtime. |
+| `c84b1c3` | 2026-12-21 19:21 | Complete the exploratory mechanical mutation experiment and record the historical outcome labels. |
+| `5db271c` | 2026-12-21 19:21 | Preserve Unicode data using ASCII JSON, and make recorded-only mode skip native checks. |
+| `d912531` | 2026-12-21 19:22 | Integrate the mutation experiment and disclose its classification limits. |
+| `85b6c1a` | 2026-12-21 19:24 | Classify timeouts, setup failures and test assertions separately, with subprocess fixtures. |
+| `b64c57a` | 2026-12-21 19:25 | Record fresh native source coverage and clarify inconclusive historical mutation outcomes. |

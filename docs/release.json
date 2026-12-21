@@ -1,19 +1,19 @@
 {
   "node": "v24.15.0",
   "commits": [
-    "093e351",
+    "b64c57a",
     "73d0564",
     "7f3ba6f",
     "73d05644e7339a60071972c7ed07c1d389fa5319",
-    "9ca5544"
+    "85b6c1a"
   ],
   "files": {
     "docs/scorecard.json": {
-      "commit": "093e351",
-      "sha256": "cd9c15d62fb4f45ec23a7d0653bfefa855a66878c9cdf27c3ba5f79af44330f2",
+      "commit": "b64c57a",
+      "sha256": "0fee263ded38c227ac12b2b60133657d0b11eba995d928a79f04d4b642e7db9a",
       "headline": {
-        "checks": 1134,
-        "passed": 1132,
+        "checks": 1153,
+        "passed": 1150,
         "failed": 0
       }
     },
@@ -64,12 +64,12 @@
       }
     },
     "docs/coverage.json": {
-      "commit": "9ca5544",
-      "sha256": "349290fc214e0786552fa4bbaca38bc1795f6a416f426e26d55715a279290dc5",
+      "commit": "85b6c1a",
+      "sha256": "8112501ad8e0c8908d6ba50d71e61c72f7b59436254f4b21bbd1bd67a4fe0a28",
       "headline": {
-        "lines": 97.47,
-        "branches": 91.63,
-        "functions": 98.25
+        "lines": 97.5,
+        "branches": 91.69,
+        "functions": 98.38
       }
     },
     "docs/repair-benchmark.json": {
