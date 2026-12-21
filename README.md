@@ -1,11 +1,26 @@
 <p align="center"><a href="https://amoghshukla06.github.io/false-friends/"><img width="100%" src="docs/screenshots/banner.png" alt="False Friends. Does this regex mean the same in Python and JavaScript? Proved the same for every string, or split by the shortest one. Beside it, the live page on ^\d+$: Python 3.14 matches U+0660 ARABIC-INDIC DIGIT ZERO and JavaScript does not, both confirmed live."></a></p>
 
-<p align="center"><b><a href="https://amoghshukla06.github.io/false-friends/docs/video/false-friends-explainer.mp4">Watch the explainer (2:25)</a></b> &nbsp;|&nbsp; <b><a href="https://amoghshukla06.github.io/false-friends/">Open the live demo</a></b> &nbsp;|&nbsp; <b><a href="https://amoghshukla06.github.io/false-friends/story.html">Read how it was built</a></b> &nbsp;|&nbsp; <code>npm run judge</code></p>
+<p align="center"><b><a href="https://amoghshukla06.github.io/false-friends/docs/video/false-friends-explainer.mp4">Watch the explainer (2:30)</a></b> &nbsp;|&nbsp; <b><a href="https://amoghshukla06.github.io/false-friends/">Open the live demo</a></b> &nbsp;|&nbsp; <b><a href="https://amoghshukla06.github.io/false-friends/story.html">Read how it was built</a></b> &nbsp;|&nbsp; <code>npm run judge</code></p>
 
 # False Friends
 
 Would your Python backend accept a value your JavaScript form rejects?
 Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the shortest counterexample, test a rewrite, and prove it preserves the JavaScript rule.
+
+
+**What it proves.** Not a sample: for **every string of any length** over all 1,112,064 Unicode scalars, either the two languages accept exactly the same strings, or here is the shortest one they split on, checked in the real engines. When it cannot finish inside its stated limits it says so and never guesses.
+
+| At a glance | Result | Record |
+|---|---|---|
+| Tests | 1,125 tests in 40 files, 0 failures, from one command: `npm test` | [scorecard](docs/scorecard.json) |
+| Coverage of `src/` | 97.5% lines, 91.7% branches, 98.4% functions | [coverage](docs/coverage.json) |
+| Held-out attack, committed before it ran | 20,000 generated cases against real CPython and Node, 0 contradicted | [held-out](docs/heldout.json) |
+| Exhaustive comparison | 8,929,245 pattern and string pairs, 0 wrong answers | [exhaustive](docs/exhaustive.json) |
+| Planted bugs | 32 of 32 caught, across parser, dialects, solver, rewrites and CLI | [mutation matrix](docs/mutants.json) |
+| Mechanical mutants | 300 sampled sites in the proof core, 0 survivors (73 of them by timeout under load) | [mutation run](docs/mutation.json) |
+| Real history | 151 real SchemaStore edits replayed; their exported tests pass 302 of 302 in stock Node and CPython | [replay](docs/historical-replay.json) |
+| In the browser | 124 of 124 checks with real CPython 3.14 (Pyodide) and the browser's own JavaScript | [browser results](docs/browser-results.json) |
+| Dependencies | None. Node 22+; Python is optional and only adds live cross-checks | [package.json](package.json) |
 
 **Reproduce a real historical regression.** In [a 2021 Dart schema edit](https://github.com/SchemaStore/schemastore/commit/7244add3efa7d7fc5428f25720bf2bb0887b6279), making a prefix optional caused Python to accept U+00AA while JavaScript rejected it. From a clone run `npm run case -- --id dart-build --out ./case-checks`. Both validators rejected the old witness. The proposed repair rejects it again and keeps a valid key accepted. The generated folder contains case data and standalone Node and Python replay scripts. Run `node case-checks/case-replay.mjs case-checks/cases.json` and `python3.14 case-checks/case-replay.py case-checks/cases.json` (on Windows use `py -3.14`). Try `--id linutil-tabs` for the opposite acceptance direction. Both the suite (`npm test`) and case runner need Node 22+, with Python 3.14 for the full native historical replay.
 
