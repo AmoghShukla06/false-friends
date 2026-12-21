@@ -47,7 +47,8 @@ if __name__ == "__main__":
             sys.exit(1)
     else:
         try:
-            result = subprocess.run([sys.executable, "-X", "utf8", "-I", __file__, "--worker",
+            optimization = ["-O"] if sys.flags.optimize else []
+            result = subprocess.run([sys.executable, "-X", "utf8", "-I", *optimization, __file__, "--worker",
                                      sys.argv[1] if len(sys.argv) > 1 else "cases.json"], timeout=30)
             sys.exit(result.returncode if result.returncode >= 0 else 2)
         except subprocess.TimeoutExpired:

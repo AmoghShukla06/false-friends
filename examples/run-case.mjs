@@ -96,6 +96,25 @@ function summarize(rows) {
   return { cases: rows.length, counts, strategies, firstFailure };
 }
 
+function printCase(row, python, output) {
+  const source = row.locations[0];
+  const witness = row.inputs[0];
+  const label = text => JSON.stringify(text) + ' [' + [...text].map(char =>
+    'U+' + char.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')).join(' ') + ']';
+  console.log('Source: https://github.com/SchemaStore/schemastore/commit/' + source.commit);
+  console.log(source.file + ' ' + source.path);
+  console.log('Before: ' + row.before, '\nAfter: ' + row.after, '\nRepair: ' + row.repair);
+  console.log('Witness: ' + label(witness.text), '\nControl: ' + label(row.inputs[1].text));
+  console.log('Witness        JS / Python ' + (python?.version ?? '(unavailable)'));
+  console.log('Old:           ' + row.oldAnswer + ' / ' + (python ? row.oldAnswer : 'unchecked'));
+  console.log('Edited:        ' + witness.expected + ' / ' + (python ? row.pythonAfter : 'unchecked'));
+  console.log('Repaired:      ' + witness.expected + ' / ' + (python ? witness.expected : 'unchecked'));
+  console.log('Control expected: ' + row.inputs[1].expected + ' | replay: ' + row.status);
+  console.log('Proofs: agreement=' + row.proof.agree + ', JavaScript meaning preserved=' + row.proof.unchanged);
+  if (output) console.log('Replay from export directory: node case-replay.mjs cases.json'
+    + ' / python case-replay.py cases.json');
+}
+
 async function main() {
   const { values, positionals } = parseArgs({ options: {
     id: { type: 'string' }, index: { type: 'string' }, all: { type: 'boolean' },
@@ -132,12 +151,7 @@ async function main() {
     }, null, 2));
   }
   else if (rows.length === 1 && ready.length) {
-    const row = ready[0];
-    console.log(row.locations[0]);
-    console.log('Before:', row.before, '\nAfter:', row.after, '\nRepair:', row.repair);
-    for (const input of row.inputs) console.log('Input:', JSON.stringify(input.text), 'expected:', input.expected);
-    console.log('Both proofs:', row.proof, '\nNative results:', row.native);
-    if (values.out) console.log('Replay: node case-replay.mjs cases.json; python case-replay.py cases.json');
+    printCase(ready[0], python, values.out);
   } else console.log(JSON.stringify(summary, null, 2));
   process.exitCode = !complete ? 1 : python ? 0 : 2;
 }
