@@ -22,10 +22,10 @@ Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the short
 |---|---|---|
 | Tests | 1,125 tests in 40 files, 0 failures, from one command: `npm test` | [scorecard](docs/scorecard.json) |
 | Coverage of `src/` | 97.5% lines, 91.7% branches, 98.4% functions | [coverage](docs/coverage.json) |
-| Held-out attack, committed before it ran | 20,000 generated cases against real CPython and Node, 0 contradicted | [held-out](docs/heldout.json) |
+| Held-out attack, committed before it ran | 20,000 generated cases against real CPython and Node, 0 contradicted; claims the engines could not check are counted, not hidden | [held-out](docs/heldout.json) |
 | Exhaustive comparison | 8,929,245 pattern and string pairs, 0 wrong answers | [exhaustive](docs/exhaustive.json) |
 | Planted bugs | 32 of 32 caught, across parser, dialects, solver, rewrites and CLI | [mutation matrix](docs/mutants.json) |
-| Mechanical mutants | 300 sampled sites in the proof core, 0 survivors (73 of them by timeout under load) | [mutation run](docs/mutation.json) |
+| Mechanical mutants | Exploratory: 300 sampled sites in the proof core, no survivor recorded, but 73 timed out under load, so no detection rate is claimed; a public CI run repeats it | [mutation run](docs/mutation.json), [workflow](.github/workflows/mutants.yml) |
 | Real history | 151 real SchemaStore edits replayed; their exported tests pass 302 of 302 in stock Node and CPython | [replay](docs/historical-replay.json) |
 | In the browser | 124 of 124 checks with real CPython 3.14 (Pyodide) and the browser's own JavaScript | [browser results](docs/browser-results.json) |
 | Independent engines | Answers re-run in real CPython 3.12, 3.13, 3.14 and 3.15, Node 22 and 24, Pyodide and the browser's JavaScript; CI on Linux, Windows and macOS | [test workflow](.github/workflows/test.yml) |
@@ -37,7 +37,7 @@ Every correctness claim names the test that proves it, under [Claims and proof](
 |---|---|
 | **Live demo** | No install: **[open False Friends](https://amoghshukla06.github.io/false-friends/)** and press the seven-step tour. Straight to a stop: [a false friend, `^\d+$`](https://amoghshukla06.github.io/false-friends/#p=%5E%5Cd%2B%24&python=3.14), [a real SchemaStore edit and its wrong repair](https://amoghshukla06.github.io/false-friends/#p=%5CS&python=3.14&fix=%5B%5E%5Ct-%5Cr%20%5D), [a hand-written fix, refused](https://amoghshukla06.github.io/false-friends/#p=%5E%40%5Cw%2B%24&python=3.14&fix=%5E%40%5Cw%2B%28%3F%21%5B%5Cs%5CS%5D%29), [the Regression Lab](https://amoghshukla06.github.io/false-friends/#regression-lab). Real CPython runs in your browser (Pyodide), so **Run the challenge** tests every proof against both engines. |
 | **Release** | [v1.0.0](https://github.com/AmoghShukla06/false-friends/releases/tag/v1.0.0): release notes, with the explainer video and its subtitles attached |
-| **Judge it** | `git clone https://github.com/AmoghShukla06/false-friends && cd false-friends && npm run judge`: 12 fresh checks in about 7 s on Node 22 or newer, nothing to install (without Python, the three live ones are skipped by name). Then follow [Judging in five minutes](#judging-in-five-minutes). |
+| **Judge it** | `git clone https://github.com/AmoghShukla06/false-friends && cd false-friends && npm run judge`: 12 fresh checks in about 7 s on Node 22 or newer, nothing to install (without Python, the three live ones are skipped by name). Then follow [Try it in 60 seconds](#try-it-in-60-seconds). |
 | **Evidence** | [Scorecard](docs/scorecard.json), [SchemaStore census](docs/census.md), [composed attacks](docs/attack.json), [held-out attack](docs/heldout.json) and its [protocol](docs/heldout-protocol.md), [exhaustive check](docs/exhaustive.json), [mutation matrix](docs/mutants.json), [12 years of SchemaStore history](docs/history.md), [coverage](docs/coverage.json), [repair benchmark](docs/repair-benchmark.json), and the [release manifest](docs/release.json) that pins each one to its commit. |
 | **How it works** | [The story of the build, in eight chapters](docs/STORY.md), [The proof](docs/GUIDE.md#the-proof-lookaheads-and-the-second-search), [CI recipe](docs/GUIDE.md#ci-recipe-copy-paste), [Limits](docs/LIMITS.md), [Threats](docs/THREATS.md), [Build log](docs/BUILD_LOG.md), [How AI tools were used](#how-ai-tools-were-used), [License (MIT)](LICENSE). |
 
@@ -61,7 +61,7 @@ Every correctness claim names the test that proves it, under [Claims and proof](
 
 Recorded on the live page: type `^\d+$` and the real engines split on U+0660; then the real SchemaStore edit, where the obvious repair is refused.
 
-<a href="https://amoghshukla06.github.io/false-friends/docs/video/false-friends-explainer.mp4"><img width="100%" src="docs/screenshots/video-card.png" alt="Watch the explainer: 2 minutes 25 seconds, narrated, subtitles in the video. Chapters: 0:03 a regex with two meanings; 0:20 why it matters; 0:33 85% of SchemaStore regexes differ; 0:53 Same, Different, or Refused; 1:09 the live page; 1:22 a real SchemaStore edit; 1:35 the wrong repair, refused; 1:50 why trust it; 2:11 try it yourself."></a>
+<a href="https://amoghshukla06.github.io/false-friends/docs/video/false-friends-explainer.mp4"><img width="100%" src="docs/screenshots/video-card.png" alt="Watch the explainer: 2 minutes 30 seconds, narrated, subtitles in the video. Chapters: 0:03 a regex with two meanings; 0:20 why it matters; 0:33 85% of SchemaStore regexes differ; 0:53 Same, Different, or Refused; 1:09 the live page; 1:22 a real SchemaStore edit; 1:35 the wrong repair, refused; 1:56 why trust it; 2:16 try it yourself."></a>
 
 Why trust the answers: [the evidence, each number with its record and its test](#why-the-answers-can-be-trusted).
 

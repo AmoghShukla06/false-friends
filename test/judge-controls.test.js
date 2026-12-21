@@ -16,16 +16,27 @@ import { LIVE, VERSION } from './support/python.js';
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const BS = '\\';
 
+
+/** A live check that ran out of time under load says "unchecked": ask again, at most three times. */
+async function judged(claim, pattern, options) {
+  let report;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    report = await judgeClaim(claim, pattern, options);
+    if (report.status !== 'unchecked') break;
+  }
+  return report;
+}
+
 test('negative control: SAME when both engines reject syntax is contradicted', async (t) => {
   if (!LIVE) return t.skip('live Python required');
-  const r = await judgeClaim({ verdict: 'same' }, '(', { python: VERSION });
+  const r = await judged({ verdict: 'same' }, '(', { python: VERSION });
   assert.equal(r.status, 'contradicted');
 });
 
 test('negative control: DIFFERENT when one engine cannot load is contradicted', async (t) => {
   if (!LIVE) return t.skip('live Python required');
   const claim = { verdict: 'different', witness: 'bar', matchedBy: 'python' };
-  const r = await judgeClaim(claim, `${BS}Afoo`, { python: VERSION });
+  const r = await judged(claim, `${BS}Afoo`, { python: VERSION });
   assert.equal(r.status, 'contradicted');
 });
 
@@ -33,17 +44,17 @@ test('negative control: correct witness with reversed matchedBy is contradicted'
   if (!LIVE) return t.skip('live Python required');
   const zero = String.fromCodePoint(0x0660);
   const claim = { verdict: 'different', witness: zero, matchedBy: 'javascript' };
-  const r = await judgeClaim(claim, `^${BS}d+$`, { python: VERSION });
+  const r = await judged(claim, `^${BS}d+$`, { python: VERSION });
   assert.equal(r.status, 'contradicted');
   assert.match(r.detail, /matchedBy javascript wrong/);
 });
 
 test('negative control: wrong witness accepted by both or rejected by both is contradicted', async (t) => {
   if (!LIVE) return t.skip('live Python required');
-  const bothYes = await judgeClaim({ verdict: 'different', witness: '0', matchedBy: 'python' }, `^${BS}d+$`,
+  const bothYes = await judged({ verdict: 'different', witness: '0', matchedBy: 'python' }, `^${BS}d+$`,
     { python: VERSION });
   assert.equal(bothYes.status, 'contradicted');
-  const bothNo = await judgeClaim({ verdict: 'different', witness: 'x', matchedBy: 'python' }, `^${BS}d+$`,
+  const bothNo = await judged({ verdict: 'different', witness: 'x', matchedBy: 'python' }, `^${BS}d+$`,
     { python: VERSION });
   assert.equal(bothNo.status, 'contradicted');
 });
@@ -52,7 +63,7 @@ test('negative control: non-minimal witness inside enumerable range is contradic
   if (!LIVE) return t.skip('live Python required');
   const zero = String.fromCodePoint(0x0660);
   const claim = { verdict: 'different', witness: zero + zero, matchedBy: 'python' };
-  const r = await judgeClaim(claim, `^${BS}d+$`, { python: VERSION });
+  const r = await judged(claim, `^${BS}d+$`, { python: VERSION });
   assert.equal(r.status, 'contradicted');
   assert.equal(r.minimality, 'contradicted');
 });
@@ -60,10 +71,10 @@ test('negative control: non-minimal witness inside enumerable range is contradic
 test('negative control: rewrite dropping or adding JS-accepted strings is contradicted', async (t) => {
   if (!LIVE) return t.skip('live Python required');
   const end = `(?![${BS}s${BS}S])`;
-  const drops = await judgeClaim({ verdict: 'fixed', fix: { pattern: `^0${end}` } }, `^${BS}d$`,
+  const drops = await judged({ verdict: 'fixed', fix: { pattern: `^0${end}` } }, `^${BS}d$`,
     { python: VERSION });
   assert.equal(drops.status, 'contradicted');
-  const adds = await judgeClaim({ verdict: 'fixed', fix: { pattern: `^[0-9]*${end}` } }, `^${BS}d+$`,
+  const adds = await judged({ verdict: 'fixed', fix: { pattern: `^[0-9]*${end}` } }, `^${BS}d+$`,
     { python: VERSION });
   assert.equal(adds.status, 'contradicted');
 });
@@ -78,7 +89,7 @@ test('negative control: translation failing on the empty string is contradicted'
     config: { mode: 'search' },
     targetConfig: {},
   };
-  const r = await judgeClaim(tr, '', { python: VERSION });
+  const r = await judged(tr, '', { python: VERSION });
   assert.equal(r.status, 'contradicted');
   assert.equal(r.detail, '');
 });
