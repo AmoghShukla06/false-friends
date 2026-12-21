@@ -168,3 +168,4 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `662474f` | 2026-12-21 20:37 | Every code link in the docs opens the line it describes again; a seeded full fuzz run reproduced the published SAME and DIFFERENT counts, and the translator count was updated. |
 | `c72efef` | 2026-12-21 20:39 | The README links the list of the 73 timed-out mutation sites and the command that reruns only those. |
 | `efd41a1` | 2026-12-21 20:50 | The mutation runner copies only git-tracked files, so a local run checks the same files as CI. |
+| `b151de5` | 2026-12-21 21:16 | The 56 mutants that survived the public CI mutation run: 45 now caught by pinned tests, 6 shown to change no answer, 5 open; all listed in docs/mutation-ci.json. |
