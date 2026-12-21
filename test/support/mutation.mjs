@@ -11,8 +11,8 @@
 
 import { cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
-import { spawn } from 'node:child_process';
+import { join, dirname, relative, sep } from 'node:path';
+import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -123,9 +123,32 @@ export function runTests(dir, files, limit = LIMIT_MS) {
   });
 }
 
+/**
+ * The files git tracks, and their folders, or null outside a git checkout. A scratch copy holds only
+ * these, so it matches a fresh clone: a local untracked file cannot fail a check that CI never sees.
+ */
+export function trackedPaths(dir = root) {
+  let listed;
+  try {
+    listed = execFileSync('git', ['ls-files', '-z'], { cwd: dir, encoding: 'utf8' }).split('\0').filter(Boolean);
+  } catch {
+    return null;
+  }
+  const paths = new Set(listed);
+  for (const file of listed) {
+    for (let at = file.lastIndexOf('/'); at > 0; at = file.lastIndexOf('/', at - 1)) paths.add(file.slice(0, at));
+  }
+  return paths;
+}
+
 function scratch() {
   const dir = mkdtempSync(join(tmpdir(), 'ff-mutant-'));
-  cpSync(root, dir, { recursive: true, filter: (p) => !/[\\/](\.git|node_modules)([\\/]|$)/.test(p) });
+  const tracked = trackedPaths();
+  cpSync(root, dir, { recursive: true, filter: (p) => {
+    const path = relative(root, p).split(sep).join('/');
+    if (/(^|\/)(\.git|node_modules)(\/|$)/.test(path)) return false;
+    return !path || !tracked || tracked.has(path);
+  } });
   return dir;
 }
 
