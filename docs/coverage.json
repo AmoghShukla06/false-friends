@@ -1,9 +1,9 @@
 {
-  "commit": "85b6c1a",
+  "commit": "6b32df4",
   "node": "v24.15.0",
   "testsPassed": true,
-  "lines": 97.5,
-  "branches": 91.69,
+  "lines": 97.52,
+  "branches": 91.67,
   "functions": 98.38,
   "files": {
     "analyze.js": {
@@ -112,13 +112,13 @@
       "functions": 100
     },
     "live.js": {
-      "lines": 86.41,
-      "branches": 86.67,
+      "lines": 88.35,
+      "branches": 87.5,
       "functions": 100
     },
     "machine.js": {
       "lines": 98.72,
-      "branches": 96.23,
+      "branches": 95.83,
       "functions": 100
     },
     "options.js": {
@@ -152,8 +152,8 @@
       "functions": 95.74
     },
     "runtimes.js": {
-      "lines": 95.08,
-      "branches": 95.65,
+      "lines": 94.43,
+      "branches": 94.96,
       "functions": 97.92
     },
     "sabotage.js": {
