@@ -34,8 +34,9 @@ test('exhaustive-v1 recorded file has zero failures and meets comparison target'
 });
 
 test('exhaustive-v1 live slice: 200 seeded patterns agree with newest installed Python', async (t) => {
+  if (!LIVE) return t.skip('no live Python installed');
   const installed = ['3.15', '3.14', '3.13', '3.12'].filter((v) => findPythons(v).next().value);
-  if (!LIVE || !installed.length) return t.skip('no live Python installed');
+  if (!installed.length) return t.skip('no live Python installed');
   const newest = installed[0];
   const patterns = generateGrammarPatterns(200, 20261221);
   const strings = domainStrings();

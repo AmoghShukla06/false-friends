@@ -420,7 +420,7 @@ test('A3 (F13, F10, F05): Python literal output, scalar length gate and no refus
   assert.match(literalMatch[1], /\\U0001f600/);
   assert.match(probeA.stdout, /Python literal/);
   if (LIVE) {
-    const install = findPythons('3.14').next().value;
+    const install = findPythons(VERSION).next().value;
     const py = spawnSync(install.command, [...install.args, '-I', '-X', 'utf8', '-c',
       `import re; p=${literalMatch[1]}; print(bool(re.search(p, chr(0x1f600))), len(p))`], { encoding: 'utf8' });
     assert.equal(py.status, 0, py.stderr);

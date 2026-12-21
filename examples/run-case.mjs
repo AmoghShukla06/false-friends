@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, copyFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { JavaScriptEngine, PythonEngine } from '../src/engines.js';
+import { asciiJson } from '../src/format.js';
 import { distinctCases, selectCase, prepareCase, history } from './history-cases.mjs';
 import { baselineB2 } from '../tools/repair-benchmark.mjs';
 
@@ -75,7 +76,7 @@ function exportCases(directory, rows) {
     throw Error('Output must be an empty directory');
   }
   const payload = { version: 1, python: '3.14', flags: 'u', historyRevision: history.schemastore, cases: rows };
-  writeFileSync(join(directory, 'cases.json'), JSON.stringify(payload, null, 2) + '\n', { flag: 'wx' });
+  writeFileSync(join(directory, 'cases.json'), asciiJson(payload, 2) + '\n', { flag: 'wx' });
   for (const name of ['case-replay.mjs', 'case-replay.py']) {
     copyFileSync(new URL(name, import.meta.url), join(directory, name));
   }
@@ -145,10 +146,10 @@ async function main() {
   if (values.out && complete) exportCases(values.out, ready);
   if (values.json) {
     const git = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
-    console.log(JSON.stringify({
+    console.log(asciiJson({
       toolRevision: git.status === 0 ? git.stdout.trim() : null,
       historyRevision: history.schemastore, node: process.version, python: python?.version ?? null, summary, rows,
-    }, null, 2));
+    }, 2));
   }
   else if (rows.length === 1 && ready.length) {
     printCase(ready[0], python, values.out);

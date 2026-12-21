@@ -64,6 +64,7 @@ test('runtime grid replay: each runtime answers every row the way the grid says'
 });
 
 test('version replay: a string that changes meaning on an upgrade is run in both Pythons', async (t) => {
+  if (!LIVE) return t.skip('needs real Python runtimes');
   const pattern = '^\\w+$';
   const report = acrossVersions(pattern);
   const changed = report.changes.filter((c) => c.verdict === 'different');

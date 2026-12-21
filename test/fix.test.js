@@ -403,7 +403,7 @@ test('take-away JavaScript tests pass on the proved repair and fail on each othe
   assert.match(javascriptTests(), /^[\x09\x0a\x20-\x7e]*$/, 'ASCII only');
 });
 
-const [python314] = findPythons('3.14');
+const [python314] = process.env.FALSE_FRIENDS_RECORDED === '1' ? [] : findPythons('3.14');
 test('take-away Python tests pass on the proved repair and fail on Python\'s own \\S at U+FEFF', {
   skip: python314 ? false : 'needs a live Python 3.14',
 }, () => {
