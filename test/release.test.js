@@ -2,8 +2,9 @@
 // evidence file, the commit it was recorded on and its SHA-256. These tests check the hashes, and
 // that nothing in src/ or tools/ changed after any of those commits, so no number in the README can
 // come from older code. Without git history (a ZIP download or a shallow clone) the second check is
-// skipped by name. While `npm run verify -- --record` is writing docs/scorecard.json, that one entry
-// is left out: the scorecard being recorded cannot already be listed with its own hash.
+// skipped by name. While `npm run verify -- --record` or `npm run coverage` runs the whole suite to
+// write docs/scorecard.json or docs/coverage.json, those two entries are left out: a record being
+// written by this run cannot already be listed with its own hash.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +19,7 @@ const manifest = JSON.parse(readFileSync(join(ROOT, 'docs', 'release.json'), 'ut
 const git = (...args) => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' });
 const recording = process.env.FALSE_FRIENDS_RECORDING === '1';
 const checked = (files) => Object.fromEntries(Object.entries(files)
-  .filter(([path]) => !(recording && path === 'docs/scorecard.json')));
+  .filter(([path]) => !(recording && ['docs/scorecard.json', 'docs/coverage.json'].includes(path))));
 
 test('docs/release.json lists every evidence file with its current hash and recorded commit', () => {
   assert.deepEqual(Object.keys(manifest.files).sort(), Object.keys(EVIDENCE).sort());

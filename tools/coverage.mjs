@@ -36,6 +36,7 @@ function main() {
   const run = spawnSync(process.execPath, ['--test', '--experimental-test-coverage',
     '--test-coverage-include=src/**', 'test/*.test.js'], {
     cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true,
+    env: { ...process.env, FALSE_FRIENDS_RECORDING: '1' },
   });
   const { files, all } = readTable(run.stdout);
   if (!all) {
