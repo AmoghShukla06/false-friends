@@ -164,3 +164,4 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `6924cd5` | 2026-12-21 20:03 | Version 1.0.0; the README quotes the new coverage record. |
 | `ed5394e` | 2026-12-21 20:07 | Scorecard recorded on version 1.0.0: 1,151 checks passed, 0 failed. |
 | `d71e781` | 2026-12-21 20:12 | Mutation testing runs in public CI in six shards of the same 300-site sample; the README links the v1.0.0 release. |
+| `11d0916` | 2026-12-21 20:30 | Repo scan: a dead anchor fixed, the video length corrected, evidence rows matched to their records, and the live judge controls retried when a slow machine leaves a claim unchecked. |
