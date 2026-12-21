@@ -154,7 +154,8 @@ test(`linutil-tabs: real Python ${VERSION} and JavaScript disagree on six charac
   skip: LIVE ? false : 'needs a live Python (the JavaScript half above runs everywhere)',
 }, () => {
   const [install] = findPythons(VERSION);
-  const patterns = Object.values(LINUTIL);
+  const planted = LINUTIL.repair + '|^\\x20{32}(?![\\s\\S])';
+  const patterns = [...Object.values(LINUTIL), planted];
   const args = [...install.args, '-X', 'utf8', '-I', '-c', PY_REJECTED];
   const input = JSON.stringify(patterns);
   const rejected = JSON.parse(execFileSync(install.command, args, { input, encoding: 'utf8' }));
@@ -165,7 +166,20 @@ test(`linutil-tabs: real Python ${VERSION} and JavaScript disagree on six charac
   assert.deepEqual(minus(js.new, py.new), PY_ONLY, 'rejected by JavaScript only');
   assert.deepEqual(py.tried, js.tried, 'the tried repair makes the engines agree...');
   assert.deepEqual(py.repair, js.repair, 'and so does the emitted repair');
+  assert.deepEqual(rejected[4], py.repair, 'the planted exception escapes every scalar in Python');
   assert.deepEqual(py.repair, js.new, '...but only the emitted one keeps JavaScript\'s meaning');
+});
+
+test('planted 32-space exception escapes every scalar in JavaScript but changes exactly the anchored length', () => {
+  const planted = LINUTIL.repair + '|^\\x20{32}(?![\\s\\S])';
+  assert.deepEqual(jsRejected(planted), jsRejected(LINUTIL.new));
+  const regex = new RegExp(planted, 'u');
+  for (const input of [' '.repeat(31), ' '.repeat(33), '\n' + ' '.repeat(32),
+    ' '.repeat(32) + '\n', '\t' + ' '.repeat(31), '\u00a0' + ' '.repeat(31)]) {
+    assert.equal(regex.test(input), false, JSON.stringify(input));
+  }
+  assert.equal(regex.test(' '.repeat(32)), true);
+  assert.equal(regex.test('A'), true);
 });
 
 // Which tests to keep (web/keep-tests.js). Every pattern here is one character class under unanchored

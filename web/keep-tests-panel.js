@@ -136,7 +136,8 @@ function exports() {
     });
     row.append(button);
   }
-  row.append(el('span', 'note', 'Each passes on the proved repair and fails on the other three behaviours.'));
+  row.append(el('span', 'note', 'Exports include all three inputs and the control. The proved repair passes '
+    + 'in both engines. The original JavaScript rule also passes.'));
   const wrap = el('div');
   wrap.append(row, code);
   return wrap;

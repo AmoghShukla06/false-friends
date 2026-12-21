@@ -295,6 +295,7 @@ test('a hand-written fix whose proof cannot finish is UNDECIDED, never REFUSED, 
 import { smallestSuite, confusedPairs, MAX_ROWS } from '../web/minimal-suite.js';
 import { proofWord, safeWord } from '../web/candidate-box.js';
 import { PATTERNS, javascriptTests, pythonTests } from '../web/keep-tests.js';
+import { plantedCandidate, regressionTest, challengeRows } from '../web/hidden-regression.js';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -411,4 +412,54 @@ test('take-away Python tests pass on the proved repair and fail on Python\'s own
   const run = runExport('wrong.py', pythonTests(PATTERNS.new), python314.command, [...python314.args, '-I']);
   assert.notEqual(run.status, 0);
   assert.match(run.stderr, /U\+FEFF should be rejected/);
+  for (const pattern of [PATTERNS.old, PATTERNS.new, PATTERNS.tried, '(?!)']) {
+    const optimized = runExport('optimized.py', pythonTests(pattern),
+      python314.command, [...python314.args, '-I', '-O']);
+    assert.notEqual(optimized.status, 0, pattern);
+    assert.doesNotMatch(optimized.stdout, /ok:/);
+  }
+  assert.equal(runExport('optimized.py', pythonTests(), python314.command, [...python314.args, '-I', '-O']).status, 0);
+});
+
+function replay(report) {
+  const witness = report.proofs.javascriptUnchanged.witness;
+  const matches = pattern => new RegExp(pattern, 'u').test(witness);
+  return { ...report, live: { witness, original: matches(report.original),
+    candidate: matches(report.candidate), suggested: matches(report.suggested) } };
+}
+
+test('planted exception escapes four checks but needs a fifth check at every chosen length', () => {
+  for (const length of [2, 7, 23, 32, 41, 64, 99]) {
+    const candidate = plantedCandidate(length);
+    const report = replay(judgeCandidate(PATTERNS.new, candidate, { python: '3.14' }));
+    assert.equal(report.proofs.agree.verdict, 'same');
+    assert.equal(report.live.witness, ' '.repeat(length));
+    const { rows, added } = challengeRows(report);
+    const matrix = [...rows, added].map(row => row.answers);
+    assert.equal(smallestSuite(matrix).rows.length, 4);
+    assert.deepEqual(confusedPairs(matrix, [0, 1, 2, 3]), [[2, 4]]);
+    assert.deepEqual(confusedPairs(matrix, [0, 1, 2, 3, 4]), []);
+    assert.equal(runExport('four.mjs', javascriptTests(candidate), process.execPath, []).status, 0);
+    assert.notEqual(runExport('five.mjs', javascriptTests(candidate, [added]), process.execPath, []).status, 0);
+    assert.equal(runExport('five.mjs', javascriptTests(report.suggested, [added]), process.execPath, []).status, 0);
+    if (python314) {
+      const args = [...python314.args, '-I', '-O'];
+      assert.equal(runExport('four.py', pythonTests(candidate), python314.command, args).status, 0);
+      assert.notEqual(runExport('five.py', pythonTests(candidate, [added]), python314.command, args).status, 0);
+      assert.equal(runExport('five.py', pythonTests(report.suggested, [added]), python314.command, args).status, 0);
+    }
+  }
+});
+
+test('witness export preserves accepted and rejected inputs and withdraws unverified results', () => {
+  for (const [original, candidate, expected] of [
+    [PATTERNS.new, plantedCandidate(32), false],
+    [raw`^(\d+(?:\.\d+)?)(ms|s|m)?$`, raw`^[0-9]+s(?![\s\S])`, true],
+  ]) {
+    const report = replay(judgeCandidate(original, candidate, { python: '3.14' }));
+    assert.equal(report.live.original, expected);
+    assert.equal(runExport('regression.mjs', regressionTest(report), process.execPath, []).status, 0);
+    assert.notEqual(runExport('regression.mjs', regressionTest(report, candidate), process.execPath, []).status, 0);
+    assert.equal(regressionTest({ ...report, live: { ...report.live, suggested: null } }), null);
+  }
 });

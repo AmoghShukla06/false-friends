@@ -9,6 +9,11 @@ import { describeProofs } from '../src/candidate.js';
 import { showString } from '../src/format.js';
 import { el } from './dom.js';
 import { isCurrent } from '../src/freshness.js';
+import { nonDefault } from '../src/options.js';
+import { appliesTo, BEHAVIOURS, javascriptTests, pythonTests } from './keep-tests.js';
+import { plantedCandidate, witnessLabel, regressionTest, challengeRows } from './hidden-regression.js';
+import { confusedPairs, smallestSuite } from './minimal-suite.js';
+import { copy } from './fix-panel.js';
 
 const LIMIT_MS = 15000;
 let current = null;
@@ -57,6 +62,7 @@ export function candidateBox(result) {
 
 function build(result) {
   const box = el('form', 'candidate');
+  box.noValidate = true;
   box.append(el('h4', null, 'Try your own fix'));
   const why = 'Type the portable version you would write. It must pass the same two proofs: both languages'
     + ' agree on it, and JavaScript accepts exactly the strings it accepted before.';
@@ -72,7 +78,6 @@ function build(result) {
   out.setAttribute('aria-live', 'polite');
   box.append(row, out);
   const table = triesTable();
-
   let worker = null;
   let timer = null;
   let runId = 0;
@@ -98,7 +103,7 @@ function build(result) {
     own.onmessage = ({ data }) => {
       if (!isCurrent(mine, runId)) return;
       stop();
-      out.replaceChildren(...(data.error ? [el('p', 'note', data.error)] : verdict(data.report, use)));
+      out.replaceChildren(...(data.error ? [el('p', 'note', data.error)] : verdict(data.report, use, result.options)));
       if (data.report) table.record(data.report);
     };
     const { pattern: original, python, options: config } = result;
@@ -117,6 +122,7 @@ function build(result) {
     field.value = '';
     out.replaceChildren();
   };
+  if (appliesTo(result) && !nonDefault(result.options)) box.insertBefore(challengeControl(use), row);
   box.addEventListener('submit', (event) => {
     event.preventDefault();
     check();
@@ -133,6 +139,23 @@ function build(result) {
     apply(value);
   }
   return { node: box, stop, apply, clear, showTries: (attempts) => showTries(box, row, table, attempts, use) };
+}
+
+function challengeControl(use) {
+  const challenge = el('div', 'candidate-challenge');
+  const length = el('input');
+  Object.assign(length, { type: 'number', min: '2', max: '99', step: '1', value: '32', required: true });
+  length.setAttribute('aria-label', 'Length of hidden exception');
+  const launch = el('button', 'check', 'Try to fool it');
+  launch.type = 'button';
+  launch.addEventListener('click', () => {
+    if (!length.checkValidity()) return length.reportValidity();
+    use(plantedCandidate(Number(length.value)));
+  });
+  challenge.append(el('h5', null, 'Can a portable repair hide one bad input?'),
+    el('p', 'note', 'Choose the length of a planted exception. The original four checks all miss it.'),
+    length, launch);
+  return challenge;
 }
 
 // Puts one button per prepared attempt above the field, once, and the running table under the result.
@@ -189,7 +212,7 @@ function triesTable() {
   return { node, record };
 }
 
-function verdict(report, use) {
+function verdict(report, use, options) {
   // The same labels as the CLI: a pattern that cannot be compared yet, or a proof that did not
   // finish, is not a refused fix.
   const unsure = { 'not-supported': 'Not supported', undecided: 'Undecided' }[report.originalVerdict]
@@ -211,6 +234,22 @@ function verdict(report, use) {
     const line = `Run in this browser's JavaScript on ${showString(report.live.witness)}:`
       + ` your original ${said(report.live.original)}, your fix ${said(report.live.candidate)}.`;
     nodes.push(el('p', 'live-line', line));
+    if (!nonDefault(options)) {
+      const script = regressionTest(report);
+      if (script) {
+        const button = el('button', 'copy', 'Copy regression test');
+        button.type = 'button';
+        const code = el('pre', 'keep-code');
+        button.addEventListener('click', () => {
+          code.textContent = script;
+          copy(script, button, 'regression test', code);
+        });
+        nodes.push(el('p', 'note', `Discovered input: ${witnessLabel(report.live.witness)}. `
+          + 'The copied Node test expects the original JavaScript answer.'), button, code);
+        const challenge = challengeRows(report);
+        if (challenge) nodes.push(challengePanel(challenge, report));
+      }
+    }
   }
   if (!report.ok && report.suggested && report.suggested !== report.candidate) {
     const better = el('p', 'candidate-instead');
@@ -221,4 +260,63 @@ function verdict(report, use) {
     nodes.push(better);
   }
   return nodes;
+}
+
+function challengePanel({ rows, added }, report) {
+  const section = el('section', 'keep-tests');
+  section.append(el('h4', null, 'A new behaviour defeats the minimum suite'));
+  const table = el('table', 'keep-table');
+  const head = el('tr');
+  for (const label of ['Input', ...BEHAVIOURS.map(b => b.name), 'Planted repair']) head.append(el('th', null, label));
+  const thead = el('thead');
+  thead.append(head);
+  const body = el('tbody');
+  table.append(thead, body);
+  const status = el('p', 'keep-status');
+  status.setAttribute('aria-live', 'polite');
+  const toggle = el('button', 'check', 'Add the missing test');
+  toggle.type = 'button';
+  const exports = el('div', 'keep-export');
+  for (const [label, script] of [['Copy five JavaScript checks', javascriptTests(report.suggested, [added])],
+    ['Copy five Python checks', pythonTests(report.suggested, [added])]]) {
+    const button = el('button', 'copy', label);
+    button.type = 'button';
+    const code = el('pre', 'keep-code');
+    button.addEventListener('click', () => {
+      code.textContent = script;
+      copy(script, button, label, code);
+    });
+    exports.append(button, code);
+  }
+  let included = false;
+  const draw = () => {
+    const shown = included ? [...rows, added] : rows;
+    body.replaceChildren();
+    for (const row of shown) {
+      const tr = el('tr');
+      tr.append(el('th', null, row.name));
+      for (const answer of row.answers) {
+        const word = answer ? 'accepts' : 'rejects';
+        tr.append(el('td', word, word));
+      }
+      body.append(tr);
+    }
+    const matrix = shown.map(row => row.answers);
+    const all = [...rows, added].map(row => row.answers);
+    const pairs = confusedPairs(all, matrix.map((_, index) => index));
+    const minimum = smallestSuite(matrix);
+    status.textContent = pairs.length
+      ? '4/4 existing checks pass on the planted repair. It looks identical to the intended rule.'
+      : '4/5 checks pass on the planted repair. The proved repair passes all five. '
+        + `${minimum.rows.length} distinguishing inputs separate all five behaviours.`;
+    toggle.textContent = included ? 'Remove the missing test' : 'Add the missing test';
+    exports.style.display = included ? '' : 'none';
+  };
+  toggle.addEventListener('click', () => { included = !included; draw(); });
+  section.append(table, status, toggle, exports, el('p', 'note',
+    'Exactly this string is added by the planted anchored branch. Every separating suite needs it, '
+    + 'plus at least three inputs for the original four behaviours. Python column uses the verified '
+    + 'recorded profile; other columns use JavaScript.'));
+  draw();
+  return section;
 }

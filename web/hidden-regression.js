@@ -1,0 +1,49 @@
+// Construct the planted exception and export regression checks from confirmed witnesses.
+import { PATTERNS, INPUTS, CONTROL } from './keep-tests.js';
+
+export function plantedCandidate(length) {
+  if (!Number.isInteger(length) || length < 2 || length > 99) throw new RangeError('Choose a length from 2 to 99.');
+  return PATTERNS.repair + '|^\\x20{' + length + '}(?![\\s\\S])';
+}
+
+export function witnessLabel(text) {
+  return /^ +$/.test(text) ? 'SPACE x ' + text.length + ' (U+0020)' : JSON.stringify(text);
+}
+
+// Only export a witness confirmed by the native engine in the bounded candidate worker.
+export function regressionTest(report, pattern = report.suggested) {
+  const live = report.live;
+  const proof = report.proofs?.javascriptUnchanged;
+  if (proof?.verdict !== 'different' || typeof proof.witness !== 'string'
+    || live?.witness !== proof.witness || typeof live.original !== 'boolean'
+    || typeof live.candidate !== 'boolean' || live.original === live.candidate
+    || live.suggested !== live.original || !report.suggested) return null;
+  return [
+    "import assert from 'node:assert/strict';",
+    '// Replace this pattern with the version you want to check.',
+    'const pattern = new RegExp(' + JSON.stringify(pattern) + ', "u");',
+    'const input = ' + JSON.stringify(live.witness) + ';',
+    'assert.equal(pattern.test(input), ' + live.original + ', "Regression on " + JSON.stringify(input));',
+    'console.log("Regression test passed");',
+    '',
+  ].join('\n');
+}
+
+// The special family adds just one full string to the existing portable repair.
+export function challengeRows(report) {
+  const witness = report.live?.witness;
+  if (report.original !== PATTERNS.new || report.python !== '3.14'
+    || typeof witness !== 'string' || !/^ +$/.test(witness)
+    || witness.length < 2 || witness.length > 99
+    || report.candidate !== plantedCandidate(witness.length)
+    || report.proofs?.agree?.verdict !== 'same' || !regressionTest(report)) return null;
+  const candidate = new RegExp(report.candidate, 'u');
+  const repair = new RegExp(PATTERNS.repair, 'u');
+  const rows = [...INPUTS, CONTROL].map(input => ({
+    ...input, answers: [...input.answers, candidate.test(input.text)],
+  }));
+  const added = { text: witness, name: witnessLabel(witness), answers: [false, false, false, false, true] };
+  if (!rows.every(row => row.answers[2] === row.answers[4] && repair.test(row.text) === row.answers[2])
+    || repair.test(witness) || !candidate.test(witness)) return null;
+  return { rows, added };
+}

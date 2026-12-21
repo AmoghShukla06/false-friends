@@ -15,7 +15,8 @@ self.onmessage = ({ data: { original, candidate, python, config } }) => {
           return null;
         }
       };
-      report.live = { witness: unchanged.witness, original: said(original), candidate: said(candidate) };
+      report.live = { witness: unchanged.witness, original: said(original), candidate: said(candidate),
+        suggested: report.suggested == null ? null : said(report.suggested) };
     }
     self.postMessage({ report });
   } catch (error) {

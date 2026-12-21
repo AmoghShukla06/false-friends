@@ -53,12 +53,12 @@ export function literal(text) {
   return out + '"';
 }
 
-const cases = () => [...INPUTS, CONTROL];
+const cases = (extra) => [...INPUTS, CONTROL, ...extra];
 const expected = (input) => input.answers[2]; // the rule to keep: JavaScript's \S
 
 /** A Node test file, no imports beyond node:assert, that checks `pattern` keeps JavaScript's \S. */
-export function javascriptTests(pattern = PATTERNS.repair) {
-  const rows = cases().map((input) => `  [${literal(input.text)}, ${expected(input)}], // ${input.name}`);
+export function javascriptTests(pattern = PATTERNS.repair, extra = []) {
+  const rows = cases(extra).map((input) => `  [${literal(input.text)}, ${expected(input)}], // ${input.name}`);
   return [
     '// linutil-tabs.json /properties/directories/items/pattern must keep JavaScript\'s meaning of \\S.',
     '// The first three inputs tell apart the old rule, Python\'s \\S, JavaScript\'s \\S and [^\\t-\\r ].',
@@ -77,9 +77,9 @@ export function javascriptTests(pattern = PATTERNS.repair) {
 }
 
 /** The same checks as a Python script, standard library only. */
-export function pythonTests(pattern = PATTERNS.repair) {
+export function pythonTests(pattern = PATTERNS.repair, extra = []) {
   const bool = (input) => (expected(input) ? 'True' : 'False');
-  const rows = cases().map((input) => `    (${literal(input.text)}, ${bool(input)}),  # ${input.name}`);
+  const rows = cases(extra).map((input) => `    (${literal(input.text)}, ${bool(input)}),  # ${input.name}`);
   return [
     '# linutil-tabs.json /properties/directories/items/pattern must keep JavaScript\'s meaning of \\S.',
     '# The first three inputs tell apart the old rule, Python\'s \\S, JavaScript\'s \\S and [^\\t-\\r ].',
@@ -89,9 +89,10 @@ export function pythonTests(pattern = PATTERNS.repair) {
     ...rows,
     ']',
     'for text, accepts in cases:',
-    '    code = "U+%04X" % ord(text)',
+    '    code = " ".join("U+%04X" % ord(char) for char in text)',
     '    word = "accepted" if accepts else "rejected"',
-    '    assert bool(pattern.search(text)) == accepts, "%s should be %s" % (code, word)',
+    '    if bool(pattern.search(text)) != accepts:',
+    '        raise AssertionError("%s should be %s" % (code, word))',
     'print("ok: %d cases" % len(cases))',
     '',
   ].join('\n');
