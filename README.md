@@ -30,7 +30,7 @@ Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the short
 | Mechanical mutants | Public CI flips 300 sampled operators in the proof core: 272 caught on the current code, up from 235 on the first run. Of the 17 left, 6 cannot change any answer and 11 are open, all listed | [first run](https://github.com/AmoghShukla06/false-friends/actions/runs/50826031043), [current run](https://github.com/AmoghShukla06/false-friends/actions/runs/50838963142), [record](docs/mutation-ci.json) |
 | Real history | 151 real SchemaStore edits replayed; their exported tests pass 302 of 302 in stock Node and CPython | [replay](docs/historical-replay.json) |
 | In the browser | 124 of 124 checks with real CPython 3.14 (Pyodide) and the browser's own JavaScript | [browser results](docs/browser-results.json) |
-| Independent engines | Answers re-run in real CPython 3.12, 3.13, 3.14 and 3.15, Node 22 and 24, Pyodide and the browser's JavaScript; CI on Linux, Windows and macOS | [test workflow](.github/workflows/test.yml) |
+| Independent engines | Answers re-run in real CPython 3.12, 3.13, 3.14 and 3.15, Node 22 and 24, Pyodide and the browser's JavaScript; CI on Linux, Windows and macOS | [test workflow](.github/workflows/test.yml), [its runs on main](https://github.com/AmoghShukla06/false-friends/actions/workflows/test.yml?query=branch%3Amain) |
 | Dependencies | None. Node 22+; Python is optional and only adds live cross-checks | [package.json](package.json) |
 
 Every correctness claim names the test that proves it, under [Claims and proof](#claims-and-proof); the suite fails if a named test is missing. What it does not handle is under [Not handled](#not-handled), and the hostile inputs are under [Try to break it](#try-to-break-it).
