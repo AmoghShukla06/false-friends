@@ -163,3 +163,4 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `a590b6a` | 2026-12-21 19:59 | Coverage recorded with every test passing. |
 | `6924cd5` | 2026-12-21 20:03 | Version 1.0.0; the README quotes the new coverage record. |
 | `ed5394e` | 2026-12-21 20:07 | Scorecard recorded on version 1.0.0: 1,151 checks passed, 0 failed. |
+| `d71e781` | 2026-12-21 20:12 | Mutation testing runs in public CI in six shards of the same 300-site sample; the README links the v1.0.0 release. |
