@@ -157,3 +157,4 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `85b6c1a` | 2026-12-21 19:24 | Classify timeouts, setup failures and test assertions separately, with subprocess fixtures. |
 | `b64c57a` | 2026-12-21 19:25 | Record fresh native source coverage and clarify inconclusive historical mutation outcomes. |
 | `69dc274` | 2026-12-21 19:29 | Integrated live scorecard recorded and the release manifest pinned to the refreshed evidence. |
+| `e068203` | 2026-12-21 19:50 | README opens with what is proved and a table of the evidence; the explainer re-cut to 2:30 with aligned highlights and the three tests worth keeping. |
