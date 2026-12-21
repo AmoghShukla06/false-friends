@@ -234,7 +234,7 @@ The linter flags one SAME pattern in four and gives neither a witness nor a fix.
 
 Run `node src/cli.js --runtimes '^\d+$'` (or `--versions`) for the fewest inputs separating JavaScript and Python 3.12 to 3.15. [Method in the guide](docs/GUIDE.md#every-runtime-at-once-the-method)
 
-**Exploratory mutation run.** [test/support/mutation.mjs](test/support/mutation.mjs) changes individual operators and literals in a scratch copy. The [raw partial report](docs/mutation.json) records 175 attempts across three files, including 13 explicit timeouts and 42 full-suite failure labels. The fallback runner also grouped timeouts with test failures, so this record cannot establish a detection rate. The separately verified 32 deliberately planted defects remain the reproducible mutation evidence.
+**Exploratory mechanical mutation run.** The [historical report](docs/mutation.json) records 300 attempted sites, with 295 itemized across 11 files. It lists 170 fast-suite failure labels, 52 full-suite failure labels, 73 explicit timeouts and zero recorded survivors. Five interleaved log lines could not be recovered. The original fallback runner grouped timeouts and test failures, so this report cannot establish a detection rate. The separately verified 32 deliberately planted defects are the reproducible mutation evidence.
 
 ## Claims and proof
 

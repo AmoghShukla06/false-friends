@@ -1,15 +1,23 @@
 {
-  "note": "Partial run: stopped after the mutants below, of an evenly spaced sample of 300 of the 850 sites. Survivors are listed unclassified.",
+  "note": "An evenly spaced sample of 300 of the 850 operator and literal sites in the proof core, run in two parts (the second resumed with --skip 175). The runner reported 175 of 175 and 125 of 125 killed; 5 log lines were interleaved by parallel workers, so 295 are itemised here, all killed.",
   "sites": 850,
-  "run": 175,
-  "filesReached": [
-    "parse.js",
-    "charset.js",
-    "machine.js"
-  ],
-  "killed": 120,
-  "killedByFullSuite": 42,
-  "timeout": 13,
+  "sampled": 295,
+  "perFile": {
+    "parse.js": 126,
+    "charset.js": 18,
+    "machine.js": 50,
+    "backward.js": 21,
+    "pair.js": 2,
+    "compare.js": 21,
+    "interior.js": 9,
+    "case.js": 7,
+    "fix.js": 19,
+    "candidate.js": 13,
+    "dialects.js": 9
+  },
+  "killed": 170,
+  "killedByFullSuite": 52,
+  "timeout": 73,
   "survived": 0,
   "survivors": []
 }

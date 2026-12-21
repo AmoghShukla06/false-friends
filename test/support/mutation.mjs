@@ -121,7 +121,8 @@ async function main() {
   }
   const n = Number(args[args.indexOf('--sample') + 1]) || 200;
   const jobs = Number(args[args.indexOf('--jobs') + 1]) || 4;
-  const queue = sample(all, n);
+  const skip = args.includes('--skip') ? Number(args[args.indexOf('--skip') + 1]) : 0;
+  const queue = sample(all, n).slice(skip); // --skip resumes a stopped run
   const results = [];
   const started = Date.now();
   await Promise.all(Array.from({ length: jobs }, () => worker(queue, results)));
