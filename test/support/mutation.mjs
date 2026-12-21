@@ -9,7 +9,7 @@
 //   node test/support/mutation.mjs --baseline-only       test an unmodified scratch copy
 //   node test/support/mutation.mjs --sample 400 --jobs 4  run a sample, write docs/mutation-retest.json
 
-import { cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -193,4 +193,4 @@ async function main() {
     + `${report.runnerError + report.unclassified} unresolved`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main();
+if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])) await main();

@@ -1,5 +1,5 @@
 // Replay exported case data directly in Node, with a deadline on the native process.
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
@@ -62,4 +62,4 @@ function main() {
   process.exitCode = run.error || run.signal ? 2 : run.status ?? 2;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();
+if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])) main();

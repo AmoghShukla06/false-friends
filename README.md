@@ -28,6 +28,7 @@ Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the short
 | Mechanical mutants | 300 sampled sites in the proof core, 0 survivors (73 of them by timeout under load) | [mutation run](docs/mutation.json) |
 | Real history | 151 real SchemaStore edits replayed; their exported tests pass 302 of 302 in stock Node and CPython | [replay](docs/historical-replay.json) |
 | In the browser | 124 of 124 checks with real CPython 3.14 (Pyodide) and the browser's own JavaScript | [browser results](docs/browser-results.json) |
+| Independent engines | Answers re-run in real CPython 3.12, 3.13, 3.14 and 3.15, Node 22 and 24, Pyodide and the browser's JavaScript; CI on Linux, Windows and macOS | [test workflow](.github/workflows/test.yml) |
 | Dependencies | None. Node 22+; Python is optional and only adds live cross-checks | [package.json](package.json) |
 
 Every correctness claim names the test that proves it, under [Claims and proof](#claims-and-proof); the suite fails if a named test is missing. What it does not handle is under [Not handled](#not-handled), and the hostile inputs are under [Try to break it](#try-to-break-it).
