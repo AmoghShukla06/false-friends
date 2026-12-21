@@ -22,8 +22,8 @@ const FULL = process.env.FALSE_FRIENDS_FULL === '1';
 const SEED = Number(process.env.FALSE_FRIENDS_FUZZ_SEED) || DEFAULT_SEED;
 const COUNT = FULL ? 20000 : 2000;
 const CLI_COUNT = 100;
-// analyze() runs up to a few 2 s walks (verdict, cross-check, optional reverse,
-// causes, and fix proofs), so cap one full call at 15 s to catch hangs.
+// analyze() runs a few work-limited walks (verdict, cross-check, optional reverse,
+// causes, and fix proofs); 15 s of CPU for one call would mean a hang.
 const MAX_CALL_MS = 15000;
 
 const PYTHON_BATCH = `
@@ -79,14 +79,16 @@ test('seeded fuzz: analyze() never throws, stays bounded, and witnesses match li
   for (let i = 0; i < patterns.length; i++) {
     const pattern = patterns[i];
     const where = `seed=${SEED} index=${i} pattern=${showString(pattern)}`;
-    const t0 = Date.now();
+    // CPU time of this process, so other programs (or parallel test files) cannot inflate it.
+    const t0 = process.cpuUsage();
     const result = analyze(pattern, { python: VERSION });
-    const dt = Date.now() - t0;
+    const used = process.cpuUsage(t0);
+    const dt = Math.round((used.user + used.system) / 1000);
     if (dt > maxMs) {
       maxMs = dt;
       slowest = pattern.slice(0, 60);
     }
-    assert.ok(dt <= MAX_CALL_MS, `${where}: took ${dt}ms (limit ${MAX_CALL_MS}ms)`);
+    assert.ok(dt <= MAX_CALL_MS, `${where}: took ${dt}ms of CPU (limit ${MAX_CALL_MS}ms)`);
     assert.ok(VERDICTS.includes(result.verdict), `${where}: unexpected verdict ${result.verdict}`);
     counts[result.verdict]++;
     if (result.verdict === 'same') sames.push(pattern);

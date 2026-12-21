@@ -1,0 +1,225 @@
+{
+  "commit": "ae78a13",
+  "node": "v24.15.0",
+  "testsPassed": false,
+  "lines": 97.46,
+  "branches": 91.58,
+  "functions": 98.25,
+  "files": {
+    "analyze.js": {
+      "lines": 97.13,
+      "branches": 93.87,
+      "functions": 100
+    },
+    "backward.js": {
+      "lines": 100,
+      "branches": 96.55,
+      "functions": 100
+    },
+    "candidate.js": {
+      "lines": 94.34,
+      "branches": 68.42,
+      "functions": 100
+    },
+    "case.js": {
+      "lines": 100,
+      "branches": 98.46,
+      "functions": 100
+    },
+    "challenge.js": {
+      "lines": 97.3,
+      "branches": 91.11,
+      "functions": 100
+    },
+    "charset.js": {
+      "lines": 98.31,
+      "branches": 96.26,
+      "functions": 94.29
+    },
+    "cli-live.js": {
+      "lines": 96.46,
+      "branches": 80.77,
+      "functions": 96.67
+    },
+    "cli.js": {
+      "lines": 91.24,
+      "branches": 61.11,
+      "functions": 93.18
+    },
+    "compare.js": {
+      "lines": 98.04,
+      "branches": 96.09,
+      "functions": 100
+    },
+    "dialects.js": {
+      "lines": 98.27,
+      "branches": 94.83,
+      "functions": 100
+    },
+    "diff-schema.js": {
+      "lines": 95.57,
+      "branches": 90.91,
+      "functions": 100
+    },
+    "engine-timeout.js": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "engines.js": {
+      "lines": 96.04,
+      "branches": 81.4,
+      "functions": 88.46
+    },
+    "evidence.js": {
+      "lines": 100,
+      "branches": 90.91,
+      "functions": 100
+    },
+    "explain.js": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "fix.js": {
+      "lines": 97.08,
+      "branches": 98.4,
+      "functions": 100
+    },
+    "format.js": {
+      "lines": 94.29,
+      "branches": 90.2,
+      "functions": 100
+    },
+    "freshness.js": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 83.33
+    },
+    "hints.js": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "interior.js": {
+      "lines": 100,
+      "branches": 96.3,
+      "functions": 100
+    },
+    "js-worker.js": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "live.js": {
+      "lines": 88.24,
+      "branches": 87.38,
+      "functions": 100
+    },
+    "machine.js": {
+      "lines": 98.72,
+      "branches": 96.23,
+      "functions": 100
+    },
+    "options.js": {
+      "lines": 100,
+      "branches": 91.67,
+      "functions": 100
+    },
+    "pair.js": {
+      "lines": 88.52,
+      "branches": 72.73,
+      "functions": 100
+    },
+    "parse.js": {
+      "lines": 99.83,
+      "branches": 97.75,
+      "functions": 100
+    },
+    "probes.js": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "reduce.js": {
+      "lines": 97.4,
+      "branches": 83.78,
+      "functions": 100
+    },
+    "render-text.js": {
+      "lines": 96.64,
+      "branches": 64.08,
+      "functions": 95.74
+    },
+    "runtimes.js": {
+      "lines": 94.97,
+      "branches": 95.65,
+      "functions": 97.92
+    },
+    "sabotage.js": {
+      "lines": 100,
+      "branches": 88.89,
+      "functions": 100
+    },
+    "schema.js": {
+      "lines": 99.19,
+      "branches": 99.17,
+      "functions": 100
+    },
+    "case-3.12.js": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "case-3.13.js": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "case-3.14.js": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "case-3.15.js": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "index.js": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "python-3.12.js": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "python-3.13.js": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "python-3.14.js": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "python-3.15.js": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "translate.js": {
+      "lines": 96.34,
+      "branches": 90.51,
+      "functions": 100
+    },
+    "versions.js": {
+      "lines": 91.18,
+      "branches": 90,
+      "functions": 100
+    }
+  }
+}

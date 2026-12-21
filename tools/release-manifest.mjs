@@ -23,6 +23,11 @@ export const EVIDENCE = {
   'docs/heldout.json': (j) => ({ cases: j.totals.cases, contradicted: j.totals.contradicted }),
   'docs/exhaustive.json': (j) => ({ comparisons: j.totalComparisons, failures: j.failureCount }),
   'docs/mutants.json': (j) => ({ ...j.counts }),
+  'docs/history.json': (j) => ({
+    commits: j.commits, regressions: j.edits.newDisagreement, repairs: j.edits.resolvedDisagreement,
+    contradicted: j.live.contradicted,
+  }),
+  'docs/coverage.json': (j) => ({ lines: j.lines, branches: j.branches, functions: j.functions }),
   'docs/repair-benchmark.json': (j) => ({
     b1Failed: j.strategies.b1.all.failed, b2Failed: j.strategies.b2.all.failed,
   }),

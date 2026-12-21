@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { parseBreakItTable } from '../tools/verify.mjs';
+import { mutantsSentence, coverageSentence, historySentence } from './support/readme-sentences.js';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -177,4 +178,15 @@ test('F09, F12: trailing-newline note travels through all modes and tour names a
   assert.match(readme, /click \*\*1\. A false friend\*\* and press \*\*Python's meaning, in JavaScript\*\*/);
   assert.doesNotMatch(readme, /Digits only\?/);
   assert.doesNotMatch(readme, /--schema my\.schema\.json/);
+});
+
+test('the trust list and the history paragraph quote their own records', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
+  for (const sentence of [
+    mutantsSentence(read('docs/mutants.json')),
+    coverageSentence(read('docs/coverage.json')),
+    historySentence(read('docs/history.json')),
+  ]) {
+    assert.ok(readme.includes(sentence), sentence);
+  }
 });

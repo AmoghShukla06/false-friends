@@ -54,11 +54,12 @@ export const SECTIONS = [
   {
     name: 'evidence',
     files: [
-      'evidence.test.js', 'native-check.test.js', 'judge-controls.test.js',
+      'evidence.test.js', 'native-check.test.js', 'judge-controls.test.js', 'live-replay.test.js',
+      'structured-strings.test.js',
       'reduce.test.js', 'mutants.test.js', 'exhaustive.test.js', 'release.test.js',
     ],
   },
-  { name: 'schemas', files: ['schema.test.js', 'diff-schema.test.js'] },
+  { name: 'schemas', files: ['schema.test.js', 'diff-schema.test.js', 'history.test.js'] },
   { name: 'benchmark', files: ['benchmark.test.js', 'repair-benchmark.test.js'] },
   {
     name: 'docs',

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Mutation matrix: plants 16 deliberate defects and records which check catches
+// Mutation matrix: plants 32 deliberate defects and records which check catches
 // each one, whether any survived, and whether any is excluded (with reason).
 //
 // File-based mutations run strictly inside a disposable temp copy of src/, tools/
@@ -43,9 +43,12 @@ function runInCopy(copyDir, relFile, target, replacement, testFiles) {
   writeFileSync(full, original.replace(target, replacement), 'utf8');
   try {
     const run = spawnSync(process.execPath, ['--test', ...testFiles], {
-      cwd: copyDir, encoding: 'utf8', timeout: 60000,
+      cwd: copyDir, encoding: 'utf8', timeout: 240000,
     });
     if (run.status === 0) return { status: 'survived', detail: `${testFiles.join(', ')} exited 0` };
+    // A run that was killed or timed out proves nothing: only a failing test counts as a catch.
+    const how = run.error?.code ?? run.signal ?? run.status;
+    if (run.status !== 1) return { status: 'error', detail: `${testFiles.join(', ')}: ${how}` };
     return { status: 'detected', detector: testFiles[0], detail: firstFailure(run.stdout + run.stderr) };
   } finally {
     writeFileSync(full, original, 'utf8');
@@ -220,7 +223,7 @@ const FILE_MUTANTS = [
     file: 'src/compare.js',
     target: 'if (seen.size >= limits.states) {\n'
       + "        const reason = `more than ${limits.states.toLocaleString('en')} states`;\n"
-      + "        return { verdict: 'undecided', checkedLength: entry.depth - 1, reason, states: seen.size };",
+      + "        return { verdict: 'undecided', checkedLength: entry.depth - 1, reason, ...count(seen, meter) };",
     replacement: "if (seen.size >= limits.states) {\n        return { verdict: 'same', states: seen.size };",
     tests: ['test/hostile-input.test.js'],
   },
@@ -269,6 +272,152 @@ const FILE_MUTANTS = [
     replacement: 'partial: false,',
     tests: ['test/judge-controls.test.js'],
   },
+  {
+    id: 'python-dollar-like-javascript',
+    label: "Python's $ stops matching before a final newline",
+    expectedDetector: 'answer key',
+    file: 'src/dialects.js',
+    target: "dollar: config.multiline ? 'endLinePy' : 'endOrFinalNewline',",
+    replacement: "dollar: config.multiline ? 'endLinePy' : 'end',",
+    tests: ['test/answer-key.test.js'],
+  },
+  {
+    id: 'javascript-dot-line-terminators',
+    label: "JavaScript's . matches U+2028 and U+2029",
+    expectedDetector: 'every-character oracle',
+    file: 'src/dialects.js',
+    target: 'dot: config.dotAll ? CharSet.all() : JS_LINE_TERMINATORS.complement(),',
+    replacement: 'dot: config.dotAll ? CharSet.all() : CharSet.of(10).complement(),',
+    tests: ['test/every-character.test.js'],
+  },
+  {
+    id: 'python-ascii-flag-ignored-for-digits',
+    label: 'Python re.ASCII ignored for \\d',
+    expectedDetector: 'flag tests',
+    file: 'src/dialects.js',
+    target: 'digit: config.ascii ? JS_DIGIT : CharSet.fromBounds(table.digit),',
+    replacement: 'digit: CharSet.fromBounds(table.digit),',
+    tests: ['test/options.test.js'],
+  },
+  {
+    id: 'javascript-ignore-case-dropped',
+    label: 'JavaScript i flag ignored',
+    expectedDetector: 'flag tests',
+    file: 'src/dialects.js',
+    target: 'const groups = config.ignoreCase ? (config.legacy ? javascriptLegacyGroups() : caseGroups()) : null;',
+    replacement: 'const groups = null;',
+    tests: ['test/options.test.js'],
+  },
+  {
+    id: 'lower-z-in-every-python',
+    label: '\\z accepted before Python 3.14',
+    expectedDetector: 'version tests',
+    file: 'src/parse.js',
+    target: "if (!this.dialect.lowerZ) throw this.error('bad escape \\\\z', start);",
+    replacement: '// mutated: \\z accepted everywhere',
+    tests: ['test/versions.test.js'],
+  },
+  {
+    id: 'search-skips-first-group',
+    label: 'The pair walk never tries the first character group',
+    expectedDetector: 'small world',
+    file: 'src/compare.js',
+    target: 'for (let group = 0; group < groupCount; group++) {',
+    replacement: 'for (let group = 1; group < groupCount; group++) {',
+    tests: ['test/small-world.test.js'],
+  },
+  {
+    id: 'walk-stops-when-one-side-matched',
+    label: 'The pair walk stops when either side has matched, not both',
+    expectedDetector: 'small world',
+    file: 'src/compare.js',
+    target: 'if (entry.sa.matched && entry.sb.matched) continue;',
+    replacement: 'if (entry.sa.matched || entry.sb.matched) continue;',
+    tests: ['test/small-world.test.js'],
+  },
+  {
+    id: 'work-budget-cut-reported-same',
+    label: 'Work budget cut-off reported as SAME instead of UNDECIDED',
+    expectedDetector: 'determinism test',
+    file: 'src/compare.js',
+    target: 'if (meter.work > limits.work) {\n'
+      + '      const reason = workReason(limits);\n'
+      + "      return { verdict: 'undecided', checkedLength: entry.depth - 1, reason, ...count(seen, meter) };",
+    replacement: "if (meter.work > limits.work) {\n      return { verdict: 'same', ...count(seen, meter) };",
+    tests: ['test/deterministic.test.js'],
+  },
+  {
+    id: 'fix-agreement-proof-dropped',
+    label: 'Proof 1 (Python and JavaScript agree on the fix) dropped from checkFix',
+    expectedDetector: 'rewrite test',
+    file: 'src/fix.js',
+    target: "if (agree.verdict !== 'same') return { ok: false, reason: agreeFailure(result, version), ...proofs };",
+    replacement: '// mutated: agreement proof dropped',
+    tests: ['test/fix.test.js'],
+  },
+  {
+    id: 'translation-without-proof',
+    label: 'A translation is offered even when its proof fails',
+    expectedDetector: 'translation tests',
+    file: 'src/translate.js',
+    target: "if (proof.verdict === 'same') {",
+    replacement: 'if (true) {',
+    tests: ['test/translate.test.js'],
+  },
+  {
+    id: 'diff-repair-predicate-wrong',
+    label: '--diff-schema calls every old disagreement a repair',
+    expectedDetector: 'schema diff predicate test',
+    file: 'src/diff-schema.js',
+    target: 'resolvedDisagreement: ([po, jo, pn, jn]) => po !== jo && pn === jn,',
+    replacement: 'resolvedDisagreement: ([po, jo]) => po !== jo,',
+    tests: ['test/diff-schema.test.js'],
+  },
+  {
+    id: 'schema-skips-pattern-properties',
+    label: 'Schema scan skips patternProperties keys',
+    expectedDetector: 'schema tests',
+    file: 'src/schema.js',
+    target: "add(key, [...keys, 'patternProperties', key], 'patternProperties');",
+    replacement: '// mutated: patternProperties keys skipped',
+    tests: ['test/schema.test.js'],
+  },
+  {
+    id: 'different-exits-0',
+    label: 'The CLI exits 0 on DIFFERENT',
+    expectedDetector: 'break-it rows',
+    file: 'src/cli.js',
+    target: "const EXIT = { same: 0, different: 1,",
+    replacement: "const EXIT = { same: 0, different: 0,",
+    tests: ['test/break-it.test.js'],
+  },
+  {
+    id: 'python-not-isolated',
+    label: "Python started without -I, so a stray re.py can replace Python's re",
+    expectedDetector: 'threat test',
+    file: 'src/engines.js',
+    target: "const child = spawn(this.command, [...this.args, '-X', 'utf8', '-I', '-u', HELPER], {",
+    replacement: "const child = spawn(this.command, [...this.args, '-X', 'utf8', '-u', HELPER], {",
+    tests: ['test/threats.test.js'],
+  },
+  {
+    id: 'reverse-lookbehind-inverted',
+    label: 'Right-to-left machine reads a one-character lookbehind backwards',
+    expectedDetector: 'two-method cross-check',
+    file: 'src/backward.js',
+    target: "case 'after': return !first && this.maskFor(test.set)[left] === 1;",
+    replacement: "case 'after': return !first && this.maskFor(test.set)[left] !== 1;",
+    tests: ['test/two-methods.test.js'],
+  },
+  {
+    id: 'history-misses-new-regexes',
+    label: 'The history study counts no regex as new to a file',
+    expectedDetector: 'history test',
+    file: 'tools/history.mjs',
+    target: 'if (!known.has(pattern)) births.push(',
+    replacement: 'if (known.has(pattern)) births.push(',
+    tests: ['test/history.test.js'],
+  },
 ];
 
 async function runMatrix() {
@@ -296,6 +445,7 @@ async function runMatrix() {
     'comment-tokenizer-regression', 'budget-cut-reported-same', 'stale-async-page', 'tampered-evidence-digest',
     'diff-schema-ignores-load-failure', 'non-string-pattern-exit-0', 'diff-old-new-swapped',
     'live-confirmed-without-python', 'translation-changes-python',
+    ...FILE_MUTANTS.slice(9).map((m) => m.id),
   ];
   const byId = new Map([...inProc, ...fileMutants].map((m) => [m.id, m]));
   const mutants = order.map((id) => byId.get(id));

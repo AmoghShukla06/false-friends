@@ -239,3 +239,20 @@ test('diffPatterns shares one code path with diffPatternPair for the Regression 
   assert.equal(res.findings.newDisagreement.witness, '000' + String.fromCodePoint(0x0660) + '-01-01');
   assert.equal(res.suggestedFix, before);
 });
+
+test('a rewrite that keeps the meaning in both languages reports no repair and no regression', () => {
+  // ^\d+$ disagrees between the languages before and after, on exactly the same strings.
+  const d = diffPatternPair('^\\d+$', '^(?:\\d)+$', { python: '3.14' });
+  assert.equal(d.status, 'equivalent', JSON.stringify(d.categories));
+  assert.deepEqual(d.categories, []);
+});
+
+test('a repair is reported only when a disagreement goes away', () => {
+  const d = diffPatternPair('^\\d+$', '^[0-9]+$', { python: '3.14' });
+  assert.ok(d.categories.includes('resolvedDisagreement'));
+  assert.ok(d.categories.includes('pythonChanged'));
+  // The old string split the languages; after the edit both reject it.
+  const f = d.findings.resolvedDisagreement;
+  assert.notEqual(f.old.python, f.old.javascript);
+  assert.equal(f.new.python, f.new.javascript);
+});

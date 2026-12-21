@@ -54,3 +54,16 @@ test('Python 3.13 and 3.14 differ only on patterns using \\B or \\z, the two rul
   const unexplained = changed.filter((key) => !/\\B|\\z/.test(key));
   assert.deepEqual(unexplained, []);
 });
+
+test('\\z is an error before Python 3.14 and loads in Python from 3.14 on (JavaScript never loads it)', async () => {
+  const { analyze } = await import('../src/analyze.js');
+  for (const version of ['3.12', '3.13']) {
+    const r = analyze('^a\\z', { python: version, explain: false, fix: false });
+    assert.deepEqual([r.verdict, r.pythonLoads, r.javascriptLoads], ['wont-load', false, false], version);
+    assert.match(r.pythonError, /bad escape \\z/, version);
+  }
+  for (const version of ['3.14', '3.15']) {
+    const r = analyze('^a\\z', { python: version, explain: false, fix: false });
+    assert.deepEqual([r.verdict, r.pythonLoads, r.javascriptLoads], ['wont-load', true, false], version);
+  }
+});
