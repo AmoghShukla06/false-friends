@@ -64,7 +64,7 @@ export const SECTIONS = [
   {
     name: 'docs',
     files: [
-      'readme.test.js', 'style.test.js', 'plain-source.test.js',
+      'readme.test.js', 'style.test.js', 'plain-source.test.js', 'typecheck.test.js',
       'vendor.test.js', 'verify.test.js', 'pages.test.js',
     ],
   },

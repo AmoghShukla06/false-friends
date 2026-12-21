@@ -15,6 +15,7 @@
     "mutants": "node tools/mutants.mjs",
     "judge": "node tools/judge.mjs",
     "coverage": "node tools/coverage.mjs",
+    "typecheck": "tsc -p tsconfig.json",
     "start": "node serve.js"
   },
   "engines": {

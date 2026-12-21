@@ -112,3 +112,18 @@ jobs:
       - run: npm run coverage
         env:
           FALSE_FRIENDS_PYTHON: '3.14'
+
+  # The TypeScript compiler checks src/ from its JSDoc (tsconfig.json). It is installed for this
+  # job only, without touching package.json: False Friends itself installs nothing.
+  typecheck:
+    name: ubuntu-latest, TypeScript strict check of src/
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm install --no-save --no-package-lock typescript@7.1.2 @types/node@24.19.5
+      - run: npm run typecheck
+      - run: node --test test/typecheck.test.js
