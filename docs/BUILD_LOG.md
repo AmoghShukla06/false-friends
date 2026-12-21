@@ -129,3 +129,8 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `6fd68ac` | 2026-12-21 12:19 | Coverage recording runs the suite the way `verify --record` does. |
 | `c47ebc4` | 2026-12-21 13:08 | The TypeScript compiler's strict checks (all but `noImplicitAny`) pass on `src/`, from JSDoc alone. |
 | `73d0564` | 2026-12-21 13:11 | `tsconfig.json`, a test and a CI job for the type check; package.json still has no dependencies. |
+| `69bedcf` | 2026-12-21 14:46 | A real SchemaStore edit (`linutil-tabs.json`, `[^ ]` to `\S`) leads the README: the real engines alone, over every Unicode scalar, find the six characters the languages split on and the 19 the obvious repair changes; parser limits pinned at N and N + 1. |
+| `7f3ba6f` | 2026-12-21 14:58 | The README evidence gets its own section after the first worked example. |
+| `1a3dc91` | 2026-12-21 15:25 | All evidence re-recorded on the work-meter solver: held-out 20,000 cases, 0 contradicted; attack, exhaustive, history, 32 mutants and repair benchmark on the same code. |
+| `9ca5544` | 2026-12-21 15:32 | The attack paragraph shows its one unchecked claim; a native check that times out under load is retried, never counted as a miss. |
+| `ddea014` | 2026-12-21 15:33 | Coverage recorded with every test passing. |

@@ -1,7 +1,7 @@
 {
   "node": "v24.15.0",
   "commits": [
-    "1815d51",
+    "ddea014",
     "73d0564",
     "7f3ba6f",
     "73d05644e7339a60071972c7ed07c1d389fa5319",
@@ -9,11 +9,11 @@
   ],
   "files": {
     "docs/scorecard.json": {
-      "commit": "1815d51",
-      "sha256": "ec1c1f0a63d98930d131b8b56410418a60e13d4ebf38d109c34ce543619849a8",
+      "commit": "ddea014",
+      "sha256": "1e998a3b22c4b7f1ad9aaa8bab19f9b5b5eb62c32a57779f1417841ae2cb7aa1",
       "headline": {
-        "checks": 634,
-        "passed": 632,
+        "checks": 1133,
+        "passed": 1131,
         "failed": 0
       }
     },
