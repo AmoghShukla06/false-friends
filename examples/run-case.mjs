@@ -102,7 +102,9 @@ async function main() {
   if (positionals.length || [values.id, values.index, values.all].filter(v => v !== undefined).length > 1) {
     throw Error(help);
   }
-  if (values.index !== undefined && !/^[1-9][0-9]*$/.test(values.index)) throw Error('Index must be a positive integer');
+  if (values.index !== undefined && !/^[1-9][0-9]*$/.test(values.index)) {
+    throw Error('Index must be a positive integer');
+  }
   const selected = values.all ? cases : [selectCase(cases, values.id ?? 'dart-build', values.index)];
   if (selected.some(row => !row)) throw Error('Unknown case. Use --id dart-build, --id linutil-tabs or --index 1-162.');
   const javascript = new JavaScriptEngine();
