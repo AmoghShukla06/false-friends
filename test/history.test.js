@@ -173,3 +173,22 @@ test('published balanced historical replay preserves the source pairs and both o
   assert.equal(replay({ version: 1, python: '3.14', flags: 'u', cases: verified }), 302);
   assert.deepEqual(result.summary.strategies.twoStep, { pass: 132, fail: 19 });
 });
+
+const replayPython = process.env.FALSE_FRIENDS_RECORDED === '1' ? null : findPythons('3.14').next().value;
+test('published balanced historical replay checks every exported input in real Python', {
+  skip: replayPython ? false : 'requires local Python 3.14',
+}, () => {
+  const source = JSON.parse(readFileSync(new URL('../docs/historical-replay.json', import.meta.url), 'utf8'));
+  const directory = mkdtempSync(join(tmpdir(), 'ff-history-all-'));
+  try {
+    const path = join(directory, 'cases.json');
+    const cases = source.rows.filter(row => row.status === 'verified');
+    writeFileSync(path, JSON.stringify({ version: 1, python: '3.14', flags: 'u', cases }));
+    const run = spawnSync(replayPython.command, [...replayPython.args, '-O', join(exampleRoot, 'case-replay.py'), path],
+      { cwd: directory, encoding: 'utf8', timeout: 35000 });
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stdout, /Python passed 302 inputs/);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

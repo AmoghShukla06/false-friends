@@ -12,7 +12,8 @@ import { EngineTimeout } from '../src/engine-timeout.js';
 import { BrowserJavaScriptEngine, PyodideEngine } from '../web/engines.js';
 import { setUpSchemaPanel } from '../web/schema-panel.js';
 import { translateBox } from '../web/translate-box.js';
-import { candidateBox, presetCandidate, clearCandidate } from '../web/candidate-box.js';
+import { candidateBox, presetCandidate, clearCandidate, resetCandidateView } from '../web/candidate-box.js';
+import { plantedCandidate } from '../web/hidden-regression.js';
 import { proofLab } from '../web/proof-lab.js';
 import { setUpRegressionLab, REGRESSION_DEFAULT } from '../web/regression-lab.js';
 import { setUpHunt, huntSource } from '../web/census-hunt.js';
@@ -643,6 +644,53 @@ await check('Regression Lab drops stale worker replies after a newer run', async
   await new Promise((r) => setTimeout(r, 20));
   assert(/Equivalent/.test(output.textContent), output.textContent);
   assert(!/STALE/.test(output.textContent), 'stale reply must not render');
+});
+
+await check('hidden regression adds a necessary test and replays all five cases in real Python', async () => {
+  resetCandidateView();
+  const result = analyze('\\S', { python: '3.14' });
+  presetCandidate(result.pattern, plantedCandidate(41));
+  const box = candidateBox(result, () => python);
+  document.body.append(box);
+  try {
+    await waitForText(box, /SPACE x 41/);
+    await waitForText(box, /4\/4 existing checks pass/);
+    const button = label => [...box.querySelectorAll('button')].find(b => b.textContent === label);
+    button('Add the missing test').click();
+    await waitForText(box, /4\/5 checks pass/);
+    assert(box.textContent.includes('4 distinguishing inputs'), box.textContent);
+    button('Replay all five in real Python').click();
+    await waitForText(box, /25\/25 live answers/);
+    button('Remove the missing test').click();
+    await waitForText(box, /4\/4 existing checks pass/);
+  } finally {
+    resetCandidateView();
+    box.remove();
+  }
+});
+
+await check('hidden regression labels unavailable Python and withdraws disputed five-case exports', async () => {
+  resetCandidateView();
+  const result = analyze('\\S', { python: '3.14' });
+  let engine = null;
+  presetCandidate(result.pattern, plantedCandidate(32));
+  const box = candidateBox(result, () => engine);
+  document.body.append(box);
+  try {
+    await waitForText(box, /4\/4 existing checks pass/);
+    const button = label => [...box.querySelectorAll('button')].find(b => b.textContent === label);
+    button('Add the missing test').click();
+    button('Replay all five in real Python').click();
+    await waitForText(box, /Python 3.14 is unavailable/);
+    engine = { minor: '3.14', check: async () => ({ loads: true, results: [false, false, false, false, false] }) };
+    button('Replay all five in real Python').click();
+    await waitForText(box, /Five-case exports withdrawn/);
+    assert(!button('Copy five Python checks') && !button('Copy five JavaScript checks'), 'disputed exports remain');
+    assert(box.querySelector('.challenge-table').style.display === 'none', 'disputed table remains');
+  } finally {
+    resetCandidateView();
+    box.remove();
+  }
 });
 
 const failed = results.filter((r) => !r.ok).length;
