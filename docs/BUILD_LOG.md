@@ -136,3 +136,6 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `ddea014` | 2026-12-21 15:33 | Coverage recorded with every test passing. |
 | `35a0c24` | 2026-12-21 15:53 | The page opens on one question, the regex box and a live picture of the answer (two arms for two engines), with inputs to try to fool it and an evidence strip read from the records; the palette is cut to two language inks and one red. |
 | `093e351` | 2026-12-21 15:55 | The README opens with a screenshot of the new page, light and dark. |
+| `66e4c36` | 2026-12-21 16:46 | The README opens with a banner, a recording of the live page and a 2:25 narrated explainer video, published on Pages. |
+| `bdc6a73` | 2026-12-21 16:51 | The README screenshots of the page and of Break the model are retaken on the current page, light and dark. |
+| `3cde1bb` | 2026-12-21 16:57 | The story of the build, in eight chapters (`docs/STORY.md`), linked from the README and the page header. |
