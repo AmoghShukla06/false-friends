@@ -81,8 +81,10 @@ jobs:
         env:
           FALSE_FRIENDS_PYTHON: '3.14'
 
+  # macOS runs when the workflow is started by hand (Actions > test > Run workflow). Hosted macOS
+  # runners were often unavailable on 21 Dec and GitHub cancelled the queued job, so a push does not wait for one.
   macos:
-    if: github.event.repository.private == false
+    if: github.event.repository.private == false && github.event_name != 'push'
     runs-on: macos-latest
     timeout-minutes: 10
     steps:
