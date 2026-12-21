@@ -72,7 +72,7 @@ Arrows point from a module to the modules that use it. Nothing in "Read" or "Dec
 | `examples/` | `npm run case`: replays a real SchemaStore edit from `docs/history.json`, proves a repair, and exports `cases.json` with `case-replay.mjs` and `case-replay.py`, which check it in stock Node and CPython without importing anything from this project. `web/hidden-regression.js` builds the page's planted-exception challenge the same way. |
 | `tools/` | Scripts run by hand: the table generators, the census, `replay.mjs`, which checks an evidence file using only Node and Python, `make-media.mjs`, which draws every README image from the CLI's own output, and `benchmark.mjs`, which runs hand-written test lists over the census in the real engines, and `stdlib-corpus.py` and `translate-census.mjs`, which collect CPython's standard-library regexes and translate them and the census with a proof. |
 | `docs/media/` | The README images and page screenshots. The SVGs are generated; test 17 fails if one no longer matches the tool. |
-| `test/` | `npm test`. `test/support/` holds the test corpora and the scripts that ask real Python for answer keys; `test/recorded/` holds those answers, so the suite also runs without Python. `test/support/mutation.mjs` is the mechanical mutation runner, run in public by `.github/workflows/mutants.yml`. |
+| `test/` | `npm test`. `test/support/` holds the test corpora and the scripts that ask real Python for answer keys; `test/recorded/` holds those answers, so the suite also runs without Python. `test/support/mutation.mjs` is the mechanical mutation runner, run in public by `.github/workflows/mutants.yml`; `test/deterministic.test.js` pins each place where that run found a survivor. |
 
 ## Rules every module follows
 

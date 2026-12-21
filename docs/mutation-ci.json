@@ -1,0 +1,414 @@
+{
+  "run": "https://github.com/AmoghShukla06/false-friends/actions/runs/50826031043",
+  "commit": "d0be1e7",
+  "mode": "recorded answers (FALSE_FRIENDS_RECORDED=1), 6 shards of 50",
+  "totals": {
+    "sampled": 300,
+    "caught": 235,
+    "caughtByFastFiles": 212,
+    "caughtByFullSuite": 23,
+    "survived": 56,
+    "timeout": 4,
+    "unclassified": 5
+  },
+  "afterwards": {
+    "caught": 45,
+    "equivalent": 6,
+    "open": 5,
+    "how": "Each survivor was applied again in a scratch copy and test/deterministic.test.js was run against it."
+  },
+  "survivors": [
+    {
+      "site": "backward.js:211",
+      "from": "false",
+      "to": "true",
+      "status": "equivalent",
+      "why": "Fields of the frozen MATCHED state: once a state has matched, only its matched flag is read."
+    },
+    {
+      "site": "candidate.js:32",
+      "from": "false",
+      "to": "true",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "candidate.js:62",
+      "from": "===",
+      "to": "!==",
+      "status": "open",
+      "why": "Needs a candidate whose JavaScript-unchanged proof is unsupported while the agreement proof passes; none found yet."
+    },
+    {
+      "site": "candidate.js:63",
+      "from": "true",
+      "to": "false",
+      "status": "open",
+      "why": "Same branch as candidate.js:62."
+    },
+    {
+      "site": "candidate.js:93",
+      "from": "===",
+      "to": "!==",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "candidate.js:107",
+      "from": "===",
+      "to": "!==",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "case.js:32",
+      "from": "===",
+      "to": "!==",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "case.js:48",
+      "from": "===",
+      "to": "!==",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "charset.js:198",
+      "from": "-",
+      "to": "1",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "charset.js:213",
+      "from": "<=",
+      "to": "<",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "compare.js:63",
+      "from": "-",
+      "to": "1",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "compare.js:83",
+      "from": ">=",
+      "to": ">",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "compare.js:88",
+      "from": "+",
+      "to": "1",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "compare.js:147",
+      "from": "+",
+      "to": "1",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "compare.js:242",
+      "from": "===",
+      "to": "!==",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "compare.js:249",
+      "from": "===",
+      "to": "!==",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "compare.js:253",
+      "from": "false",
+      "to": "true",
+      "status": "equivalent",
+      "why": "Default branch of equalNodes: every node type that reaches it has its own case."
+    },
+    {
+      "site": "compare.js:271",
+      "from": "<",
+      "to": "<=",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "fix.js:73",
+      "from": "<=",
+      "to": "<",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "fix.js:205",
+      "from": "===",
+      "to": "!==",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "fix.js:238",
+      "from": ">",
+      "to": ">=",
+      "status": "open",
+      "why": "Changes only the order in which fix rules are tried; no pattern found where the order changes the fix."
+    },
+    {
+      "site": "interior.js:19",
+      "from": "||",
+      "to": "&&",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "interior.js:29",
+      "from": "||",
+      "to": "&&",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "interior.js:29",
+      "from": "===",
+      "to": "!==",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "interior.js:37",
+      "from": "false",
+      "to": "true",
+      "status": "equivalent",
+      "why": "Default branch of nullable: the parser throws before an unsupported node can reach it."
+    },
+    {
+      "site": "machine.js:94",
+      "from": "-",
+      "to": "1",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "machine.js:113",
+      "from": "false",
+      "to": "true",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "machine.js:116",
+      "from": "&&",
+      "to": "||",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "machine.js:159",
+      "from": ">",
+      "to": ">=",
+      "status": "open",
+      "why": "A limit on legacy surrogate-class boundaries; no pattern found that lands exactly on it."
+    },
+    {
+      "site": "machine.js:284",
+      "from": ">=",
+      "to": ">",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "machine.js:340",
+      "from": "===",
+      "to": "!==",
+      "status": "open",
+      "why": "End-of-string notes in the forward machine; the end-anchor probes do not reach this branch yet."
+    },
+    {
+      "site": "machine.js:407",
+      "from": ">",
+      "to": ">=",
+      "status": "equivalent",
+      "why": "Replacing a note with an equal note leaves the map unchanged."
+    },
+    {
+      "site": "machine.js:457",
+      "from": ">",
+      "to": ">=",
+      "status": "equivalent",
+      "why": "Only changes when a performance cache is cleared, never an answer."
+    },
+    {
+      "site": "parse.js:208",
+      "from": ">",
+      "to": ">=",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:320",
+      "from": "false",
+      "to": "true",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:325",
+      "from": "false",
+      "to": "true",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:370",
+      "from": "-",
+      "to": "1",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:464",
+      "from": "&&",
+      "to": "||",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:466",
+      "from": "&&",
+      "to": "||",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:639",
+      "from": "&&",
+      "to": "||",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:651",
+      "from": "false",
+      "to": "true",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:676",
+      "from": "&&",
+      "to": "||",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:776",
+      "from": ">=",
+      "to": ">",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:776",
+      "from": "&&",
+      "to": "||",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:776",
+      "from": "===",
+      "to": "!==",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:782",
+      "from": "<=",
+      "to": "<",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:829",
+      "from": "<",
+      "to": "<=",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:976",
+      "from": "&&",
+      "to": "||",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:999",
+      "from": "<=",
+      "to": "<",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:1037",
+      "from": "!==",
+      "to": "===",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:1038",
+      "from": "true",
+      "to": "false",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:1044",
+      "from": ">",
+      "to": ">=",
+      "status": "equivalent",
+      "why": "indexOf from k + 3 is either -1 or at least 3, so > 0 and >= 0 agree."
+    },
+    {
+      "site": "parse.js:1058",
+      "from": "true",
+      "to": "false",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:1058",
+      "from": "===",
+      "to": "!==",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:1060",
+      "from": "===",
+      "to": "!==",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    },
+    {
+      "site": "parse.js:1199",
+      "from": "-",
+      "to": "1",
+      "status": "caught",
+      "by": "test/deterministic.test.js"
+    }
+  ]
+}

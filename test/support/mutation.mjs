@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const FILES = ['parse.js', 'charset.js', 'machine.js', 'backward.js', 'pair.js', 'compare.js',
   'interior.js', 'case.js', 'fix.js', 'candidate.js', 'dialects.js'];
-export const TESTS = ['answer-key', 'pairs', 'reading', 'small-world', 'fix', 'translate']
+export const TESTS = ['deterministic', 'answer-key', 'pairs', 'reading', 'small-world', 'fix', 'translate']
   .map((n) => `test/${n}.test.js`);
 const LIMIT_MS = 240000;
 
