@@ -8,6 +8,14 @@ import { readLog, eventsOf, findingOfLoad } from '../tools/history.mjs';
 import { diffPatternPair } from '../src/diff-schema.js';
 import { analyze } from '../src/analyze.js';
 import { SCHEMASTORE_COMMIT } from './support/real-patterns.js';
+import { distinctCases, controlProbes, selectCase } from '../examples/history-cases.mjs';
+import { replay } from '../examples/case-replay.mjs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { findPythons } from '../src/engines.js';
 
 const RECORD = new URL('../docs/history.json', import.meta.url);
 const history = existsSync(RECORD) ? JSON.parse(readFileSync(RECORD, 'utf8')) : null;
@@ -94,3 +102,52 @@ for (const [from, to, row] of turns) {
     assert.equal(row.live, true, 'replayed live in Node and Python when recorded');
   });
 }
+
+test('historical case selection retains every source location and both directions of disagreement', () => {
+  const selected = distinctCases();
+  assert.equal(selected.length, 162);
+  assert.equal(selected.filter(row => row.old !== null).length, 151);
+  assert.equal(selected.reduce((sum, row) => sum + row.locations.length, 0), 273);
+  assert.equal(selectCase(selected, 'dart-build').new.javascript, false);
+  assert.equal(selectCase(selected, 'linutil-tabs').new.javascript, true);
+  assert.ok(controlProbes('x').includes(''));
+  assert.ok(controlProbes('x').length <= 128);
+});
+
+const exampleRoot = fileURLToPath(new URL('../examples/', import.meta.url));
+test('historical exports run outside the checkout and fail on corrupt or constant repairs', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'ff-history-test-'));
+  try {
+    const run = spawnSync(process.execPath, [join(exampleRoot, 'run-case.mjs'), '--id', 'dart-build',
+      '--out', directory, '--json'], { encoding: 'utf8', timeout: 30000 });
+    assert.ok([0, 2].includes(run.status), run.stderr);
+    const payload = JSON.parse(readFileSync(join(directory, 'cases.json'), 'utf8'));
+    assert.equal(replay(payload), 2);
+    const path = join(directory, 'cases.json');
+    function execute() {
+      return spawnSync(process.execPath, [join(directory, 'case-replay.mjs'), path],
+        { cwd: directory, encoding: 'utf8', timeout: 10000 }).status;
+    }
+    assert.equal(execute(), 0);
+    const python = process.env.FALSE_FRIENDS_RECORDED === '1' ? null : findPythons('3.14').next().value;
+    const py = () => spawnSync(python.command, [...python.args, '-O', join(directory, 'case-replay.py'), path],
+      { cwd: directory, encoding: 'utf8', timeout: 10000 }).status;
+    if (python) assert.equal(py(), 0);
+    for (const change of [
+      data => { data.cases[0].repair = '(?!)'; },
+      data => { data.cases[0].repair = ''; },
+      data => { data.cases[0].inputs[0].expected = !data.cases[0].inputs[0].expected; },
+      data => { data.cases[0].inputs.pop(); },
+      data => { data.cases.push(data.cases[0]); },
+      data => { data.cases = []; },
+    ]) {
+      const changed = structuredClone(payload);
+      change(changed);
+      writeFileSync(path, JSON.stringify(changed));
+      assert.notEqual(execute(), 0);
+      if (python) assert.notEqual(py(), 0);
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

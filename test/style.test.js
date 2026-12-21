@@ -17,7 +17,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const FOLDERS = ['src', 'web', 'web/workers', 'tools', 'test', 'test/support'];
+const FOLDERS = ['src', 'web', 'web/workers', 'tools', 'test', 'test/support', 'examples'];
 export const MAX_LINE = 120;
 export const MAX_FUNCTION = 80;
 

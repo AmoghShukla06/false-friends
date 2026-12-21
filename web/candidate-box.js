@@ -349,8 +349,11 @@ function addLiveReplay(section, challenge, report, getPython, exports, toggle) {
       if (!section.isConnected) return;
       if (!replay.ok) {
         status.textContent = 'Live disagreement: ' + replay.reason + '. Five-case exports withdrawn.';
+        section.querySelector('.keep-status').textContent = 'The recorded five-case claim is disputed by live Python.';
+        section.querySelector('.challenge-table').style.display = 'none';
         toggle.disabled = true;
         exports.replaceChildren();
+        button.style.display = 'none';
       } else {
         status.textContent = `${python.name}: 25/25 live answers agree with the expected results. `
           + 'The suggested repair passes all five regression checks.';
