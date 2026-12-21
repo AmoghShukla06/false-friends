@@ -26,25 +26,7 @@ Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the short
   <img width="100%" src="docs/media/hero-light.svg" alt="^\d+$ is a false friend. The string 0 matches in both languages. U+0660 ARABIC-INDIC DIGIT ZERO matches in Python 3.14 and not in JavaScript: the shortest string that splits them. 0 followed by a newline also matches only in Python. The portable rewrite ^[0-9]+(?![\s\S]) is SAME, proved for every string by two search methods.">
 </picture>
 
-**Why the answers can be trusted**
-
-- **The same verdict on any machine.** Every solver limit counts work, never time: for the same pattern, options and Python version, a slow or busy laptop takes longer but reaches the same verdict, string and fix. Only the replay in the real engines has a clock (1.5 s per request), and a replay that runs out says so. [A test](test/deterministic.test.js) makes the clock jump an hour on every call and checks that no answer changes.
-- **32 of 32 planted bugs caught by the tests** ([mutation matrix](docs/mutants.json)): spread across the parser, the language rules, the solver, the rewrite proofs, translation, the judge, live replay, the schema scan and diff, exit codes, Python isolation and the history study. A test run that is killed or times out counts as an error, never as a catch.
-- **The tests run 97.46% of the lines, 91.58% of the branches and 98.25% of the functions in `src/`** ([record](docs/coverage.json), `npm run coverage`: Node's own coverage, no packages).
-- **Type-checked:** the TypeScript compiler reads `src/` from its JSDoc with every strict option on except `noImplicitAny` and reports 0 errors ([tsconfig.json](tsconfig.json), [test](test/typecheck.test.js), a CI job). It is never installed for you: `npm install --no-save typescript@7.1.2 @types/node@24.19.5`, then `npm run typecheck`.
-- **Real engines referee every claim below:** each number comes from running the strings in Node and CPython, not from the tool's own model.
-
-**In 1,048 held-out SchemaStore schemas, 1,085 of 1,277 distinct regexes (85%) differed between Python 3.14 and JavaScript; the final-newline rule was the only identified cause for 815, and 270 had at least one other identified cause. Every one of the 1,085 had a proved portable rewrite.** **The common two-step fix (`$` to `(?![\s\S])`, then `\d` to `[0-9]`) still failed on 194 of them.** [Census and method](docs/census.md)
-
-**Every one of the 4,271 SchemaStore commits that changed a schema, 2014-11-17 to 2026-12-18, read with `--diff-schema`'s four-machine walk: 15 edits turned a regex that meant the same in Python 3.14 and JavaScript into a false friend (the first, `408486d` in 2017, was package.json's `name` rule) and 1 turned one back; 273 of 352 regex edits added a string the two languages disagree on. All 2,057 strings shown were run in Node and CPython: 2,057 agreed, 0 contradicted.**
-
-**Of the 169 regex uses in CPython 3.14's standard library, 140 translate to JavaScript with a proof, including 32 that JavaScript cannot even load; the other 29 are refused by name. Run in both engines: 69,588 answers, 0 disagreements.** [Translation census](docs/translate.md)
-
-**4,000 composed attacks of the kind a reviewer tries first (astral characters, negative lookarounds, KELVIN SIGN and long s under case folding, JavaScript without `u`, multi-line, dot-all, match modes, Python-only syntax, lookbehinds of several characters) across Python 3.12 to 3.15: all 3,302 SAME, DIFFERENT and won't-load claims were checked in the real engines by a checker that imports nothing from `src/`, and 0 were contradicted (1,897 witnesses also checked to be shortest, 21 too large to enumerate; 305 proved fixes and 2,858 translations agreed, 0 contradicted, 0 unchecked; the one translation that passed Python's 3 s limit on a busy machine finished in time on the release run).** [Attack record](docs/attack.json) | `npm run attack`
-
-**Exhaustive over a stated finite domain: 700 generated patterns (grammar `exhaustive-v1`) times all 1,885 strings of up to 3 characters, on Python 3.12 to 3.15: 8,929,245 comparisons with the real engines, 0 failures. Every SAME held on every string, every witness split the engines and none was beaten by a shorter string, and every fix and translation kept its meaning on the whole domain.** [Record](docs/exhaustive.json) | `node tools/exhaustive.mjs`
-
-**A held-out attack, its seeds and rules committed (`e06b8cd`) before it first ran, then re-run unchanged on the release code: 20,000 new cases over 5 never-used seeds and Python 3.12 to 3.15, 0 contradicted. 16,849 verdicts, 1,171 proved fixes and 14,174 translations agreed in the real engines; 577 claims on 9 distinct patterns (mostly empty alternatives inside nested repeats, such as `^(?:(|a)+)+$`) stayed unchecked because a real engine backtracked past its time limit (Python 3 s; JavaScript 1.5 s, once), each listed with its reason. The first run also had 0 contradicted (579 unchecked).** [Protocol](docs/heldout-protocol.md) | [Record](docs/heldout.json)
+Why trust the answers: [the evidence, each number with its record and its test](#why-the-answers-can-be-trusted).
 
 ### Judging in five minutes
 
@@ -130,6 +112,26 @@ proof          both languages read the pattern identically
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/terminal-dark.svg">
   <img width="100%" src="docs/media/terminal-light.svg" alt="Terminal: node src/cli.js '^\d+$' prints DIFFERENT, the shortest string U+0660, why, another cause, the portable rewrite and its proof; node src/cli.js on the rewrite prints SAME.">
 </picture>
+
+## Why the answers can be trusted
+
+- **The same verdict on any machine.** Every solver limit counts work, never time: for the same pattern, options and Python version, a slow or busy laptop takes longer but reaches the same verdict, string and fix. Only the replay in the real engines has a clock (1.5 s per request), and a replay that runs out says so. [A test](test/deterministic.test.js) makes the clock jump an hour on every call and checks that no answer changes.
+- **32 of 32 planted bugs caught by the tests** ([mutation matrix](docs/mutants.json)): spread across the parser, the language rules, the solver, the rewrite proofs, translation, the judge, live replay, the schema scan and diff, exit codes, Python isolation and the history study. A test run that is killed or times out counts as an error, never as a catch.
+- **The tests run 97.46% of the lines, 91.58% of the branches and 98.25% of the functions in `src/`** ([record](docs/coverage.json), `npm run coverage`: Node's own coverage, no packages).
+- **Type-checked:** the TypeScript compiler reads `src/` from its JSDoc with every strict option on except `noImplicitAny` and reports 0 errors ([tsconfig.json](tsconfig.json), [test](test/typecheck.test.js), a CI job). It is never installed for you: `npm install --no-save typescript@7.1.2 @types/node@24.19.5`, then `npm run typecheck`.
+- **Real engines referee every claim below:** each number comes from running the strings in Node and CPython, not from the tool's own model.
+
+**In 1,048 held-out SchemaStore schemas, 1,085 of 1,277 distinct regexes (85%) differed between Python 3.14 and JavaScript; the final-newline rule was the only identified cause for 815, and 270 had at least one other identified cause. Every one of the 1,085 had a proved portable rewrite.** **The common two-step fix (`$` to `(?![\s\S])`, then `\d` to `[0-9]`) still failed on 194 of them.** [Census and method](docs/census.md)
+
+**Every one of the 4,271 SchemaStore commits that changed a schema, 2014-11-17 to 2026-12-18, read with `--diff-schema`'s four-machine walk: 15 edits turned a regex that meant the same in Python 3.14 and JavaScript into a false friend (the first, `408486d` in 2017, was package.json's `name` rule) and 1 turned one back; 273 of 352 regex edits added a string the two languages disagree on. All 2,057 strings shown were run in Node and CPython: 2,057 agreed, 0 contradicted.**
+
+**Of the 169 regex uses in CPython 3.14's standard library, 140 translate to JavaScript with a proof, including 32 that JavaScript cannot even load; the other 29 are refused by name. Run in both engines: 69,588 answers, 0 disagreements.** [Translation census](docs/translate.md)
+
+**4,000 composed attacks of the kind a reviewer tries first (astral characters, negative lookarounds, KELVIN SIGN and long s under case folding, JavaScript without `u`, multi-line, dot-all, match modes, Python-only syntax, lookbehinds of several characters) across Python 3.12 to 3.15: all 3,302 SAME, DIFFERENT and won't-load claims were checked in the real engines by a checker that imports nothing from `src/`, and 0 were contradicted (1,897 witnesses also checked to be shortest, 21 too large to enumerate; 305 proved fixes and 2,858 translations agreed, 0 contradicted, 0 unchecked; the one translation that passed Python's 3 s limit on a busy machine finished in time on the release run).** [Attack record](docs/attack.json) | `npm run attack`
+
+**Exhaustive over a stated finite domain: 700 generated patterns (grammar `exhaustive-v1`) times all 1,885 strings of up to 3 characters, on Python 3.12 to 3.15: 8,929,245 comparisons with the real engines, 0 failures. Every SAME held on every string, every witness split the engines and none was beaten by a shorter string, and every fix and translation kept its meaning on the whole domain.** [Record](docs/exhaustive.json) | `node tools/exhaustive.mjs`
+
+**A held-out attack, its seeds and rules committed (`e06b8cd`) before it first ran, then re-run unchanged on the release code: 20,000 new cases over 5 never-used seeds and Python 3.12 to 3.15, 0 contradicted. 16,849 verdicts, 1,171 proved fixes and 14,174 translations agreed in the real engines; 577 claims on 9 distinct patterns (mostly empty alternatives inside nested repeats, such as `^(?:(|a)+)+$`) stayed unchecked because a real engine backtracked past its time limit (Python 3 s; JavaScript 1.5 s, once), each listed with its reason. The first run also had 0 contradicted (579 unchecked).** [Protocol](docs/heldout-protocol.md) | [Record](docs/heldout.json)
 
 ## Challenge it in the page
 
