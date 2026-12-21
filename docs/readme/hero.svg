@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 570" width="1000" height="570" role="img" xml:space="preserve">
+<title>^\d+$ is a false friend: Python 3.14 matches U+0660 and &quot;0&quot; followed by a newline, JavaScript matches neither. The rewrite ^[0-9]+(?![\s\S]) means the same in both, proved for every string.</title>
+<style>
+text { white-space: pre; } .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; } .serif { font-family: Charter, Cambria, Georgia, serif; }
+.sans { font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes ring { 0% { opacity: 0; stroke-width: 10; } 60% { opacity: 1; stroke-width: 5; } 100% { opacity: 1; stroke-width: 3; } }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.rise { animation: rise .55s cubic-bezier(.2,.7,.2,1) both; transform-box: fill-box; }
+.fade { animation: fade .5s ease-out both; }
+.type { animation: type 1.2s steps(28) both; }
+.ring { animation: ring 1s ease-out both; }
+.grow { animation: grow .9s cubic-bezier(.2,.7,.2,1) both; transform-box: fill-box; transform-origin: left; }
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+<rect width="1000" height="570" rx="18" fill="#f5f6f7" stroke="#dddfe3"/>
+<text x="48" y="64" class="serif" font-size="21" font-style="italic" fill="#5c6068">false friend, n.  a regex that reads the same in two languages and accepts different strings</text>
+<text x="48" y="128" class="mono" font-size="52" font-weight="700" fill="#18191c">^\d+$</text>
+<g class="fade" style="animation-delay:0.30s"><rect x="250" y="94" rx="16" width="150" height="40" fill="#fbeae9"/><text x="325" y="121" class="sans" font-size="19" font-weight="700" text-anchor="middle" fill="#b42318">DIFFERENT</text></g>
+<text x="48" y="190" class="sans" font-size="15" fill="#5c6068">three strings</text>
+<text x="48" y="273" class="sans" font-size="18" font-weight="700" fill="#3b5bdb">Python 3.14</text>
+<text x="48" y="347" class="sans" font-size="18" font-weight="700" fill="#95621a">JavaScript</text>
+<g class="rise" style="animation-delay:0.90s"><rect x="381" y="152" width="78" height="82" rx="8" fill="#ffffff" stroke="#18191c" stroke-width="1.6"/><text x="420" y="198" class="mono" font-size="36" text-anchor="middle" fill="#18191c">0</text><path d="M381 210h78" stroke="#dddfe3"/><text x="420" y="227" class="mono" font-size="13" text-anchor="middle" fill="#5c6068">0030</text></g>
+<g class="rise" style="animation-delay:1.25s"><circle cx="420" cy="266" r="15" fill="#3b5bdb"/><path d="M413 266l5 5 9-10" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><text x="420" y="302" class="sans" font-size="15" text-anchor="middle" fill="#18191c">match</text></g>
+<g class="rise" style="animation-delay:1.50s"><circle cx="420" cy="340" r="15" fill="#95621a"/><path d="M413 340l5 5 9-10" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><text x="420" y="376" class="sans" font-size="15" text-anchor="middle" fill="#18191c">match</text></g>
+<g class="fade" style="animation-delay:1.70s"><text x="420" y="408" class="sans" font-size="15" text-anchor="middle" fill="#5c6068" font-weight="400">both languages</text><text x="420" y="428" class="sans" font-size="15" text-anchor="middle" fill="#5c6068" font-weight="400">agree</text></g>
+<rect x="540" y="140" width="200" height="302" rx="14" fill="#fbeae9" stroke="#b42318" class="ring" style="animation-delay:3.00s"/>
+<g class="rise" style="animation-delay:2.20s"><rect x="601" y="152" width="78" height="82" rx="8" fill="#ffffff" stroke="#b42318" stroke-width="1.6"/><text x="640" y="198" class="mono" font-size="36" text-anchor="middle" fill="#18191c">&#x660;</text><path d="M601 210h78" stroke="#dddfe3"/><text x="640" y="227" class="mono" font-size="13" text-anchor="middle" fill="#5c6068">0660</text></g>
+<g class="rise" style="animation-delay:2.55s"><circle cx="640" cy="266" r="15" fill="#3b5bdb"/><path d="M633 266l5 5 9-10" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><text x="640" y="302" class="sans" font-size="15" text-anchor="middle" fill="#18191c">match</text></g>
+<g class="rise" style="animation-delay:2.80s"><circle cx="640" cy="340" r="13.5" fill="none" stroke="#5c6068" stroke-width="2.5"/><path d="M634 340h12" stroke="#5c6068" stroke-width="2.5" stroke-linecap="round"/><text x="640" y="376" class="sans" font-size="15" text-anchor="middle" fill="#5c6068">no match</text></g>
+<g class="fade" style="animation-delay:3.00s"><text x="640" y="408" class="sans" font-size="15" text-anchor="middle" fill="#b42318" font-weight="700">shortest string</text><text x="640" y="428" class="sans" font-size="15" text-anchor="middle" fill="#b42318" font-weight="700">that splits them</text></g>
+<g class="rise" style="animation-delay:3.50s"><rect x="810.2" y="152" width="99.60000000000001" height="82" rx="8" fill="#ffffff" stroke="#18191c" stroke-width="1.6"/><text x="860" y="198" class="mono" font-size="36" text-anchor="middle" fill="#18191c">0\n</text><path d="M810.2 210h99.60000000000001" stroke="#dddfe3"/><text x="860" y="227" class="mono" font-size="13" text-anchor="middle" fill="#5c6068">0030 000A</text></g>
+<g class="rise" style="animation-delay:3.85s"><circle cx="860" cy="266" r="15" fill="#3b5bdb"/><path d="M853 266l5 5 9-10" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><text x="860" y="302" class="sans" font-size="15" text-anchor="middle" fill="#18191c">match</text></g>
+<g class="rise" style="animation-delay:4.10s"><circle cx="860" cy="340" r="13.5" fill="none" stroke="#5c6068" stroke-width="2.5"/><path d="M854 340h12" stroke="#5c6068" stroke-width="2.5" stroke-linecap="round"/><text x="860" y="376" class="sans" font-size="15" text-anchor="middle" fill="#5c6068">no match</text></g>
+<g class="fade" style="animation-delay:4.30s"><text x="860" y="408" class="sans" font-size="15" text-anchor="middle" fill="#5c6068" font-weight="400">another way</text><text x="860" y="428" class="sans" font-size="15" text-anchor="middle" fill="#5c6068" font-weight="400">they split</text></g>
+<g class="rise" style="animation-delay:5.20s">
+<rect x="32" y="448" width="936" height="96" rx="14" fill="#ffffff" stroke="#dddfe3"/>
+<text x="56" y="478" class="sans" font-size="15" fill="#5c6068">portable rewrite, changed parts underlined</text>
+<text x="56" y="516" class="mono" font-size="30" fill="#18191c" textLength="306" lengthAdjust="spacing">^[0-9]+(?![\s\S])</text><path d="M74 525h90" stroke="#18191c" stroke-width="3" stroke-linecap="round"/><path d="M182 525h180" stroke="#18191c" stroke-width="3" stroke-linecap="round"/>
+<rect x="640" y="474" rx="16" width="104" height="40" fill="#eef0f2"/>
+<text x="692" y="501" class="sans" font-size="19" font-weight="700" text-anchor="middle" fill="#18191c">SAME</text>
+<text x="760" y="491" class="sans" font-size="15" fill="#18191c">proved for every string,</text>
+<text x="760" y="513" class="sans" font-size="15" fill="#18191c">by two search methods</text>
+</g>
+</svg>

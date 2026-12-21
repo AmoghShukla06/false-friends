@@ -1,6 +1,6 @@
 <p align="center"><a href="https://amoghshukla06.github.io/false-friends/"><img width="100%" src="docs/screenshots/banner.png" alt="False Friends. Does this regex mean the same in Python and JavaScript? Proved the same for every string, or split by the shortest one. Beside it, the live page on ^\d+$: Python 3.14 matches U+0660 ARABIC-INDIC DIGIT ZERO and JavaScript does not, both confirmed live."></a></p>
 
-<p align="center"><b><a href="https://amoghshukla06.github.io/false-friends/docs/video/false-friends-explainer.mp4">Watch the explainer (2:25)</a></b> &nbsp;|&nbsp; <b><a href="https://amoghshukla06.github.io/false-friends/">Open the live demo</a></b> &nbsp;|&nbsp; <b><a href="docs/STORY.md">Read how it was built</a></b> &nbsp;|&nbsp; <code>npm run judge</code></p>
+<p align="center"><b><a href="https://amoghshukla06.github.io/false-friends/docs/video/false-friends-explainer.mp4">Watch the explainer (2:25)</a></b> &nbsp;|&nbsp; <b><a href="https://amoghshukla06.github.io/false-friends/">Open the live demo</a></b> &nbsp;|&nbsp; <b><a href="https://amoghshukla06.github.io/false-friends/story.html">Read how it was built</a></b> &nbsp;|&nbsp; <code>npm run judge</code></p>
 
 # False Friends
 
@@ -20,10 +20,10 @@ Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the short
 
 [![Test workflow](https://github.com/AmoghShukla06/false-friends/actions/workflows/test.yml/badge.svg)](https://github.com/AmoghShukla06/false-friends/actions/workflows/test.yml)
 [![Live demo on GitHub Pages](https://github.com/AmoghShukla06/false-friends/actions/workflows/pages.yml/badge.svg)](https://amoghshukla06.github.io/false-friends/)
-![Node 22 or newer](docs/media/node.svg)
-![Zero npm dependencies](docs/media/packages.svg)
-![Python 3.12 to 3.15](docs/media/pythons.svg)
-![Plain ASCII source](docs/media/ascii.svg)
+![Node 22 or newer](docs/readme/node.svg)
+![Zero npm dependencies](docs/readme/packages.svg)
+![Python 3.12 to 3.15](docs/readme/pythons.svg)
+![Plain ASCII source](docs/readme/ascii.svg)
 
 <a href="https://amoghshukla06.github.io/false-friends/#p=%5E%5Cd%2B%24&python=3.14"><img width="100%" src="docs/screenshots/demo.gif" alt="A recording of the live page. Typing ^\d+$ makes the two arms split on U+0660 ARABIC-INDIC DIGIT ZERO: Python 3.14 matches, JavaScript does not, both confirmed live. Then the real SchemaStore edit: the obvious repair is refused because JavaScript would now accept U+00A0."></a>
 
@@ -70,8 +70,7 @@ Inputs over 4,096 characters and over 64 nested groups stop as `UNDECIDED` (exit
 ## Try it in 60 seconds
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.svg">
-  <img width="100%" src="docs/media/hero-light.svg" alt="^\d+$ is a false friend. The string 0 matches in both languages. U+0660 ARABIC-INDIC DIGIT ZERO matches in Python 3.14 and not in JavaScript: the shortest string that splits them. 0 followed by a newline also matches only in Python. The portable rewrite ^[0-9]+(?![\s\S]) is SAME, proved for every string by two search methods.">
+  <img width="100%" src="docs/readme/hero.svg" alt="^\d+$ is a false friend. The string 0 matches in both languages. U+0660 ARABIC-INDIC DIGIT ZERO matches in Python 3.14 and not in JavaScript: the shortest string that splits them. 0 followed by a newline also matches only in Python. The portable rewrite ^[0-9]+(?![\s\S]) is SAME, proved for every string by two search methods.">
 </picture>
 
 The proof covers every Unicode scalar string in the stated profile. Both search directions share a reader. A separate check ([`tools/native-check.mjs`](tools/native-check.mjs)) runs the original patterns directly in Python and JavaScript on every string up to length four over the named characters. It can disprove a result. It cannot prove agreement beyond that set.
@@ -83,13 +82,12 @@ The proof covers every Unicode scalar string in the stated profile. Both search 
 | `npm start` | `False Friends is running at http://localhost:8080/  (Ctrl+C to stop)` | Under a second |
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/census-dark.svg">
-  <img width="100%" src="docs/media/census-light.svg" alt="Census of 1,048 SchemaStore schemas: of 1,277 distinct regexes, 1,085 are DIFFERENT (85%), 166 SAME, 24 won't load and 2 undecided. Causes of the differences: $ allows a final newline in 1,019 patterns, \d covers every script in 104, . and line breaks in 93, \s in 63, \w in 29, \b in 1. 21,980 live answers, 0 disagreements.">
+  <img width="100%" src="docs/readme/census.svg" alt="Census of 1,048 SchemaStore schemas: of 1,277 distinct regexes, 1,085 are DIFFERENT (85%), 166 SAME, 24 won't load and 2 undecided. Causes of the differences: $ allows a final newline in 1,019 patterns, \d covers every script in 104, . and line breaks in 93, \s in 63, \w in 29, \b in 1. 21,980 live answers, 0 disagreements.">
 </picture>
 
 <p>
   <img width="49%" src="docs/media/page-light.png" alt="The page in light mode at 1366 by 768: ^\d+$ is Different, with U+0660 and 0 plus a newline, confirmed live.">
-  <img width="49%" src="docs/media/page-dark.png" alt="The page in dark mode on \S: the shortest string that splits them is U+001C (FS); Python 3.14 does not match it and JavaScript does, both confirmed live.">
+  <img width="49%" src="docs/screenshots/page-edit.png" alt="The real SchemaStore edit on the page: the obvious repair [^\t-\r ] is refused, because JavaScript would now accept U+00A0; proof 1 passes, proof 2 fails, and the tool shows its proved version.">
 </p>
 
 **Try [`^\d+$`](https://amoghshukla06.github.io/false-friends/#p=%5E%5Cd%2B%24&python=3.14)** (calculated with `--no-live`; drop `--no-live` to run both real engines too; exit 1 means a difference):
@@ -119,8 +117,7 @@ proof          both languages read the pattern identically
 ```
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/terminal-dark.svg">
-  <img width="100%" src="docs/media/terminal-light.svg" alt="Terminal: node src/cli.js '^\d+$' prints DIFFERENT, the shortest string U+0660, why, another cause, the portable rewrite and its proof; node src/cli.js on the rewrite prints SAME.">
+  <img width="100%" src="docs/readme/terminal.svg" alt="Terminal: node src/cli.js '^\d+$' prints DIFFERENT, the shortest string U+0660, why, another cause, the portable rewrite and its proof; node src/cli.js on the rewrite prints SAME.">
 </picture>
 
 ## Why the answers can be trusted
@@ -154,7 +151,6 @@ The page lets you test the tool against the real engines yourself, with no insta
 | **Hunt in the wild** | Loads a random DIFFERENT regex from the 1,085 in the SchemaStore census, with a link to the schema file and path it came from, then calculates it again live. You can filter for causes other than the final newline (270). | [web/census-hunt.js](web/census-hunt.js) |
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/lab-dark.png">
   <img width="100%" src="docs/media/lab-light.png" alt="Break the model on ^\d+(?![\s\S]): with Python's \d read as JavaScript's, the broken model says SAME. Caught: on U+0660 Python 3.14.2 (Pyodide) matches and JavaScript (this browser) does not, so SAME is wrong; the real engines found it among 4,681 strings.">
 </picture>
 
@@ -221,8 +217,7 @@ The linter flags one SAME pattern in four and gives neither a witness nor a fix.
 ## Every runtime at once
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/runtimes-grid-dark.svg">
-  <img width="100%" src="docs/media/runtimes-grid-light.svg" alt="^\d+$ in five runtimes. U+11DE0 TOLONG SIKI DIGIT ZERO matches only in Python 3.15. U+10D40 GARAY DIGIT ZERO matches in Python 3.14 and 3.15. U+0660 ARABIC-INDIC DIGIT ZERO matches in all four Pythons. JavaScript matches none of them. Three strings tell apart all 9 pairs of runtimes that differ.">
+  <img width="100%" src="docs/readme/runtimes-grid.svg" alt="^\d+$ in five runtimes. U+11DE0 TOLONG SIKI DIGIT ZERO matches only in Python 3.15. U+10D40 GARAY DIGIT ZERO matches in Python 3.14 and 3.15. U+0660 ARABIC-INDIC DIGIT ZERO matches in all four Pythons. JavaScript matches none of them. Three strings tell apart all 9 pairs of runtimes that differ.">
 </picture>
 
 Run `node src/cli.js --runtimes '^\d+$'` (or `--versions`) for the fewest inputs separating JavaScript and Python 3.12 to 3.15. [Method in the guide](docs/GUIDE.md#every-runtime-at-once-the-method)
@@ -260,7 +255,7 @@ Run `node src/cli.js --runtimes '^\d+$'` (or `--versions`) for the fewest inputs
 | The scorecard covers every test file and fails any section with zero checks. | [Scorecard](tools/verify.mjs) | [a section with zero checks fails the report](test/verify.test.js) | Live checks require installed Pythons. |
 | Every file reachable from `index.html` and `web/` is copied by the Pages workflow. | [Pages workflow](.github/workflows/pages.yml) | [every reference reachable from index.html and web/ exists and is copied by pages.yml](test/pages.test.js) | Does not run the browser itself. |
 | No hand-written test string splits a pattern proved SAME, and benchmark numbers rerun. | [Benchmark](tools/benchmark.mjs) | [benchmark: run again in the real engines, it gives the stored numbers](test/benchmark.test.js) | Three fixed lists; needs Python 3.14 to rerun. |
-| Every diagram in this README is drawn from the tool's own output; the two images of the page are screenshots of it. | [Image generator](tools/make-media.mjs) | [every image in docs/media is drawn from the current tool output](test/readme.test.js) | Calculated with Python 3.14 rules. |
+| Every diagram in this README is drawn from the tool's own output, recoloured to the page's palette; the images of the page are screenshots of it. | [Image generator](tools/make-media.mjs) | [every image in docs/media is drawn from the current tool output](test/readme.test.js) | Calculated with Python 3.14 rules. |
 | Project text uses printable ASCII, tabs and LF. | [File selection](test/plain-source.test.js) | [every source, test, table and recorded file is plain ASCII with no invisible characters](test/plain-source.test.js) | Vendored files and binary assets excluded. |
 | A translation is printed only after source and translation are proved equal and checked live. | [Translator](src/translate.js) | [the second proof: pair mode calls each source and its translation SAME](test/translate.test.js) | Pair mode shares the parser/search; asymmetric options checked live. 300 fuzz patterns both ways (3,000 with `--full`: last run 3,732 translations, 0 disagreements). |
 | No translation is guessed: a feature without a proved form is refused by name. | [Translator](src/translate.js) | [a feature with no proved translation is refused by name, never guessed](test/translate.test.js) | Exact classes over 4,096 characters are refused as too long to prove. |

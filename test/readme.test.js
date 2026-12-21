@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { DIAGRAMS, recolored } from './support/readme-media.js';
 import { parseBreakItTable } from '../tools/verify.mjs';
 import { mutantsSentence, coverageSentence, historySentence } from './support/readme-sentences.js';
 
@@ -152,10 +153,11 @@ test('every image in docs/media is drawn from the current tool output', () => {
   // The generator recalculates each picture from the CLI and fails if a committed file differs.
   const run = spawnSync(process.execPath, ['tools/make-media.mjs', '--check'], { cwd: root, encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr);
-  for (const theme of ['light', 'dark']) {
-    for (const name of ['hero', 'terminal', 'runtimes-grid', 'census']) {
-      assert.ok(readme.includes('docs/media/' + name + '-' + theme + '.svg'), name + ' ' + theme + ' is shown');
-    }
+  // The README shows each one recoloured to the page's palette, with nothing else changed.
+  for (const [original, copy] of DIAGRAMS) {
+    assert.ok(readme.includes('docs/readme/' + copy), copy + ' is shown');
+    const shown = readFileSync(new URL('docs/readme/' + copy, root), 'utf8');
+    assert.equal(shown, recolored(original), copy + ' is its original recoloured');
   }
 });
 
