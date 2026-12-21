@@ -249,6 +249,7 @@ function parseMini(text, naiveComment) {
     while (i < chars.length && chars[i] !== '|' && chars[i] !== ')') {
       const c = chars[i];
       if (c === '^' || c === '$') { i++; continue; }
+      /** @type {Record<string, any> | null} */
       let node = null;
       if (c === '.') { node = { t: 'set', samples: CLASS_SAMPLES.dot }; i++; }
       else if (c === '[') { const r = miniClassSamples(chars, i); node = r.node; i = r.next; }
@@ -413,6 +414,7 @@ export function parseAlphabet(text) {
   for (const token of text.trim().split(/\s+/).filter(Boolean)) {
     const named = [...NAMED].find(([, name]) => name === token);
     const hex = /^\\u\{([0-9a-fA-F]{1,6})\}$/.exec(token);
+    /** @type {string | null} */
     let ch = null;
     if (named) ch = named[0];
     else if (hex) {
@@ -434,6 +436,7 @@ export function parseAlphabet(text) {
  */
 export function compareAnswers(strings, pythonResults, javascriptResults) {
   let disagreements = 0;
+  /** @type {{text: string, python: boolean, javascript: boolean} | null} */
   let first = null;
   for (let i = 0; i < strings.length; i++) {
     if (pythonResults[i] === javascriptResults[i]) continue;

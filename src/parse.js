@@ -62,8 +62,8 @@ const JS_SYNTAX_CHARACTERS = new Set('^$\\.*+?()[]{}|/'.split(''));
 
 /**
  * @param {string} pattern
- * @param {object} dialect from dialects.js
- * @returns {{ast: object, used: Set<string>}}
+ * @param {Record<string, any>} dialect from dialects.js
+ * @returns {{ast: Record<string, any>, used: Set<string>}}
  */
 export function parse(pattern, dialect) {
   return new Parser(pattern, dialect).parsePattern();
@@ -92,7 +92,8 @@ class Parser {
     this.openGroups = new Set();
     this.groupNames = new Map();
     // JavaScript lets \2 or \k<name> refer to a group defined later in the pattern.
-    if (!this.isPython) this.jsGroups = countJavaScriptGroups(this.chars);
+    // (Python's reader never asks, so it gets an empty count.)
+    this.jsGroups = this.isPython ? { count: 0, names: new Set() } : countJavaScriptGroups(this.chars);
   }
 
   // ---- reading helpers -------------------------------------------------
@@ -178,6 +179,10 @@ class Parser {
 
   // Python reads `{` as a repeat only when it forms {m}, {m,}, {,n}, {m,n} or {,}.
   // Anything else, such as "{" or "x{a}", is a literal brace.
+  /**
+   * @returns {{min: number, max: number, literalBrace?: undefined}
+   *   | {literalBrace: true, min?: undefined, max?: undefined}}
+   */
   readPythonRepeat() {
     const here = this.i;
     const c = this.next();
@@ -268,6 +273,7 @@ class Parser {
     let capture = true;
     let lookahead = null;
     let lookbehind = null;
+    /** @type {string | null} */
     let deferred = null;
     let name;
     if (this.peek() === '?') {
@@ -612,6 +618,7 @@ class Parser {
     let capture = true;
     let lookahead = null;
     let lookbehind = null;
+    /** @type {string | null} */
     let deferred = null;
     let name;
     if (this.peek() === '?') {
@@ -1120,6 +1127,7 @@ function oneCharacter(node) {
   if (node.type === 'group') return oneCharacter(node.item);
   if (node.type === 'seq' && node.items.length === 1) return oneCharacter(node.items[0]);
   if (node.type === 'alt') {
+    /** @type {CharSet | null} */
     let set = null;
     for (const item of node.items) {
       const one = oneCharacter(item);
@@ -1171,6 +1179,7 @@ function engineLoads(source) {
 }
 
 // Every Unicode scalar value, once, as one string to scan; built on first use.
+/** @type {string | null} */
 let everyScalarText = null;
 const propertySets = new Map();
 
@@ -1182,9 +1191,10 @@ export function engineProperty(name) {
     for (let c = 0; c <= 0x10ffff; c++) if (c < 0xd800 || c > 0xdfff) parts.push(String.fromCodePoint(c));
     everyScalarText = parts.join('');
   }
+  const scalars = everyScalarText;
   const ranges = [];
-  for (const match of everyScalarText.matchAll(new RegExp(`\\p{${name}}`, 'gu'))) {
-    const c = match[0].codePointAt(0);
+  for (const match of scalars.matchAll(new RegExp(`\\p{${name}}`, 'gu'))) {
+    const c = /** @type {number} */ (match[0].codePointAt(0));
     const last = ranges[ranges.length - 1];
     if (last && last[1] === c - 1) last[1] = c;
     else ranges.push([c, c]);

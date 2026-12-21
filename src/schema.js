@@ -88,6 +88,7 @@ class JsonReader {
     return `line ${before.length}, column ${before[before.length - 1].length + 1}`;
   }
 
+  /** @returns {never} */
   fail(message, offset) {
     throw new SchemaError(`Not valid JSON at ${this.where(offset)}: ${message}.`);
   }
@@ -220,9 +221,9 @@ export function findPatterns(schema, limits = SCHEMA_LIMITS) {
 /**
  * Read a schema and compare every distinct regex in it.
  * @param {string} text the schema file
- * @param {object} options analyze options (python, ...), plus limits for the reader
- * @returns {{patterns: number, distinct: number, problems: object[],
- *   rows: {pattern: string, paths: string[], result: object}[], counts: Record<string, number>}}
+ * @param {Record<string, any>} options analyze options (python, ...), plus limits for the reader
+ * @returns {{patterns: number, distinct: number, problems: Record<string, any>[],
+ *   rows: {pattern: string, paths: string[], result: Record<string, any>}[], counts: Record<string, number>}}
  */
 export function scanSchema(text, options = {}) {
   const limits = { ...SCHEMA_LIMITS, ...options.schemaLimits };

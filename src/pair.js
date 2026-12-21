@@ -14,8 +14,8 @@ import { LimitReached } from './parse.js';
 /**
  * @param {string} pythonPattern read with Python's rules
  * @param {string} javascriptPattern read with JavaScript's rules
- * @param {object} options as for analyze(): python, limits, and the comparison options
- * @returns {object} an analyze()-shaped result with pair: true, pythonPattern and javascriptPattern
+ * @param {Record<string, any>} options as for analyze(): python, limits, and the comparison options
+ * @returns {Record<string, any>} an analyze()-shaped result with pair: true, pythonPattern and javascriptPattern
  */
 export function analyzePair(pythonPattern, javascriptPattern, options = {}) {
   const version = options.python ?? availablePythonVersions()[0];
@@ -33,7 +33,7 @@ function calculatePair(base, options) {
   try {
     base.options = normalizeOptions(options);
   } catch (error) {
-    return { ...base, verdict: 'wont-load', input: error.message };
+    return { ...base, verdict: 'wont-load', input: /** @type {Error} */ (error).message };
   }
   const { pythonPattern, javascriptPattern, python: version, options: config } = base;
   const readings = readEach(pythonPattern, javascriptPattern, version, config, options, base);

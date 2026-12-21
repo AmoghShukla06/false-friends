@@ -61,7 +61,8 @@ export function brokenVerdict(pattern, options, rule) {
     return result;
   } catch (error) {
     if (error instanceof PatternError || error instanceof Unsupported || error instanceof LimitReached) {
-      return { verdict: 'undecided', applies: false, reason: error.message ?? error.feature };
+      const reason = error.message ?? (error instanceof Unsupported ? error.feature : undefined);
+      return { verdict: 'undecided', applies: false, reason };
     }
     throw error;
   }

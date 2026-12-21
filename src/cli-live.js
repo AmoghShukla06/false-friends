@@ -25,7 +25,7 @@ async function startPython(install) {
 
 /**
  * Run one pattern's strings in Node and in the chosen Python.
- * @returns {Promise<{result: object, python: PythonEngine | null, stop: () => void}>}
+ * @returns {Promise<{result: Record<string, any>, python: PythonEngine | null, stop: () => void}>}
  *   python stays running, so its Unicode names can be asked for; call stop() after.
  */
 export async function checkPatternLive(result, version) {
@@ -51,7 +51,11 @@ export async function checkPatternLive(result, version) {
   };
 }
 
-/** Run the independent bounded native challenge on a SAME verdict. */
+/**
+ * Run the independent bounded native challenge on a SAME verdict.
+ * @param {Record<string, any>} checked
+ * @param {(py: string, js: string, options: Record<string, any>) => Promise<Record<string, any>>} runner
+ */
 export async function applyNativeChallenge(checked, runner = runNativeCheck) {
   const pyPattern = checked.pythonPattern ?? checked.pattern;
   const jsPattern = checked.javascriptPattern ?? checked.pattern;

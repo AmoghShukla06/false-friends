@@ -33,7 +33,8 @@ export function runtimeList() {
 
 /**
  * @returns {{
- *   pattern: string, options: object, runtimes: {id: string, label: string, status: string, error?: string}[],
+ *   pattern: string, options: Record<string, any>,
+ *   runtimes: {id: string, label: string, status: string, error?: string}[],
  *   status: 'complete' | 'partial' | 'wont-load' | 'not-supported' | 'undecided' | 'error',
  *   behaviours: {answers: boolean[], witness: string}[],
  *   pairs: {a: number, b: number, differ: boolean | null}[],
@@ -49,7 +50,7 @@ export function runtimeMap(pattern, options = {}) {
   try {
     config = normalizeOptions(options);
   } catch (error) {
-    return failed(pattern, options, runtimes, 'wont-load', error.message);
+    return failed(pattern, options, runtimes, 'wont-load', /** @type {Error} */ (error).message);
   }
   const limits = { ...DEFAULT_SEARCH_LIMITS, ...options.limits };
   const base = { pattern, options: config };
@@ -64,7 +65,7 @@ export function runtimeMap(pattern, options = {}) {
       try {
         new RegExp(pattern, jsFlags(config));
       } catch (error) {
-        return { status: 'error', message: error.message, dialect };
+        return { status: 'error', message: /** @type {Error} */ (error).message, dialect };
       }
     }
     return { ...reading, dialect };
@@ -77,7 +78,8 @@ export function runtimeMap(pattern, options = {}) {
     const k = readings.findIndex((r) => r.status === status);
     if (k < 0) continue;
     const verdict = { error: 'wont-load', unsupported: 'not-supported', limit: 'undecided' }[status];
-    return { ...base, ...nothing, status: verdict, reason: readings[k].feature ?? readings[k].message };
+    const reading = /** @type {Record<string, any>} */ (readings[k]);
+    return { ...base, ...nothing, status: verdict, reason: reading.feature ?? reading.message };
   }
 
   // Runtimes that read the pattern identically share one machine.
@@ -105,7 +107,9 @@ export function runtimeMap(pattern, options = {}) {
   const pairs = pairsOf(runtimes.length, behaviours, walk.complete);
   const tests = fewestTests(runtimes.length, behaviours);
   const result = {
-    ...base, runtimes: shown, status: walk.complete ? 'complete' : 'partial',
+    ...base,
+    runtimes: shown,
+    status: walk.complete ? /** @type {const} */ ('complete') : /** @type {const} */ ('partial'),
     behaviours, pairs, tests, fewest: walk.complete, states: walk.states, method: walk.method,
     ...(walk.complete ? {} : { reason: walk.reason }),
   };
@@ -151,6 +155,7 @@ function walkTogether(readings, limits) {
 
   const states = machines.map((m) => m.initial());
   const keys = states.map((s, k) => machines[k].key(s));
+  /** @type {{states: any[], keys: any[], parent: any, group: number}[]} */
   const queue = [{ states, keys, parent: null, group: -1 }];
   const seen = new Set([keys.join('#')]);
   const firstFor = new Map();
@@ -243,6 +248,7 @@ export function fewestTests(count, behaviours) {
   if (goal === 0) return [];
   const length = (picks) => picks.reduce((n, i) => n + Array.from(behaviours[i].witness).length, 0);
   const better = (x, y) => !y || x.length < y.length || (x.length === y.length && length(x) < length(y));
+  /** @type {Map<number, number[]>} */
   let best = new Map([[0, []]]);
   bits.forEach((b, i) => {
     if (b === 0) return;
@@ -254,7 +260,8 @@ export function fewestTests(count, behaviours) {
     }
     best = next;
   });
-  return best.get(goal);
+  // Every pair can be told apart by some set of strings (at worst all of them), so the goal is reached.
+  return /** @type {number[]} */ (best.get(goal));
 }
 
 /**

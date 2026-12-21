@@ -9,13 +9,15 @@ import { EngineTimeout } from './engine-timeout.js';
 import { showString } from './format.js';
 
 /**
- * @param {object} result from analyze()
+ * @param {Record<string, any>} result from analyze()
  * @param {{javascript: import('./engines.js').JavaScriptEngine,
  *   python: import('./engines.js').PythonEngine | null}} engines
- * @returns {Promise<object>} the result with a `live` report, or turned into an error
+ * @returns {Promise<Record<string, any>>} the result with a `live` report, or turned into an error
  */
 export async function checkLive(result, { javascript, python }) {
+  /** @type {{javascript: string, python: string | null, notes: string[]} & Record<string, any>} */
   const live = { javascript: javascript.name, python: python ? python.name : null, notes: [] };
+  /** @type {Record<string, any>} */
   const out = { ...result, live };
   if (typeof result.pattern !== 'string') return out;
 
@@ -41,8 +43,8 @@ export async function checkLive(result, { javascript, python }) {
   const pyReply = py && !py.timedOut ? py : null;
   const jsReply = js && !js.timedOut ? js : null;
 
-  // Does each engine load the pattern, as calculated?
-  if (pyReply) {
+  // Does each engine load the pattern, as calculated? (A Python reply means Python ran.)
+  if (pyReply && python) {
     if (result.pythonLoads === null || result.pythonLoads === undefined) {
       live.pythonLoads = pyReply.loads;
       if (!pyReply.loads && result.verdict !== 'wont-load') {

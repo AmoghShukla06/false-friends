@@ -150,9 +150,14 @@ export function rewrite(pattern, rules, config = {}) {
 
 /**
  * Both proofs for a candidate portable version of `original`.
- * @param {{analyze: Function, compareReadings: Function}} tools from analyze.js,
+ * @param {string} original
+ * @param {string} candidate
+ * @param {string} version
+ * @param {Record<string, any>} limits
+ * @param {{analyze: Function, compareReadings: Function, config?: Record<string, any>}} tools from analyze.js,
  *   passed in to avoid an import cycle
- * @returns {{ok: boolean, reason?: string, agree: object, javascriptUnchanged: object, samples: string[]}}
+ * @returns {{ok: boolean, reason?: string, agree: Record<string, any>, javascriptUnchanged: Record<string, any>,
+ *   samples: string[]}}
  */
 export function checkFix(original, candidate, version, limits, { analyze, compareReadings, config = {} }) {
   // Proof 1: the two languages agree on the candidate.
@@ -215,7 +220,7 @@ function unchangedFailure(unchanged) {
 /**
  * The verified portable version of a pattern whose verdict is DIFFERENT, or the
  * reason there is none.
- * @returns {{fix: object} | {noFix: string}}
+ * @returns {{fix: Record<string, any>} | {noFix: string}}
  */
 export function findFix(result, limits, tools) {
   const { pattern, python: version } = result;
@@ -240,7 +245,8 @@ export function findFix(result, limits, tools) {
     tried.add(candidate);
     const proofs = checkFix(pattern, candidate, version, limits, tools);
     if (!proofs.ok) {
-      reason = proofs.reason;
+      // A failed proof always says why; keep the last reason if one ever did not.
+      reason = proofs.reason ?? reason;
       continue;
     }
     return {

@@ -49,6 +49,7 @@ export function compareMachines(a, b, limits = DEFAULT_SEARCH_LIMITS, only = und
   const nextB = stepper(b, meter);
   const sa = a.initial();
   const sb = b.initial();
+  /** @type {{sa: any, sb: any, ka: string, kb: string, parent: any, group: number, depth: number}} */
   const first = { sa, sb, ka: a.key(sa), kb: b.key(sb), parent: null, group: -1, depth: 0 };
   const queue = [first];
   const seen = new Set([`${first.ka}#${first.kb}`]);
@@ -107,6 +108,7 @@ export function compareFour(machines, predicate, limits = DEFAULT_SEARCH_LIMITS)
   const steppers = machines.map((m) => stepper(m, meter));
   const s = machines.map((m) => m.initial());
   const k = machines.map((m, i) => m.key(s[i]));
+  /** @type {{s: any[], k: string[], parent: any, group: number, depth: number}} */
   const first = { s, k, parent: null, group: -1, depth: 0 };
   const queue = [first];
   const seen = new Set([k.join('#')]);
@@ -263,6 +265,7 @@ export function sampleStrings(a, b, count = 500, seed = 1) {
   const alphabet = a.alphabet;
   const groupCount = alphabet.size;
   const out = [];
+  /** @type {{sa: any, sb: any, path: number[]}[]} */
   const queue = [{ sa: a.initial(), sb: b.initial(), path: [] }];
   const seen = new Set([key(a, b, queue[0].sa, queue[0].sb)]);
   for (let head = 0; head < queue.length && out.length < count / 2; head++) {

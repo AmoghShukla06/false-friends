@@ -288,6 +288,7 @@ function parseMini(text, naiveComment) {
     while (i < chars.length && chars[i] !== '|' && chars[i] !== ')') {
       const c = chars[i];
       if (c === '^' || c === '$') { i++; continue; }
+      /** @type {Record<string, any> | null} */
       let node = null;
       if (c === '.') { node = { t: 'set', samples: CLASS_SAMPLES.dot }; i++; }
       else if (c === '[') { const r = miniClassSamples(chars, i); node = r.node; i = r.next; }
@@ -495,7 +496,7 @@ function runPythonOnce(cmd, args, payload, timeoutMs) {
     try {
       child = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'pipe'] });
     } catch (error) {
-      return done({ missing: true, reason: error.message });
+      return done({ missing: true, reason: /** @type {Error} */ (error).message });
     }
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
@@ -591,6 +592,7 @@ export async function runNativeCheck(pyPattern, jsPattern, options = {}) {
     return { status: 'invalid', exitCode: 3, error: 'k must be a non-negative integer.' };
   }
   let strings;
+  /** @type {{enumerated: number, structured: number} | null} */
   let sources = null;
   if (Array.isArray(options.strings)) {
     // Exact strings to replay, such as a reported witness of any length; no enumeration.
@@ -606,7 +608,7 @@ export async function runNativeCheck(pyPattern, jsPattern, options = {}) {
       strings = built.strings;
       sources = built.sources;
     } catch (error) {
-      return { status: 'invalid', exitCode: 3, error: error.message };
+      return { status: 'invalid', exitCode: 3, error: /** @type {Error} */ (error).message };
     }
   }
   const flags = jsFlags(options);
@@ -756,7 +758,7 @@ async function main(argv) {
       },
     });
   } catch (error) {
-    process.stderr.write(`${error.message}\n`);
+    process.stderr.write(`${/** @type {Error} */ (error).message}\n`);
     return 3;
   }
   const { values, positionals } = parsed;

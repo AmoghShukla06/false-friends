@@ -26,7 +26,7 @@ export function unicodeOf(version) {
 }
 
 /**
- * @returns {{pattern: string, options: object,
+ * @returns {{pattern: string, options: Record<string, any>,
  *   versions: {python: string, unicode: string, verdict: string, witness?: string, matchedBy?: string}[],
  *   changes: {from: string, to: string, verdict: string, witness?: string, matchedBy?: string, reason?: string}[]}}
  */
@@ -58,7 +58,7 @@ export function compareVersions(pattern, from, to, options = {}) {
   try {
     config = normalizeOptions(options);
   } catch (error) {
-    return { verdict: 'wont-load', reason: error.message };
+    return { verdict: 'wont-load', reason: /** @type {Error} */ (error).message };
   }
   const limits = { ...DEFAULT_SEARCH_LIMITS, ...options.limits };
   const readings = [from, to].map((version) => read(pattern, python(version, config)));

@@ -100,6 +100,7 @@ Exit codes by mode:
                        4 engine disagreement or error
   --runtimes           same exit code as the primary pair; inspect grid rows`;
 
+/** @type {import('node:util').ParseArgsOptionsConfig} */
 const OPTIONS = {
   python: { type: 'string' },
   'ignore-case': { type: 'boolean', short: 'i' },
@@ -133,7 +134,7 @@ async function main(argv) {
     options = { ...parsed.values, positionals: parsed.positionals };
   } catch (error) {
     const hint = 'If your pattern starts with "-", put -- before it. Run with --help for usage.';
-    throw new InputError(`${error.message}\n${hint}`);
+    throw new InputError(`${/** @type {Error} */ (error).message}\n${hint}`);
   }
   if (options.help) {
     process.stdout.write(USAGE + '\n');
@@ -174,6 +175,7 @@ async function checkPattern(options) {
     result.runtimes = runtimeMap(pattern, config);
     if (live) await checkRuntimesLive(pattern, result.runtimes, config);
   }
+  /** @type {Awaited<ReturnType<typeof checkPatternLive>> | null} */
   let engines = null;
   if (live) {
     engines = await checkPatternLive(result, version);
@@ -248,6 +250,7 @@ async function checkPair(pattern, options, version, config, notes = []) {
   if (other) throw new InputError(`--js compares two texts; it does not go with --${other}.`);
   let result = analyzePair(pattern, options.js, { python: version.version, ...config });
   result.notes = [...notes, ...(result.notes ?? [])];
+  /** @type {Awaited<ReturnType<typeof checkPatternLive>> | null} */
   let engines = null;
   if (!options['no-live']) {
     engines = await checkPatternLive(result, version);
@@ -268,11 +271,12 @@ async function checkPair(pattern, options, version, config, notes = []) {
 function checkTestsFolder(folderName) {
   let path = resolve(folderName);
   for (;;) {
+    /** @type {import('node:fs').Stats | null} */
     let stats = null;
     try {
       stats = statSync(path);
     } catch (error) {
-      if (error.code !== 'ENOENT') {
+      if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT') {
         throw new InputError(`Cannot write the tests to ${folderName}: ${fileProblem(error)}`);
       }
     }

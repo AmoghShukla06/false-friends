@@ -13,9 +13,11 @@ import { showString } from './format.js';
 /**
  * @param {string} original the pattern as it is now
  * @param {string} candidate the proposed portable version
- * @param {{python: string, config?: object, limits?: object}} options
+ * @param {{python: string, config?: Record<string, any>, limits?: Record<string, any>}} options
  * @returns {{ok: boolean, original: string, candidate: string, python: string, reason?: string,
- *   failed?: 'agree' | 'unchanged', proofs?: object, suggested: string | null, refusal?: string}}
+ *   failed?: 'agree' | 'unchanged', proofs?: Record<string, any>, suggested: string | null, refusal?: string,
+ *   undecidable?: boolean, originalVerdict?: string, notes?: string[], live?: Record<string, any>,
+ *   undecided?: boolean}}
  */
 export function judgeCandidate(original, candidate, { python, config = {}, limits = DEFAULT_SEARCH_LIMITS }) {
   const base = { original, candidate, python };
@@ -49,6 +51,7 @@ export function judgeCandidate(original, candidate, { python, config = {}, limit
 
 // A proof that found a string is a refusal, whichever proof it was. Only when neither proof found
 // one is the candidate undecided (a proof did not finish) or not supported, never refused.
+/** @returns {{failed: 'agree' | 'unchanged', reason?: string, undecidable?: boolean, undecided?: boolean}} */
 function unresolved(proofs) {
   const { agree, javascriptUnchanged: unchanged } = proofs;
   if (agree.verdict === 'different') return { failed: 'agree', reason: proofs.reason };

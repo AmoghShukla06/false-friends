@@ -24,7 +24,7 @@ export class JavaScriptEngine {
     this.nextId = 1;
   }
 
-  /** @returns {Promise<{loads: true, results: boolean[]} | {loads: false, error: string}>} */
+  /** @returns {Promise<import('./engines.js').Reply>} */
   check(pattern, strings, flags = 'u') {
     if (!this.worker) {
       this.worker = new Worker(WORKER);
@@ -91,6 +91,12 @@ export function* findPythons(version) {
   }
 }
 
+/**
+ * An engine's answer: the pattern loads, with a yes or no for each string, or it does not, and why.
+ * @typedef {{loads: true, results: boolean[], error?: undefined}
+ *   | {loads: false, error: string, results?: undefined}} Reply
+ */
+
 export class PythonEngine {
   /**
    * Start the first installed Python matching `version` ('3.13'), or any Python.
@@ -110,7 +116,11 @@ export class PythonEngine {
     this.version = version;
     this.minor = minor;
     this.name = `Python ${version}`;
+    /** @type {import('node:child_process').ChildProcessByStdio<import('node:stream').Writable,
+     *   import('node:stream').Readable, null> | null} */
     this.process = null;
+    /** @type {((line: string | null) => void)[]} callers waiting for a reply from this process */
+    this.waiting = [];
   }
 
   ready() {
@@ -126,6 +136,7 @@ export class PythonEngine {
     this.process = child;
     // Each process has its own queue of callers waiting for a reply, so an old
     // process that exits late can never answer callers of its replacement.
+    /** @type {((line: string | null) => void)[]} */
     const waiting = [];
     this.waiting = waiting;
     createInterface({ input: child.stdout }).on('line', (line) => {
@@ -161,6 +172,7 @@ export class PythonEngine {
     await this.ready();
     // Python reads requests in order and answers in order, so replies line up.
     const reply = this.read(limit);
+    if (!this.process) throw new Error(`${this.name} stopped before the request was sent`);
     this.process.stdin.write(JSON.stringify(message) + '\n');
     const line = await reply;
     if (line === null) throw new Error('Python stopped unexpectedly');
@@ -169,7 +181,7 @@ export class PythonEngine {
     return parsed;
   }
 
-  /** @returns {Promise<{loads: true, results: boolean[]} | {loads: false, error: string}>} */
+  /** @returns {Promise<import('./engines.js').Reply>} */
   check(pattern, strings, options = {}) {
     return this.request({ op: 'check', pattern, strings, options });
   }

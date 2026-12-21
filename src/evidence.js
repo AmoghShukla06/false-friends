@@ -39,8 +39,8 @@ export function cannotExport(report) {
 }
 
 /**
- * @param {object} report a runtimeMap result with status complete or partial
- * @returns {Promise<object>} the evidence, ready for JSON
+ * @param {Record<string, any>} report a runtimeMap result with status complete or partial
+ * @returns {Promise<Record<string, any>>} the evidence, ready for JSON
  */
 export async function buildEvidence(report) {
   const problem = cannotExport(report);

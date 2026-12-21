@@ -212,8 +212,8 @@ function walk(node, visit) {
 
 export class Machine {
   /**
-   * @param {object} ast from parse.js
-   * @param {object} dialect from dialects.js
+   * @param {Record<string, any>} ast from parse.js
+   * @param {Record<string, any>} dialect from dialects.js
    * @param {Alphabet} alphabet
    */
   constructor(ast, dialect, alphabet) {

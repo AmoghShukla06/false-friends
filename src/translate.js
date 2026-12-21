@@ -27,9 +27,10 @@ const JS_BREAKS = `[${B}n${B}r${B}u2028${B}u2029]`;
 
 /**
  * @param {string} pattern
- * @param {{from: 'python' | 'javascript', python?: string, limits?: object}} options and the
- *   comparison options (ignoreCase, multiline, dotAll, ascii, mode for Python, legacy for JavaScript)
- * @returns {object} ok with translation, flags, call, changes and proof; or a refusal with its reason
+ * @param {{from?: 'python' | 'javascript', python?: string, limits?: Record<string, any>}
+ *   & Record<string, any>} options and the comparison options (ignoreCase, multiline, dotAll, ascii,
+ *   mode for Python, legacy for JavaScript)
+ * @returns {Record<string, any>} ok with translation, flags, call, changes and proof; or a refusal with its reason
  */
 export function translate(pattern, options = {}) {
   const from = options.from === 'javascript' ? 'javascript' : 'python';
@@ -48,7 +49,7 @@ function attempt(base, options) {
   try {
     config = normalizeOptions(options);
   } catch (error) {
-    return { ...base, ok: false, verdict: 'wont-load', refusal: error.message };
+    return { ...base, ok: false, verdict: 'wont-load', refusal: /** @type {Error} */ (error).message };
   }
   const source = sourceReading(base, config);
   if (source.refusal) return { ...base, ok: false, ...source.refusal };
@@ -75,7 +76,7 @@ function attempt(base, options) {
     if (proof.verdict === 'same') {
       const notes = printer.usedProperty || source.used?.has('property') ? [propertyNote()] : [];
       return { ...base, ok: true, verdict: 'translated', translation: text, flags: target.flags,
-        call: target.call(text),
+        call: target.call(),
         changes: printer.changes, proof, samples: proof.samples, notes, config, targetConfig: target.config };
     }
     kept = pickBestAttempt(kept, { proof, flags: target.flags });
@@ -158,7 +159,7 @@ function targetConfigs(base, config) {
       return { config: target, dialect: javascript(target), flags,
         call: () => `new RegExp(translation, "${flags}").test(text)` };
     }
-    const target = { ignoreCase, mode: 'search' };
+    const target = { ignoreCase, mode: /** @type {const} */ ('search') };
     return { config: target, dialect: python(base.python, target), flags: ignoreCase ? 're.I' : '',
       call: () => `re.search(translation, text${ignoreCase ? ', re.I' : ''})` };
   };
@@ -456,7 +457,10 @@ function literalText(set, to) {
 /** An exact class for Python, in ASCII: above U+FFFF Python's \U escape, which JavaScript lacks. */
 function pythonClassText(set) {
   const text = classText(set);
-  return Array.from(text, (c) => (c.codePointAt(0) > 0xffff ? bigEscape(c.codePointAt(0)) : c)).join('');
+  return Array.from(text, (c) => {
+    const code = /** @type {number} */ (c.codePointAt(0));
+    return code > 0xffff ? bigEscape(code) : c;
+  }).join('');
 }
 
 /** Python's eight-digit escape for a character above U+FFFF. */
@@ -479,6 +483,7 @@ function rangesText(set) {
   return out.join('');
 }
 
+/** @type {{inner: string, set: CharSet, property?: boolean}[] | null} */
 let bases = null;
 function propertyBases() {
   if (bases) return bases;
@@ -499,15 +504,18 @@ function propertyBases() {
 /**
  * The shortest JavaScript text that matches exactly `set` in u mode: a bracket class built on a
  * \p{...} base, with a lookahead taking out what the base has too many of; or the complement form.
+ * @returns {SetText}
  */
 export function jsSetText(set) {
   const target = set.intersect(SCALARS);
   if (target.isEmpty()) return { text: `[^${B}s${B}S]` };
   if (target.equals(SCALARS)) return { text: ANY };
+  /** @type {SetText | null} */
   let best = null;
   for (const form of classForms(target)) {
     let text = form.text;
     let property = form.property;
+    /** @type {Partial<SetText>} */
     let parts = {};
     if (!form.extra.isEmpty()) {
       const out = classForms(form.extra).filter((f) => f.extra.isEmpty())
@@ -518,8 +526,14 @@ export function jsSetText(set) {
     }
     if (!best || text.length < best.text.length) best = { text, property, ...parts };
   }
-  return best;
+  // Every set has a form: the empty base, written as the complement, matches anything.
+  return /** @type {SetText} */ (best);
 }
+
+/**
+ * A set as JavaScript text, and, when it needs a lookahead, the class and what the lookahead takes out.
+ * @typedef {{text: string, property?: boolean, cls?: string, out?: string, union?: boolean}} SetText
+ */
 
 // Each base, as a class for the set or for its complement: the text, and `extra`, what the class
 // matches that the set does not (empty when the class is exact).

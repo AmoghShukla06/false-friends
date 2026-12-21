@@ -24,7 +24,7 @@ export const VERDICTS = ['same', 'different', 'wont-load', 'not-supported', 'und
 
 /**
  * @param {string} pattern
- * @param {{python?: string, limits?: object, javaScriptLoads?: (pattern: string) => string | null,
+ * @param {{python?: string, limits?: Record<string, any>, javaScriptLoads?: (pattern: string) => string | null,
  *   explain?: boolean, fix?: boolean, verdictOnly?: boolean, method?: 'forward' | 'backward'}} options
  *   javaScriptLoads returns null if JavaScript loads the pattern, or the error message.
  *   verdictOnly skips the causes, the other-way string, the fix and the samples (for bulk tests).
@@ -51,7 +51,7 @@ function calculate(pattern, options) {
   try {
     config = normalizeOptions(options);
   } catch (error) {
-    return { pattern, python: version, verdict: 'wont-load', input: error.message, notes: [] };
+    return { pattern, python: version, verdict: 'wont-load', input: /** @type {Error} */ (error).message, notes: [] };
   }
   const base = { pattern, python: version, options: config, notes: hintsFor(pattern) };
   const readings = readBoth(pattern, version, config, options, base);
@@ -76,7 +76,7 @@ function calculate(pattern, options) {
 
 /**
  * Read the pattern as Python and as JavaScript.
- * @returns {{refusal: object} | {py: object, js: object}} a refusal is the final
+ * @returns {Readings} a refusal is the final
  *   answer: it won't load, it uses a feature the tool can't compare, or it is too
  *   large. Otherwise both readings, each with its dialect.
  */
@@ -84,7 +84,16 @@ function readBoth(pattern, version, config, options, base) {
   return readEach(pattern, pattern, version, config, options, base);
 }
 
-/** readBoth for two patterns: `pyPattern` read as Python, `jsPattern` as JavaScript (see pair.js). */
+/**
+ * A refusal, or both readings, each with its dialect.
+ * @typedef {{refusal: Record<string, any>, py?: undefined, js?: undefined}
+ *   | {refusal?: undefined, py: Record<string, any>, js: Record<string, any>}} Readings
+ */
+
+/**
+ * readBoth for two patterns: `pyPattern` read as Python, `jsPattern` as JavaScript (see pair.js).
+ * @returns {Readings}
+ */
 export function readEach(pyPattern, jsPattern, version, config, options, base) {
   for (const pattern of [pyPattern, jsPattern]) {
     if (typeof pattern !== 'string') {
@@ -180,6 +189,8 @@ export const CROSS_CHECK_STATES = 4096;
  *   as an independent check, or in its place when left to right runs out. The
  *   follow-up searches (the other way round, the causes, the fix proofs) use
  *   only the method that settled the answer. Lookaheads always go right to left.
+ * @param {'a' | 'b'} [only] look only for strings the first (a) or second (b) side matches
+ * @returns {Record<string, any>} the verdict, with what proved it
  */
 export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits, only = undefined, how = 'both') {
   const identical = Boolean(pyDialect.codeUnits) === Boolean(jsDialect.codeUnits)
@@ -213,6 +224,7 @@ export function compareReadings(pyAst, pyDialect, jsAst, jsDialect, limits, only
   // The parser never lets a lookahead and a long lookbehind meet in one pattern.
   const lookbehind = !lookahead && (hasLongBehind(pyAst) || hasLongBehind(jsAst));
   const order = lookahead ? ['backward'] : lookbehind ? ['forward'] : how === 'both' ? ['forward', 'backward'] : [how];
+  /** @type {[string, Record<string, any>][]} */
   const runs = [[order[0], run(order[0], limits)]];
   if (order[1]) {
     const firstDone = runs[0][1].verdict !== 'undecided';
@@ -286,7 +298,7 @@ function realJavaScriptLoads(pattern, flags) {
     new RegExp(pattern, flags);
     return null;
   } catch (error) {
-    return error.message;
+    return /** @type {Error} */ (error).message;
   }
 }
 

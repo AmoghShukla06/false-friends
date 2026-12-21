@@ -180,7 +180,8 @@ export function javascript(options = {}) {
 
 /**
  * @param {string} version such as '3.13'
- * @param {{asJavaScript?: string[]}} options rules from RULES to replace with JavaScript's
+ * @param {import('./options.js').Options & {asJavaScript?: string[]}} options the flags, and rules from RULES
+ *   to replace with JavaScript's
  */
 export function python(version, options = {}) {
   const { asJavaScript = [] } = options;

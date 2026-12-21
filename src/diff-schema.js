@@ -39,6 +39,7 @@ function toWitness(groups, method, alphabet) {
 function runPredicates(machines, method, alphabet, limits) {
   const findings = {};
   const categories = [];
+  /** @type {string | null} */
   let undecidedReason = null;
   for (const name of PREDICATE_ORDER) {
     const res = compareFour(machines, DIFF_PREDICATES[name], limits);
