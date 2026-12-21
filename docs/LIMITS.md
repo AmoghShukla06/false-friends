@@ -39,7 +39,7 @@ When a pattern uses a feature the prover does not model, False Friends names it 
 
 ## Resource budgets (`UNDECIDED`)
 
-Every budget counts work, never time: the same pattern gets the same answer on any machine, however slow or busy. [deterministic.test.js](../test/deterministic.test.js) makes the clock jump an hour on every call and checks that no answer changes.
+Every solver budget counts work, never time: the same pattern, options and Python version get the same verdict, string and fix on any machine, however slow or busy. The real engines that replay those answers keep their own timeouts (above), and a replay that runs out is reported as unchecked, never as agreement. [deterministic.test.js](../test/deterministic.test.js) makes the clock jump an hour on every call and checks that no answer changes.
 
 | Stage | Limit | Where |
 |---|---|---|

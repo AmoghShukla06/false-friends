@@ -256,3 +256,35 @@ test('a repair is reported only when a disagreement goes away', () => {
   assert.notEqual(f.old.python, f.old.javascript);
   assert.equal(f.new.python, f.new.javascript);
 });
+
+// A real SchemaStore edit: commit 5857071898099235af50efb62a14605414e370cf changed
+// src/schemas/json/linutil-tabs.json /properties/directories/items/pattern from [^ ] to \S.
+const linutil = (pattern) => JSON.stringify({
+  type: 'object', properties: { directories: { type: 'array', items: { type: 'string', pattern } } },
+});
+const LINUTIL_REPAIR = '[^\\t-\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]';
+
+test('linutil-tabs 5857071: the diff finds the new disagreement at U+001C, and a tab both languages dropped', () => {
+  const report = diffSchemas(linutil('[^ ]'), linutil('\\S'), { python: '3.14' });
+  const entry = report.entries.find((e) => e.path === '/properties/directories/items/pattern');
+  assert.deepEqual(entry.categories, ['newDisagreement', 'pythonChanged', 'javascriptChanged']);
+  assert.deepEqual(entry.findings.newDisagreement.witness, '\u001c');
+  assert.deepEqual(entry.findings.newDisagreement.old, { python: true, javascript: true });
+  assert.deepEqual(entry.findings.newDisagreement.new, { python: false, javascript: true });
+  // The tab: both languages stopped matching it together, a policy change and not a regression.
+  assert.equal(entry.findings.pythonChanged.witness, '\t');
+  assert.equal(schemaDiffExitCode(report), 1);
+});
+
+test('linutil-tabs 5857071: a plausible repair is refused at U+00A0; the emitted one passes both proofs', async () => {
+  const { judgeCandidate } = await import('../src/candidate.js');
+  const tried = judgeCandidate('\\S', '[^\\t-\\r ]', { python: '3.14' });
+  assert.equal(tried.ok, false);
+  assert.equal(tried.failed, 'unchanged', 'the languages agree on it; JavaScript\'s meaning changed');
+  assert.match(tried.reason, /"\\u00a0" would match now and did not before/);
+  assert.equal(tried.suggested, LINUTIL_REPAIR);
+  assert.equal(judgeCandidate('\\S', LINUTIL_REPAIR, { python: '3.14' }).ok, true);
+  // Diffing the old rule against the repair: ordinary changes, but no new disagreement.
+  const repaired = diffPatternPair('[^ ]', LINUTIL_REPAIR, { python: '3.14' });
+  assert.deepEqual(repaired.categories, ['pythonChanged', 'javascriptChanged']);
+});

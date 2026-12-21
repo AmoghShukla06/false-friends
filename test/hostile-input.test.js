@@ -222,3 +222,20 @@ test('resource limits: state budget cut-off returns undecided, never same', () =
   assert.equal(cut.verdict, 'undecided');
   assert.match(cut.reason, /states/);
 });
+
+test('resource limits: each limit holds at exactly N and refuses N + 1 by name; the next pattern is unaffected', () => {
+  const nest = (depth) => '('.repeat(depth) + 'a' + ')'.repeat(depth);
+  const edges = [
+    ['pattern length', 'a'.repeat(4096), 'a'.repeat(4097), 'the pattern is longer than 4,096 characters'],
+    ['repeat count', 'a{1000}', 'a{1001}', 'a repeat count is above 1,000'],
+    ['nesting', nest(64), nest(65), 'groups are nested more than 64 deep'],
+  ];
+  for (const [label, atLimit, overLimit, reason] of edges) {
+    assert.equal(analyze(atLimit, { python: '3.14', explain: false }).verdict, 'same', `${label}: at the limit`);
+    const over = analyze(overLimit, { python: '3.14', explain: false });
+    assert.deepEqual([over.verdict, over.reason], ['undecided', reason], `${label}: one past it`);
+    // A refusal leaves nothing behind: the next request gets its full answer.
+    const next = analyze('^\\d+$', { python: '3.14', explain: false });
+    assert.deepEqual([next.verdict, next.witness, next.matchedBy], ['different', '\u0660', 'python'], label);
+  }
+});

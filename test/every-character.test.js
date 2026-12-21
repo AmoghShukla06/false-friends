@@ -95,3 +95,75 @@ test('Switching a Python rule to JavaScript gives exactly the JavaScript set', (
     assert.ok(switched[name].equals(js[name]), name);
   }
 });
+
+// ---- A real SchemaStore edit, checked by the real engines alone ----------------------------------
+// SchemaStore commit 5857071 changed linutil-tabs.json /properties/directories/items/pattern from
+// [^ ] to \S. Each pattern below is one character class under an unanchored search, and none matches
+// the empty string, so a string matches exactly when one of its characters does: comparing the sets
+// of scalars each engine rejects settles every string, for this family of patterns only. No part of
+// False Friends (parser, tables, matcher) is used to compute these sets, except reading the repair
+// it emits.
+const LINUTIL = {
+  old: '[^ ]',
+  new: '\\S',
+  tried: '[^\\t-\\r ]',
+  repair: '[^\\t-\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]',
+};
+const JS_ONLY = [0x1c, 0x1d, 0x1e, 0x1f, 0x85]; // \S matches these in JavaScript only
+const PY_ONLY = [0xfeff]; // and this in Python only
+// What JavaScript's \S rejected that [^\t-\r ] now accepts: every other JavaScript space.
+const TRIED_CHANGES = [0xa0, 0x1680, ...Array.from({ length: 11 }, (_, k) => 0x2000 + k), 0x2028, 0x2029,
+  0x202f, 0x205f, 0x3000, 0xfeff];
+
+function jsRejected(pattern) {
+  const regex = new RegExp(pattern, 'u');
+  const out = [];
+  for (let c = 0; c < 0x110000; c++) {
+    if ((c < 0xd800 || c > 0xdfff) && !regex.test(String.fromCodePoint(c))) out.push(c);
+  }
+  return out;
+}
+
+const PY_REJECTED = `
+import json, re, sys
+out = []
+for p in json.load(sys.stdin):
+    r = re.compile(p)
+    out.append([c for c in range(0x110000) if not 0xD800 <= c <= 0xDFFF and not r.search(chr(c))])
+print(json.dumps(out))
+`;
+
+const minus = (a, b) => a.filter((c) => !b.includes(c));
+
+test('linutil-tabs: the emitted repair keeps JavaScript\'s \\S exactly; the tried repair changes 19',
+  async () => {
+  const { analyze } = await import('../src/analyze.js');
+  assert.equal(analyze(LINUTIL.new, { python: '3.14', explain: false }).fix.pattern, LINUTIL.repair);
+  const js = Object.fromEntries(Object.entries(LINUTIL).map(([k, p]) => [k, jsRejected(p)]));
+  assert.deepEqual(js.old, [0x20]);
+  assert.equal(js.new.length, 25);
+  assert.deepEqual(js.repair, js.new, 'the repair rejects exactly what JavaScript\'s \\S rejects');
+  assert.deepEqual(minus(js.new, js.tried), TRIED_CHANGES);
+  assert.deepEqual(minus(js.tried, js.new), []);
+  // A repair with one character missing is caught, and the check names it.
+  const broken = jsRejected(LINUTIL.repair.replace('\\ufeff', ''));
+  assert.deepEqual(minus(js.new, broken), [0xfeff]);
+});
+
+test(`linutil-tabs: real Python ${VERSION} and JavaScript disagree on six characters of \\S, none of the repair`, {
+  skip: LIVE ? false : 'needs a live Python (the JavaScript half above runs everywhere)',
+}, () => {
+  const [install] = findPythons(VERSION);
+  const patterns = Object.values(LINUTIL);
+  const args = [...install.args, '-X', 'utf8', '-I', '-c', PY_REJECTED];
+  const input = JSON.stringify(patterns);
+  const rejected = JSON.parse(execFileSync(install.command, args, { input, encoding: 'utf8' }));
+  const py = Object.fromEntries(Object.keys(LINUTIL).map((k, i) => [k, rejected[i]]));
+  const js = Object.fromEntries(Object.entries(LINUTIL).map(([k, p]) => [k, jsRejected(p)]));
+  assert.deepEqual(py.old, js.old);
+  assert.deepEqual(minus(py.new, js.new), JS_ONLY, 'rejected by Python only');
+  assert.deepEqual(minus(js.new, py.new), PY_ONLY, 'rejected by JavaScript only');
+  assert.deepEqual(py.tried, js.tried, 'the tried repair makes the engines agree...');
+  assert.deepEqual(py.repair, js.repair, 'and so does the emitted repair');
+  assert.deepEqual(py.repair, js.new, '...but only the emitted one keeps JavaScript\'s meaning');
+});

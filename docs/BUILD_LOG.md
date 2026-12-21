@@ -124,3 +124,8 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `37ede91` | 2026-12-21 02:05 | All evidence re-recorded on `e35dd53`: 0 contradicted in the attack, held-out and exhaustive runs; mutation matrix 16 of 16. |
 | `52f1b34` | 2026-12-21 02:08 | Release manifest for the new evidence; scorecard recorded from clean `52f1b34` (634 checks, 0 failed). |
 | `1815d51` | 2026-12-21 02:19 | Tour step 3 opens with the first try checked, so its refusal shows at once and the share link carries it; scorecard recorded from clean `1815d51`. |
+| `ae78a13` | 2026-12-21 11:33 | Every limit counts work, never time: 16M steps per walk, a scan budget in patterns; a test with a clock that jumps an hour per call changes no answer. Same verdict, witness and fix on all 1,443 census and stdlib patterns as before. |
+| `5766fed` | 2026-12-21 12:18 | Twelve years of SchemaStore history read with the schema diff (4,271 commits, 0 live contradictions); mutation matrix grows to 32 planted bugs; Node's own coverage published. |
+| `6fd68ac` | 2026-12-21 12:19 | Coverage recording runs the suite the way `verify --record` does. |
+| `c47ebc4` | 2026-12-21 13:08 | The TypeScript compiler's strict checks (all but `noImplicitAny`) pass on `src/`, from JSDoc alone. |
+| `73d0564` | 2026-12-21 13:11 | `tsconfig.json`, a test and a CI job for the type check; package.json still has no dependencies. |

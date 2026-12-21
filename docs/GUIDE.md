@@ -200,7 +200,7 @@ flowchart LR
 
 ## Test inventory
 
-20 numbered tests and nine supporting suites (including `test/native-check.test.js`):
+20 numbered tests and fourteen supporting suites (including `test/native-check.test.js`):
 
 | Test | File | What it checks |
 |---|---|---|
@@ -233,6 +233,11 @@ flowchart LR
 | Pages bundle | [`test/pages.test.js`](../test/pages.test.js) | Every asset and import reachable from `index.html` and `web/` is copied by `pages.yml`, plus workflow contract. |
 | Threat model | [`test/threats.test.js`](../test/threats.test.js) | No HTML injection or network uploads, isolated Python `-I`, and server path-traversal refusal. |
 | Native challenge | [`test/native-check.test.js`](../test/native-check.test.js) | Standalone `tools/native-check.mjs` away from the repo, cat pair, positive control, guards, live CLI wiring, ES-module callers, the page's **Challenge this proof** sharing its scan character for character, fold partners under case folding, and the composed attacks of `tools/attack.mjs` (planted wrong claims caught, a live slice, the recorded sweep). |
+| Same answer anywhere | [`test/deterministic.test.js`](../test/deterministic.test.js) | A clock that jumps an hour per call changes no verdict, runtime grid, schema scan or diff; the same work is counted every run; no limit is measured in time. |
+| SchemaStore history | [`test/history.test.js`](../test/history.test.js) | The log reader and edit finder, then every recorded regression, repair and portable-to-false-friend edit re-derived from scratch. |
+| Live replay | [`test/live-replay.test.js`](../test/live-replay.test.js) | Schema, runtime grid, upgrade and schema-diff strings replayed in the real engines; a planted wrong side is caught. |
+| Structured strings | [`test/structured-strings.test.js`](../test/structured-strings.test.js) | The challenge's string builder: alphabet text round trips, fold partners, enumeration counts. |
+| Type check | [`test/typecheck.test.js`](../test/typecheck.test.js) | `tsconfig.json` keeps every strict option but `noImplicitAny`; `tsc` reports no errors where TypeScript is installed. |
 
 ## How it is judged, and where to look
 
