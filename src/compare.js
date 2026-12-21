@@ -7,19 +7,29 @@
 // shortest string that splits them. Groups are tried friendliest first, so among
 // strings of the same length the tool shows the most readable one.
 
+// Both limits count work, never time, so the same input gets the same answer on
+// any machine, however slow or busy. "work" adds one for each step tried, plus
+// the size of every new state worked out (see stepper below). A busy or slow
+// machine takes longer but reaches the same answer; a 2024 laptop needs under 4 s.
 export const DEFAULT_SEARCH_LIMITS = {
   states: 25000,
-  milliseconds: 2000,
+  work: 16_000_000,
 };
 
 // Searches for extras, such as a string the other way round, can only end by
 // covering every state when there is none. They get a smaller budget, so the
 // answer stays quick; a verdict or a proof never uses it.
 export const EXTRA_STATES = 4096;
+export const EXTRA_WORK = 4_000_000;
 
 /** Limits for a search whose answer is an extra, not a verdict or a proof. */
 export function extraLimits(limits) {
-  return { ...limits, states: Math.min(limits.states, EXTRA_STATES) };
+  return { ...limits, states: Math.min(limits.states, EXTRA_STATES), work: Math.min(limits.work, EXTRA_WORK) };
+}
+
+/** Why a search stopped when its work ran out. */
+export function workReason(limits) {
+  return `more than ${limits.work.toLocaleString('en')} steps of work`;
 }
 
 /**
@@ -33,10 +43,10 @@ export function extraLimits(limits) {
 export function compareMachines(a, b, limits = DEFAULT_SEARCH_LIMITS, only = undefined) {
   if (a.alphabet !== b.alphabet) throw new Error('both machines must share one alphabet');
   const groupCount = a.alphabet.size;
-  const started = Date.now();
+  const meter = { work: 0 };
   // A machine state turns up in many pairs: work out each of its steps once.
-  const nextA = stepper(a);
-  const nextB = stepper(b);
+  const nextA = stepper(a, meter);
+  const nextB = stepper(b, meter);
   const sa = a.initial();
   const sb = b.initial();
   const first = { sa, sb, ka: a.key(sa), kb: b.key(sb), parent: null, group: -1, depth: 0 };
@@ -47,14 +57,16 @@ export function compareMachines(a, b, limits = DEFAULT_SEARCH_LIMITS, only = und
   // a shortest distinguishing string, counted in alphabet steps (code points).
   for (let head = 0; head < queue.length; head++) {
     const entry = queue[head];
-    if ((head & 15) === 0 && Date.now() - started > limits.milliseconds) {
-      const reason = `more than ${limits.milliseconds / 1000} seconds`;
-      return { verdict: 'undecided', checkedLength: entry.depth - 1, reason, states: seen.size };
+    if (meter.work > limits.work) {
+      const reason = workReason(limits);
+      return { verdict: 'undecided', checkedLength: entry.depth - 1, reason, ...count(seen, meter) };
     }
+    const before = innerWork(a) + innerWork(b);
     const acceptsA = a.acceptsAtEnd(entry.sa);
     const acceptsB = b.acceptsAtEnd(entry.sb);
+    meter.work += entry.ka.length + entry.kb.length + innerWork(a) + innerWork(b) - before;
     if (acceptsA !== acceptsB && (only === undefined || (only === 'a') === acceptsA)) {
-      return { verdict: 'different', groups: pathTo(entry), acceptedBy: acceptsA ? 'a' : 'b', states: seen.size };
+      return { verdict: 'different', groups: pathTo(entry), acceptedBy: acceptsA ? 'a' : 'b', ...count(seen, meter) };
     }
     // Both have found a match that no later character can undo.
     if (entry.sa.matched && entry.sb.matched) continue;
@@ -65,16 +77,17 @@ export function compareMachines(a, b, limits = DEFAULT_SEARCH_LIMITS, only = und
       const na = rowA(group);
       const nb = rowB(group);
       const k = `${na.k}#${nb.k}`;
+      meter.work += 1 + k.length;
       if (seen.has(k)) continue;
       if (seen.size >= limits.states) {
         const reason = `more than ${limits.states.toLocaleString('en')} states`;
-        return { verdict: 'undecided', checkedLength: entry.depth - 1, reason, states: seen.size };
+        return { verdict: 'undecided', checkedLength: entry.depth - 1, reason, ...count(seen, meter) };
       }
       seen.add(k);
       queue.push({ sa: na.s, sb: nb.s, ka: na.k, kb: nb.k, parent: entry, group, depth: entry.depth + 1 });
     }
   }
-  return { verdict: 'same', states: seen.size };
+  return { verdict: 'same', ...count(seen, meter) };
 }
 
 /**
@@ -90,8 +103,8 @@ export function compareFour(machines, predicate, limits = DEFAULT_SEARCH_LIMITS)
     throw new Error('all four machines must share one alphabet');
   }
   const groupCount = m0.alphabet.size;
-  const started = Date.now();
-  const steppers = machines.map(stepper);
+  const meter = { work: 0 };
+  const steppers = machines.map((m) => stepper(m, meter));
   const s = machines.map((m) => m.initial());
   const k = machines.map((m, i) => m.key(s[i]));
   const first = { s, k, parent: null, group: -1, depth: 0 };
@@ -100,13 +113,16 @@ export function compareFour(machines, predicate, limits = DEFAULT_SEARCH_LIMITS)
 
   for (let head = 0; head < queue.length; head++) {
     const entry = queue[head];
-    if ((head & 15) === 0 && Date.now() - started > limits.milliseconds) {
-      const reason = `more than ${limits.milliseconds / 1000} seconds`;
-      return { verdict: 'undecided', checkedLength: entry.depth - 1, reason, states: seen.size };
+    if (meter.work > limits.work) {
+      const reason = workReason(limits);
+      return { verdict: 'undecided', checkedLength: entry.depth - 1, reason, ...count(seen, meter) };
     }
+    const before = machines.reduce((sum, m) => sum + innerWork(m), 0);
     const bits = machines.map((m, i) => m.acceptsAtEnd(entry.s[i]));
+    meter.work += machines.reduce((sum, m) => sum + innerWork(m), 0) - before;
+    for (const part of entry.k) meter.work += part.length;
     if (predicate(bits)) {
-      return { verdict: 'found', groups: pathTo(entry), bits, states: seen.size };
+      return { verdict: 'found', groups: pathTo(entry), bits, ...count(seen, meter) };
     }
     if (entry.s.every((st) => st.matched)) continue;
 
@@ -114,10 +130,11 @@ export function compareFour(machines, predicate, limits = DEFAULT_SEARCH_LIMITS)
     for (let group = 0; group < groupCount; group++) {
       const next = rows.map((row) => row(group));
       const keyStr = next.map((n) => n.k).join('#');
+      meter.work += 1 + keyStr.length;
       if (seen.has(keyStr)) continue;
       if (seen.size >= limits.states) {
         const reason = `more than ${limits.states.toLocaleString('en')} states`;
-        return { verdict: 'undecided', checkedLength: entry.depth - 1, reason, states: seen.size };
+        return { verdict: 'undecided', checkedLength: entry.depth - 1, reason, ...count(seen, meter) };
       }
       seen.add(keyStr);
       queue.push({
@@ -129,27 +146,40 @@ export function compareFour(machines, predicate, limits = DEFAULT_SEARCH_LIMITS)
       });
     }
   }
-  return { verdict: 'none', states: seen.size };
+  return { verdict: 'none', ...count(seen, meter) };
 }
 
 function key(a, b, sa, sb) {
   return `${a.key(sa)}#${b.key(sb)}`;
 }
 
-/** Steps of one machine, each worked out once per state and group. */
-function stepper(machine) {
+function count(seen, meter) {
+  return { states: seen.size, work: meter.work };
+}
+
+/** Steps of one machine, each worked out once per state and group; the work goes on the meter. */
+export function stepper(machine, meter) {
   const rows = new Map();
   return (state, stateKey) => {
     let row = rows.get(stateKey);
     if (!row) rows.set(stateKey, (row = []));
     return (group) => {
       if (!row[group]) {
+        const before = innerWork(machine);
         const s = machine.step(state, group);
-        row[group] = { s, k: machine.key(s) };
+        const k = machine.key(s);
+        meter.work += 1 + k.length + innerWork(machine) - before;
+        row[group] = { s, k };
       }
       return row[group];
     };
   };
+}
+
+// The reverse machine counts its own steps through its lookaround graphs; that
+// work goes on the same meter.
+export function innerWork(machine) {
+  return (machine.inner ?? machine).edges ?? 0;
 }
 
 function pathTo(entry) {

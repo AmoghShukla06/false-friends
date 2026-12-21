@@ -254,13 +254,15 @@ test('a number of any length is read whole, and the size limit counts UTF-8 byte
   assert.throws(() => readJson(`"${emoji}${emoji}${emoji}"`, { ...limits, depth: 4 }), /larger than/);
 });
 
-test('a scan that runs out of time reports the rest UNDECIDED, never skips them', () => {
-  const schema = JSON.stringify({ properties: { a: { pattern: '^a$' }, b: { pattern: '^b$' } } });
-  const report = scanSchema(schema, { python: '3.14', schemaLimits: { seconds: -1 } });
-  assert.equal(report.distinct, 2);
-  for (const row of report.rows) {
+test('a scan past its analysis budget reports the rest UNDECIDED, never skips them', () => {
+  const properties = { a: { pattern: '^a$' }, b: { pattern: '^b$' }, c: { pattern: '^c$' } };
+  const schema = JSON.stringify({ properties });
+  const report = scanSchema(schema, { python: '3.14', schemaLimits: { analyses: 1 } });
+  assert.equal(report.distinct, 3);
+  assert.equal(report.rows[0].result.verdict, 'different');
+  for (const row of report.rows.slice(1)) {
     assert.equal(row.result.verdict, 'undecided');
-    assert.match(row.result.reason, /time budget of -1 s ran out/);
+    assert.match(row.result.reason, /stops after 1 distinct patterns/);
   }
 });
 

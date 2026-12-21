@@ -20,8 +20,9 @@ export const SCHEMA_LIMITS = {
   bytes: 20 * 1024 * 1024,
   depth: 256,
   patterns: 20000,
-  // A whole scan stops after this long; patterns not reached are reported UNDECIDED, never skipped silently.
-  seconds: 120,
+  // A whole scan analyses at most this many distinct patterns (each has its own work limit), so it
+  // ends on any machine with the same answers; patterns not reached are UNDECIDED, never skipped silently.
+  analyses: 5000,
 };
 
 export class SchemaError extends Error {}
@@ -232,10 +233,9 @@ export function scanSchema(text, options = {}) {
     byPattern.get(found.pattern).push(found.path);
   }
   const { schemaLimits, ...analyzeOptions } = options;
-  const stopAt = Date.now() + limits.seconds * 1000;
-  const rows = [...byPattern].map(([pattern, paths]) => {
-    if (Date.now() > stopAt) {
-      const reason = `the scan's time budget of ${limits.seconds} s ran out before this pattern`;
+  const rows = [...byPattern].map(([pattern, paths], index) => {
+    if (index >= limits.analyses) {
+      const reason = `the scan stops after ${limits.analyses.toLocaleString('en')} distinct patterns`;
       const result = { pattern, python: options.python, verdict: 'undecided', reason, checkedLength: -1 };
       return { pattern, paths, result };
     }

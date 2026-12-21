@@ -9,7 +9,7 @@
 //   pythonChanged         P_old != P_new
 //   javascriptChanged     J_old != J_new
 //
-// Respects SCHEMA_LIMITS and DEFAULT_SEARCH_LIMITS. Any cut-off walk becomes
+// Respects SCHEMA_LIMITS and DEFAULT_SEARCH_LIMITS, which count work, never time. Any cut-off walk becomes
 // UNDECIDED (exit 2), never "no regression".
 
 import { parse, PatternError, Unsupported, LimitReached } from './parse.js';
@@ -216,7 +216,9 @@ export function diffSchemas(oldText, newText, options = {}) {
   const oldIdx = indexSchema(oldText, schemaLimits);
   const newIdx = indexSchema(newText, schemaLimits);
   const paths = [...new Set([...oldIdx.byPath.keys(), ...newIdx.byPath.keys()])].sort();
-  const stopAt = Date.now() + schemaLimits.seconds * 1000;
+  // Each analysis has its own work limit; the whole diff analyses at most schemaLimits.analyses paths.
+  let analyses = 0;
+  const overBudget = () => ++analyses > schemaLimits.analyses;
 
   const summary = {
     newDisagreement: 0, resolvedDisagreement: 0, pythonChanged: 0, javascriptChanged: 0,
@@ -239,9 +241,9 @@ export function diffSchemas(oldText, newText, options = {}) {
     }
     if (!hasOld && hasNew) {
       summary.added++;
-      if (Date.now() > stopAt) {
+      if (overBudget()) {
         summary.undecided++;
-        entries.push({ path, status: 'added', after, verdict: 'undecided', reason: 'schema diff time budget' });
+        entries.push({ path, status: 'added', after, verdict: 'undecided', reason: 'schema diff analysis budget' });
         continue;
       }
       const res = analyze(after, { python: version, ...analyzeOpts, explain: false });
@@ -262,9 +264,9 @@ export function diffSchemas(oldText, newText, options = {}) {
       entries.push({ path, status: 'unchanged', before, after });
       continue;
     }
-    if (Date.now() > stopAt) {
+    if (overBudget()) {
       summary.undecided++;
-      entries.push({ path, status: 'undecided', before, after, reason: 'schema diff time budget' });
+      entries.push({ path, status: 'undecided', before, after, reason: 'schema diff analysis budget' });
       continue;
     }
     const diff = diffPatternPair(before, after, { python: version, ...analyzeOpts });

@@ -218,7 +218,7 @@ test('resource limits: state budget cut-off returns undecided, never same', () =
   const alphabet = new Alphabet([...setsOf(pa, py), ...setsOf(ja, js)]);
   const pm = buildMachine(Machine, pa, py, alphabet);
   const jm = buildMachine(Machine, ja, js, alphabet);
-  const cut = compareMachines(pm, jm, { states: 2, milliseconds: 2000 });
+  const cut = compareMachines(pm, jm, { states: 2, work: 64_000_000 });
   assert.equal(cut.verdict, 'undecided');
   assert.match(cut.reason, /states/);
 });

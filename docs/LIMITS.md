@@ -39,13 +39,16 @@ When a pattern uses a feature the prover does not model, False Friends names it 
 
 ## Resource budgets (`UNDECIDED`)
 
+Every budget counts work, never time: the same pattern gets the same answer on any machine, however slow or busy. [deterministic.test.js](../test/deterministic.test.js) makes the clock jump an hour on every call and checks that no answer changes.
+
 | Stage | Limit | Where |
 |---|---|---|
 | Pattern length | 4,096 characters | [src/parse.js](../src/parse.js#L42) |
 | Quantifier repeat bound | 1,000 | [src/parse.js](../src/parse.js#L44) |
 | Group nesting depth | 64 levels | [src/parse.js](../src/parse.js#L45) |
-| Full state-pair walk | 25,000 states, 2 seconds | [src/compare.js](../src/compare.js#L10) |
-| Second check and optional searches | 4,096 states | [src/compare.js](../src/compare.js#L18) |
+| Full state-pair walk | 25,000 states; 16,000,000 steps of work | [src/compare.js](../src/compare.js#L14) |
+| Second check and optional searches | 4,096 states; 4,000,000 steps of work | [src/compare.js](../src/compare.js#L22) |
+| Schema scan or schema diff | 5,000 distinct patterns analysed | [src/schema.js](../src/schema.js#L25) |
 | Forward matcher graph | 60,000 nodes; alphabet work 8,000,000 | [src/machine.js](../src/machine.js#L46) |
 | Reverse matcher graph | 12,000 vertices; 30,000,000 work steps | [src/backward.js](../src/backward.js#L40) |
 | Whole JSON Schema | 20 MiB, depth 256, 20,000 pattern occurrences | [src/schema.js](../src/schema.js#L19) |

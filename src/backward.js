@@ -38,6 +38,8 @@ export class Backward {
     this.masks = new Map();
     this.main = this.graph(ast);
     this.work = 0;
+    // Edges looked at, for the search's work meter (see compare.js).
+    this.edges = 0;
     // resolve() marks vertices with a fresh number instead of building sets.
     this.stamp = 0;
   }
@@ -152,7 +154,9 @@ export class Backward {
       const stack = [graph.end, ...(s.byGraph?.get(graph) ?? [])];
       graph.end.yes = stamp;
       while (stack.length) {
-        for (const { from, test } of stack.pop().incoming) {
+        const { incoming } = stack.pop();
+        this.edges += incoming.length;
+        for (const { from, test } of incoming) {
           if (test?.type === 'set') {
             if (!first && test.mask[left] && from.seed !== stamp) {
               from.seed = stamp;

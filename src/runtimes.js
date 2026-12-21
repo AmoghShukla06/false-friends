@@ -19,7 +19,7 @@ import { parse, PatternError, Unsupported, LimitReached } from './parse.js';
 import { python, javascript, availablePythonVersions } from './dialects.js';
 import { Alphabet, Machine, setsOf, buildMachine } from './machine.js';
 import { Backward, hasLook } from './backward.js';
-import { DEFAULT_SEARCH_LIMITS, sameReading } from './compare.js';
+import { DEFAULT_SEARCH_LIMITS, sameReading, stepper, innerWork, workReason } from './compare.js';
 import { hasInteriorMatch } from './interior.js';
 import { compareReadings } from './analyze.js';
 
@@ -146,8 +146,8 @@ function walkTogether(readings, limits) {
   const backward = readings.some((r) => hasLook(r.ast));
   const Type = backward ? Backward : Machine;
   const machines = readings.map((r) => buildMachine(Type, r.ast, r.dialect, alphabet));
-  const steps = machines.map(stepper);
-  const started = Date.now();
+  const meter = { work: 0 };
+  const steps = machines.map((m) => stepper(m, meter));
 
   const states = machines.map((m) => m.initial());
   const keys = states.map((s, k) => machines[k].key(s));
@@ -159,12 +159,15 @@ function walkTogether(readings, limits) {
 
   for (let head = 0; head < queue.length; head++) {
     const entry = queue[head];
-    if ((head & 15) === 0 && Date.now() - started > limits.milliseconds) {
+    if (meter.work > limits.work) {
       complete = false;
-      reason = `more than ${limits.milliseconds / 1000} seconds`;
+      reason = workReason(limits);
       break;
     }
+    const before = machines.reduce((sum, m) => sum + innerWork(m), 0);
     const answers = entry.states.map((s, k) => machines[k].acceptsAtEnd(s));
+    meter.work += machines.reduce((sum, m) => sum + innerWork(m), 0) - before;
+    for (const k of entry.keys) meter.work += k.length;
     const signature = answers.map(Number).join('');
     if (!firstFor.has(signature)) firstFor.set(signature, { answers, entry });
     // Every runtime has found a match no later character can undo.
@@ -174,6 +177,7 @@ function walkTogether(readings, limits) {
     for (let group = 0; group < alphabet.size && complete; group++) {
       const next = rows.map((row) => row(group));
       const key = next.map((n) => n.k).join('#');
+      meter.work += 1 + key.length;
       if (seen.has(key)) continue;
       if (seen.size >= limits.states) {
         complete = false;
@@ -202,21 +206,6 @@ function order(answers) {
   return answers.reduce((n, yes) => n * 2 + (yes ? 1 : 0), 0);
 }
 
-/** Steps of one machine, each worked out once per state and group. */
-function stepper(machine) {
-  const rows = new Map();
-  return (state, stateKey) => {
-    let row = rows.get(stateKey);
-    if (!row) rows.set(stateKey, (row = []));
-    return (group) => {
-      if (!row[group]) {
-        const s = machine.step(state, group);
-        row[group] = { s, k: machine.key(s) };
-      }
-      return row[group];
-    };
-  };
-}
 
 /** Every pair of runtimes, and whether some string gives them different answers. */
 export function pairsOf(count, behaviours, complete = true) {
