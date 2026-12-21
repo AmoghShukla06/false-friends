@@ -308,7 +308,7 @@ False Friends never guesses. See [exact versions and limits](docs/LIMITS.md) and
 
 ## Tests
 
-`npm test` runs the default suite (browser tests and full fuzz run separately; Node 22 or newer; 1125 tests across 40 files; [recorded scorecard](docs/scorecard.json) took 118.5 s live on commit `b64c57a`, `npm run verify`). Timing figures and timed tests assume an otherwise idle machine. Use `FALSE_FRIENDS_RECORDED=1 npm test` for recorded Python answers or `FALSE_FRIENDS_PYTHON=3.12 npm test` for one installed version. Full inventory (20 numbered tests and supporting suites): [docs/GUIDE.md](docs/GUIDE.md#test-inventory). Browser key after `npm start`: [localhost:8080/test/browser.html](http://localhost:8080/test/browser.html).
+`npm test` runs the default suite (browser tests and full fuzz run separately; Node 22 or newer; 1125 tests across 40 files; [recorded scorecard](docs/scorecard.json) took 170.9 s live on commit `6924cd5`, `npm run verify`). Timing figures and timed tests assume an otherwise idle machine. Use `FALSE_FRIENDS_RECORDED=1 npm test` for recorded Python answers or `FALSE_FRIENDS_PYTHON=3.12 npm test` for one installed version. Full inventory (20 numbered tests and supporting suites): [docs/GUIDE.md](docs/GUIDE.md#test-inventory). Browser key after `npm start`: [localhost:8080/test/browser.html](http://localhost:8080/test/browser.html).
 
 ## Main decisions
 
