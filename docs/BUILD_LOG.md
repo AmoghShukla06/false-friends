@@ -166,3 +166,4 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `d71e781` | 2026-12-21 20:12 | Mutation testing runs in public CI in six shards of the same 300-site sample; the README links the v1.0.0 release. |
 | `11d0916` | 2026-12-21 20:30 | Repo scan: a dead anchor fixed, the video length corrected, evidence rows matched to their records, and the live judge controls retried when a slow machine leaves a claim unchecked. |
 | `662474f` | 2026-12-21 20:37 | Every code link in the docs opens the line it describes again; a seeded full fuzz run reproduced the published SAME and DIFFERENT counts, and the translator count was updated. |
+| `c72efef` | 2026-12-21 20:39 | The README links the list of the 73 timed-out mutation sites and the command that reruns only those. |
