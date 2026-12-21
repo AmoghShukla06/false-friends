@@ -13,6 +13,8 @@
 
 **Discipline: Precision** | Code Olympics Winter Championship 2026 | Node 22+, no install, Python 3.12 to 3.15 optional. Run `npm start` to explore or `npm run verify` to check.
 
+**1,130 tests, 0 failures | 97.5% of lines covered | 20,000 held-out attacks, 0 contradicted | 8,929,245 exhaustive comparisons, 0 wrong | 151 real SchemaStore edits replayed | real Python and JavaScript on Linux, Windows and macOS.** Each number links to its record in the table below.
+
 Would your Python backend accept a value your JavaScript form rejects?
 Try `^\d+$`. Arabic-Indic zero passes Python but fails JavaScript. See the shortest counterexample, test a rewrite, and prove it preserves the JavaScript rule.
 
