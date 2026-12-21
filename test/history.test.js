@@ -151,3 +151,25 @@ test('historical exports run outside the checkout and fail on corrupt or constan
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('published balanced historical replay preserves the source pairs and both outcomes', () => {
+  const result = JSON.parse(readFileSync(new URL('../docs/historical-replay.json', import.meta.url), 'utf8'));
+  assert.equal(result.historyRevision, history.schemastore);
+  assert.deepEqual(result.summary.counts, { 'load-transition': 11, verified: 151 });
+  const cases = distinctCases();
+  assert.equal(result.rows.length, cases.length);
+  const verified = result.rows.filter(row => row.status === 'verified');
+  for (const row of result.rows) {
+    assert.deepEqual(row.locations, cases[row.id - 1].locations);
+    if (row.status === 'verified') {
+      assert.equal(row.before, cases[row.id - 1].before);
+      assert.equal(row.after, cases[row.id - 1].after);
+      assert.equal(row.inputs[0].text, cases[row.id - 1].witness);
+      assert.deepEqual(row.proof, { agree: 'same', unchanged: 'same' });
+      assert.ok(Object.values(row.native).every(value => value === 'pass'));
+    }
+  }
+  assert.equal(new Set(result.rows.map(row => row.id)).size, 162);
+  assert.equal(replay({ version: 1, python: '3.14', flags: 'u', cases: verified }), 302);
+  assert.deepEqual(result.summary.strategies.twoStep, { pass: 132, fail: 19 });
+});

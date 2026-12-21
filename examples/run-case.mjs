@@ -48,6 +48,9 @@ async function replayRow(row, javascript, python) {
 async function runRow(row, javascript, python) {
   try {
     const prepared = await prepareCase(row, javascript);
+    if (prepared.status === 'load-transition' && !python) {
+      return { ...prepared, status: 'load-transition-unchecked', reason: 'Python 3.14 unavailable' };
+    }
     if (prepared.status === 'load-transition' && python) {
       const js = await javascript.check(row.before, [row.witness]);
       const py = await python.check(row.before, [row.witness]);
@@ -118,7 +121,8 @@ async function main() {
   }
   const summary = summarize(rows);
   const ready = rows.filter(row => row.status === 'verified' || row.status === 'js-only');
-  const complete = rows.every(row => ['verified', 'js-only', 'load-transition'].includes(row.status)) && ready.length;
+  const accepted = ['verified', 'js-only', 'load-transition', 'load-transition-unchecked'];
+  const complete = rows.every(row => accepted.includes(row.status)) && ready.length;
   if (values.out && complete) exportCases(values.out, ready);
   if (values.json) {
     const git = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });

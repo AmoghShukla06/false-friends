@@ -145,3 +145,5 @@ git log --first-parent main --reverse --format="%h %aI %s"
 | `068f8ed` | 2026-12-21 18:21 | A partial mutation experiment records outcomes in three proof files, including timeouts. |
 | `fc5a6d6` | 2026-12-21 18:40 | The planted portable exception, five-case exports, and a regression test generated from an independently replayed witness. Optimized Python exports explicitly raise on mismatches. |
 | `0638e1a` | 2026-12-21 18:50 | Main-page challenge presets, real CPython browser replay, narrow-screen comparison, stale-view reset, native boundary checks and `npm run challenge`. |
+| `3c4e4a2` | 2026-12-21 19:06 | Historical case runner, standalone native replay in both languages, balanced controls, and corrupt-export checks. |
+| `a83af31` | 2026-12-21 19:06 | Style check correction. The complete historical replay was generated on this revision. |
